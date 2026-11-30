@@ -71,7 +71,7 @@ Re-checked the delivered state instead of trusting it. Measured, validated or fa
 | S6 | mutant M25 (coordinator ignores the proposal hash in diagnosis) survived | conflict scenario via the `fast` codec strategy | **test added**; both say `CONFLICT_HOLD`; M25 killed |
 | S7 | PR #3 and PR #4 could conflict | `git merge-tree` | clean |
 | S8 | the WAL gate thresholds could be outdated | sqlite.org news: fix in 3.51.3, backports 3.50.7 and 3.44.6, 3.52.0 withdrawn | **validated**, gate unchanged |
-| S9 | CI could not run | both lanes emulated: hash-locked venv, root and UID 65534 | green; the real CI run is still open |
+| S9 | CI could not run | both lanes emulated: hash-locked venv, root and UID 65534 | green; confirmed on 2026-11-30 by GitHub Actions run 45831597898 on the merge commit `71b9c73` (all 4 jobs; candidate root step without skip, non-root 32 OK / 1 skipped, closure PASS, research 430/430 in all lanes) |
 | S10 | the CI root-lane step was first written with `PIPESTATUS` under `sh` and an absolute unittest path | review of my own YAML | rewritten before it ran: `cd` plus a relative path, explicit exit codes |
 
 ## Research suite in this container (environment finding)

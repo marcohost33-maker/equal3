@@ -140,5 +140,9 @@ A second self-check pass found and closed four more:
   evidence and an audit outside this channel (CONTRIBUTING rule 1).
 - **The runtime gate is mocked in the root test**, as in research. A real signed approval needs a
   dynamically linked libsqlite3; a static build HOLDs by design.
-- **Not run on the actual CI runner yet:** GitHub Actions is billing-blocked. Both lanes were
-  emulated locally with the hash-locked `cryptography==46.0.4`.
+- **CI:** GitHub Actions run 45831597898 (2026-11-30, PR #4 head `a70e6ce`, merge commit
+  `71b9c73`) is green in all four jobs:
+  - root lane: the candidate tests ran with no skip allowed;
+  - non-root lane: 32 OK, 1 skipped (the root-only test);
+  - the full-tree closure passes;
+  - research 430/430 in all three lanes, including SQLite 3.54.1.
