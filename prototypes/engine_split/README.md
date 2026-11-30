@@ -96,7 +96,9 @@ python prototypes/engine_split/bench_engine_split.py                            
 - **Derivation**: the WAL gate equals the research function on 192 versions; the runtime gate is
   the research file with two imports changed; the runtime evidence differs in exactly 11 lines.
 
-Mutation run: **25 of 25 killed**.
+Mutation run: **25 of 25 killed**. Since 2026-11-30 CI runs it in the non-root job as a gate
+(about 1 min): a surviving mutant that is not recorded as equivalent fails the build, so later
+changes cannot weaken the tests without notice.
 
 An independent read-only review of the first version (2026-11-26) found five issues; each now has
 a test that was red before its fix:

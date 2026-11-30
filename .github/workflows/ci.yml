@@ -102,6 +102,11 @@ jobs:
           cp research/*.py prototypes/engine_split/eq3_*.py "$stage/"
           python tools/check_import_closure.py --research-dir "$stage" --entry eq3_writer_service \
             --forbid '*_lab' --forbid eq3_provision --json "$RUNNER_TEMP/engine-split-closure.json"
+      # Guards against test erosion: every hand mutant of the candidate must still be killed
+      # (about 1 min). A survivor that is not listed as equivalent fails the job.
+      - name: ADR-003 candidate, mutation run (every mutant must be killed)
+        if: ${{ !cancelled() }}
+        run: python prototypes/engine_split/mutate_engine_split.py "$RUNNER_TEMP/engine-split-mutants.json"
       - name: Negative control, the WAL-reset gate holds on the runner's unpatched system SQLite
         if: ${{ !cancelled() }}
         run: python tools/check_sqlite_runtime.py --expect-gate hold --json "$RUNNER_TEMP/sqlite-runtime-system.json"
@@ -114,6 +119,7 @@ jobs:
             ${{ runner.temp }}/test-groups-nonroot.json
             ${{ runner.temp }}/sqlite-runtime-system.json
             ${{ runner.temp }}/engine-split-closure.json
+            ${{ runner.temp }}/engine-split-mutants.json
           if-no-files-found: error
           retention-days: 90
 

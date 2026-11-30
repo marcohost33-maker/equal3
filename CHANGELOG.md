@@ -30,7 +30,8 @@ All research versions keep the release decision **NO-GO**. Version history of th
     - classified a built-in `_sqlite3` (static SQLite) as a HOLD in `eq3_runtime_evidence`;
     - ported the root separate-UID test, with a CI root-lane step that allows no skip;
     - added a same-target conflict test.
-  - 32 tests; mutation run: 25 of 25 killed. Exploratory cost benchmark
+  - 32 tests; mutation run: 25 of 25 killed. Since 2026-11-30 the mutation run is a CI gate in
+    the non-root job (about 1 min); a survivor that is not recorded as equivalent fails it. Exploratory cost benchmark
     `bench_engine_split.py`.
   - Evidence: `verification/2026-11-26_engine-split/`. CI runs the tests and the full-tree
     closure in the non-root job.
