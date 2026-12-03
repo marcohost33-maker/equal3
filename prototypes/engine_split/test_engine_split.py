@@ -248,7 +248,7 @@ class LegacyBypass(Tmp):
 
 class EngineSurface(Tmp):
     PUBLIC = {'describe_proposal', 'inspect_request', 'journal_mode', 'path', 'prepare_update',
-              'read', 'read_verified', 'receipt', 'store_id', 'verify'}
+              'read', 'read_verified', 'receipt', 'store_id', 'verified_history', 'verify'}
 
     def test_public_surface_is_the_reviewed_read_only_set(self):
         engine, _, _ = self.candidate(self.research_genesis())
@@ -267,7 +267,7 @@ class EngineSurface(Tmp):
             'prepare_update': lambda: engine.prepare_update(b'x' * 5000, request_id=rid(8)),
             'read': engine.read, 'read_verified': engine.read_verified,
             'receipt': lambda: engine.receipt(rid(7)), 'verify': engine.verify,
-            'store_id': lambda: engine.store_id,
+            'store_id': lambda: engine.store_id, 'verified_history': engine.verified_history,
         }
         self.assertEqual(set(calls) | {'journal_mode', 'path'}, EngineSurface.PUBLIC)
         before = (file_sha256(path), tables(path))
@@ -541,6 +541,35 @@ class Compatibility(Tmp):
         with self.assertRaises(engine_mod.IntegrityError):
             engine.verify()
         self.assertEqual(core.dispatch(wire.SET, rid(7), b'two')['assessment'], 'INVALID_DB_HOLD')
+
+    def test_verified_history_is_the_authenticated_receipt_chain(self):
+        # Read only (pinned by EngineSurface); used by prototypes/witnessed_floor to derive the log.
+        path = self.research_genesis()
+        engine, cap, anchor = self.candidate(path)
+        report, head = engine.verified_history()
+        with closing(sqlite3.connect('file:%s?mode=ro' % path, uri=True)) as db:
+            genesis = db.execute('SELECT genesis_digest FROM meta').fetchone()[0]
+        self.assertEqual((report['history'], report['genesis_digest'], head.version), ((), genesis.hex(), 0))
+        self.assertEqual(head.digest, genesis)
+        core = c_writer.AnchoredWriterCore(engine, cap, anchor)
+        for n, value in enumerate((b'one', b'two', b'three'), 1):
+            core.dispatch(wire.SET, rid(n), value)
+            pending = anchor.status().pending
+            core._coordinator.adjudicate('FINALIZE_COMMIT', anchor.test_only_review_token(pending, 'FINALIZE_COMMIT'))
+        report, head = engine.verified_history()
+        with closing(sqlite3.connect('file:%s?mode=ro' % path, uri=True)) as db:
+            rows = db.execute('SELECT request_id, proposal_hash, base_version, committed_version, digest '
+                              'FROM receipts ORDER BY committed_version').fetchall()
+        self.assertEqual([(e.request_id, e.proposal_hash, e.base_version, e.version, e.digest)
+                          for e in report['history']], rows)
+        self.assertEqual([e.version for e in report['history']], [1, 2, 3])
+        self.assertEqual((head.version, head.value, head.digest), (3, b'three', report['history'][-1].digest))
+        plain = {k: v for k, v in report.items() if k not in ('history', 'genesis_digest')}
+        self.assertEqual(plain, engine.verify())
+        with closing(sqlite3.connect(str(path), isolation_level=None)) as db:
+            db.execute("UPDATE receipts SET proposal_hash=? WHERE committed_version=2", (b'\1' * 32,))
+        with self.assertRaises(engine_mod.IntegrityError):
+            engine.verified_history()
 
 
 class Distribution(Tmp):

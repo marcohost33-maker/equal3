@@ -1,0 +1,34 @@
+baseline copy passes
+W01 quorum bound not strict                      KILLED  test_bound_predicate_exhaustive, test_constructor_refuses_unsafe_and_ambiguous_configurations
+W02 availability bound dropped                   KILLED  test_bound_predicate_exhaustive, test_constructor_refuses_unsafe_and_ambiguous_configurations
+W03 constructor skips the bound                  KILLED  test_constructor_refuses_unsafe_and_ambiguous_configurations, test_constructor_refuses_unsafe_and_ambiguous_configurations, test_constructor_refuses_u
+W04 duplicate witness names accepted             KILLED  test_constructor_refuses_unsafe_and_ambiguous_configurations
+W05 log key accepted as witness key              KILLED  test_constructor_refuses_unsafe_and_ambiguous_configurations
+W06 rollback evidence ignored                    KILLED  test_rollback_hold_with_evidence_fetched_over_http, test_the_witnessed_core_holds_with_authenticated_evidence, test_a_log_signed_larger_checkpoint_is_
+W07 fork evidence ignored                        KILLED  test_fork_past_the_witnessed_size, test_fork_with_the_same_request_id_and_another_value, test_same_size_fork, test_a_fork_below_the_local_size_is_a_fo
+W08 cosignature not verified                     KILLED  test_forged_misdirected_and_malformed_cosignatures_do_not_count, test_forged_misdirected_and_malformed_cosignatures_do_not_count, test_forged_misdirec
+W09 cosignature matched by name only             KILLED  test_lines_of_other_keys_under_the_witness_name_are_ignored
+W10 freshness lower bound ignored                KILLED  test_replayed_cosignatures_count_only_while_fresh, test_freshness_bounds_are_inclusive
+W11 freshness upper bound ignored                KILLED  test_freshness_bounds_are_inclusive
+W12 evidence without the log signature           KILLED  test_a_spoofed_larger_409_is_not_evidence
+W13 evidence equal size counted as larger        KILLED  test_fork_with_the_same_request_id_and_another_value, test_same_size_fork, test_a_spoofed_422_with_a_consistent_checkpoint_is_not_a_fork
+W14 fork root not compared                       KILLED  test_fork_past_the_witnessed_size, test_fork_with_the_same_request_id_and_another_value, test_same_size_fork, test_a_fork_below_the_local_size_is_a_fo
+W15 409 at the local size taken as evidence      KILLED  test_first_contact_lagging_catch_up_and_hints
+W16 catch-up without consistency proof           KILLED  test_answers_equal_the_candidate_while_witnessed, test_fork_past_the_witnessed_size, test_fork_with_the_same_request_id_and_another_value, test_same_s
+W17 409 body parsed with int()                   KILLED  test_request_and_409_formats, test_unreachable_and_malformed_answers_give_no_confirmation
+W18 floor accepts a log of another origin        KILLED  test_constructor_refuses_unsafe_and_ambiguous_configurations
+W19 any log key type accepted                    KILLED  test_constructor_refuses_unsafe_and_ambiguous_configurations
+W20 writer serves without the floor              KILLED  test_fork_past_the_witnessed_size, test_fork_with_the_same_request_id_and_another_value, test_same_size_fork, test_rollback_hold_with_evidence_fetched
+W21 ok replies not bound to the floor            KILLED  test_a_status_reply_must_name_the_witnessed_head, test_a_status_reply_of_the_same_version_but_another_state_is_held, test_an_idempotent_success_must_b
+W22 STATUS bound by version only                 KILLED  test_a_status_reply_of_the_same_version_but_another_state_is_held
+W23 idempotent success not looked up             KILLED  test_an_idempotent_success_must_be_in_the_witnessed_log
+W24 commit base not checked                      KILLED  test_a_commit_on_a_same_size_fork_is_flagged, test_a_commit_on_a_swapped_base_is_flagged
+W25 commit base checked by size only             KILLED  test_a_commit_on_a_same_size_fork_is_flagged
+W26 states other than MATCH sent to witnesses    KILLED  test_states_other_than_match_never_reach_the_witnesses
+W27 floor not bound to the store                 KILLED  test_the_floor_must_belong_to_this_store
+W28 leaf without the target digest               KILLED  test_every_field_changes_the_root, test_leaves_re_derived_independently, test_malformed_histories_and_origins_are_refused
+W29 no genesis leaf                              KILLED  test_derived_from_the_engine_in_one_verified_read, test_every_field_changes_the_root, test_leaves_re_derived_independently, test_a_fork_below_the_loca
+W30 head digest not compared                     KILLED  test_malformed_histories_and_origins_are_refused
+W31 origin not bound to the store                KILLED  test_malformed_histories_and_origins_are_refused
+W32 history density not checked                  KILLED  test_malformed_histories_and_origins_are_refused, test_malformed_histories_and_origins_are_refused
+killed 32 of 32; equivalent 0; unexpected survivors: none

@@ -5,6 +5,22 @@ All research versions keep the release decision **NO-GO**. Version history of th
 
 ## [Unreleased] — repository tooling, research content unchanged
 
+### Added (2026-12-03, P0-3)
+- Witnessed floor: `prototypes/witnessed_floor/` and [ADR-004](docs/ADR-004_witnessed-floor.md),
+  a prototype next to the research tree; no research file changed.
+  - `eq3_commit_log`: RFC 9162 tree over the authenticated receipt history, origin per store.
+  - `eq3_witness_floor`: tlog-witness client with quorum bound (2q > N + f, q ≤ N − f), freshness,
+    bounded 409 catch-up, and only log-signed checkpoints as evidence.
+  - `eq3_witnessed_writer`: the candidate's writer core behind the floor; every ok reply is bound
+    to the witnessed checkpoint.
+  - `StateEngine.verified_history()` (read only) in the ADR-003 candidate; it is pinned in its
+    public surface (33 tests, 25 of 25 mutants).
+  - 40 tests, negative first (NR-01 on the unchanged candidate), and a hand-mutation gate (32 of 32)
+    in the non-root CI job.
+  - Evidence: `verification/2026-12-03_witnessed-floor/`.
+- SQLite patch releases 3.53.6 / 3.50.8 / 3.44.7 (2026-11-13) checked: an F2FS batch-atomic-write
+  fix; Equal3's builds do not compile that code path; `verification/2026-12-03_sqlite-patch-releases/`.
+
 ### Added (2026-11-26)
 - P0-2, ADR-003 implementation candidate: `prototypes/engine_split/`, a prototype next to the
   research tree; no research file changed.

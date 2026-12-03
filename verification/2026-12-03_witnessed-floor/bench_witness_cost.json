@@ -1,0 +1,31 @@
+{
+ "python": "3.13.18",
+ "sqlite": "3.53.1",
+ "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+ "repeat": 7,
+ "witnesses": 4,
+ "quorum": 3,
+ "rows": [
+  {
+   "history": 0,
+   "plain_status_ms": 0.36,
+   "plain_set_cycle_ms": 5.6,
+   "witnessed_status_ms": 2.53,
+   "witnessed_set_cycle_ms": 18.53
+  },
+  {
+   "history": 200,
+   "plain_status_ms": 2.43,
+   "plain_set_cycle_ms": 18.05,
+   "witnessed_status_ms": 6.96,
+   "witnessed_set_cycle_ms": 36.63
+  },
+  {
+   "history": 1000,
+   "plain_status_ms": 10.77,
+   "plain_set_cycle_ms": 69.02,
+   "witnessed_status_ms": 25.43,
+   "witnessed_set_cycle_ms": 116.61
+  }
+ ]
+}

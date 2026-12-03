@@ -48,7 +48,7 @@ Measured on 2026-11-26 (Linux, Python 3.13.18, SQLite 3.53.1; as root and as UID
 ## Tests
 
 ```sh
-python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_engine_split.py   # 32 tests (1 root-only)
+python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_engine_split.py   # 33 tests (1 root-only)
 python prototypes/engine_split/mutate_engine_split.py                                             # 25 hand mutants
 python prototypes/engine_split/bench_engine_split.py                                              # cost per SET, exploratory
 ```
@@ -66,6 +66,10 @@ python prototypes/engine_split/bench_engine_split.py                            
 - **EngineSurface**: the public surface is a reviewed read-only set; calling every public method
   leaves the database file byte-identical; the write primitive and the key are used only inside
   `eq3_engine` (AST check over the candidate sources).
+  - Since 2026-12-03 the set includes `verified_history()`. It returns the head and every receipt
+    authenticated by the same chain audit, in one read transaction. It is used by
+    [`prototypes/witnessed_floor`](../witnessed_floor/README.md); a test pins it against the
+    receipts table and a tampered receipt.
 - **Differential**: one genesis file, copied; the same 14 operations through research
   `AnchoredWriterCore` (v0.7.15) and through the candidate. This covers SET, HOLD while
   pending, review, replay, conflicting replay, malformed frames and an empty target. The
