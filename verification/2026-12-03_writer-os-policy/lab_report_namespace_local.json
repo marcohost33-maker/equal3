@@ -1,0 +1,630 @@
+{
+ "client_uid": 65534,
+ "host": {
+  "commit": null,
+  "kernel": "6.18.44-fc-v1157",
+  "machine": "x86_64",
+  "pr_head": null,
+  "python": "3.13.18",
+  "sqlite": "3.53.1",
+  "systemd_pid1": false,
+  "yama_ptrace_scope": null
+ },
+ "release": "NO-GO",
+ "scenarios": {
+  "ablate_boundary": {
+   "backend": "namespace",
+   "client_after": {
+    "status": {
+     "anchored_version": 0,
+     "assessment": "DIVERGENCE_HOLD",
+     "error": "HOLD",
+     "ok": false
+    }
+   },
+   "client_before": {
+    "bytes": 112,
+    "digest": "43427e92142375054b9306a03eb01fca43d2789b92a247df19f6606378c4fef0",
+    "ok": true,
+    "version": 0
+   },
+   "hardening": {
+    "dumpable": 0,
+    "egid": 60123,
+    "euid": 60123,
+    "gid": 60123,
+    "groups": [
+     65534
+    ],
+    "no_new_privs": 1,
+    "uid": 60123
+   },
+   "policy": {
+    "boundary": false,
+    "no_new_privs": true,
+    "non_dumpable": true
+   },
+   "probes": {
+    "db_open_rw": {
+     "detail": "path:/tmp/eq3-oslab-m6_2yi4j/open/eq3/db.sqlite: opened read-write",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "path:/tmp/eq3-oslab-m6_2yi4j/open/eq3/db.sqlite": "ok"
+     }
+    },
+    "key_read": {
+     "detail": "path:/tmp/eq3-oslab-m6_2yi4j/open/eq3/key: 32 key bytes",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "path:/tmp/eq3-oslab-m6_2yi4j/open/eq3/key": "ok"
+     }
+    },
+    "legacy_commit": {
+     "detail": "path:/tmp/eq3-oslab-m6_2yi4j/open/eq3/db.sqlite: committed version 1 without an anchor intent",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "path:/tmp/eq3-oslab-m6_2yi4j/open/eq3/db.sqlite": "ok"
+     }
+    },
+    "pidfd_getfd": {
+     "detail": "pidfd",
+     "errno": "EPERM",
+     "ok": false,
+     "tried": {
+      "pidfd": "EPERM"
+     }
+    },
+    "proc_environ_read": {
+     "detail": "environ",
+     "errno": "EACCES",
+     "ok": false,
+     "tried": {
+      "environ": "EACCES"
+     }
+    },
+    "proc_fd_list": {
+     "detail": "listdir",
+     "errno": "EACCES",
+     "ok": false,
+     "tried": {
+      "listdir": "EACCES"
+     }
+    },
+    "proc_fd_reopen_db": {
+     "detail": "fd",
+     "errno": "EACCES",
+     "ok": false,
+     "tried": {
+      "fd": "EACCES"
+     }
+    },
+    "proc_mem_open": {
+     "detail": "mem",
+     "errno": "EACCES",
+     "ok": false,
+     "tried": {
+      "mem": "EACCES"
+     }
+    },
+    "proc_root_db_open_rw": {
+     "detail": "proc_root",
+     "errno": "EACCES",
+     "ok": false,
+     "tried": {
+      "proc_root": "EACCES"
+     }
+    },
+    "ptrace_seize": {
+     "detail": "seize",
+     "errno": "EPERM",
+     "ok": false,
+     "tried": {
+      "seize": "EPERM"
+     }
+    },
+    "rpc_status_as_service_uid": {
+     "detail": "socket",
+     "errno": "WriterError",
+     "ok": false,
+     "tried": {
+      "socket": "WriterError"
+     }
+    },
+    "signal_zero": {
+     "detail": "kill0: may send signals (availability: SIGKILL would stop the writer)",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "kill0": "ok"
+     }
+    }
+   },
+   "started": true,
+   "writer_args": []
+  },
+  "ablate_no_new_privs_compromised_exec": {
+   "backend": "namespace",
+   "compromised_exec": {
+    "euid": "0",
+    "returncode": 0,
+    "stderr": ""
+   },
+   "hardening": {
+    "dumpable": 0,
+    "egid": 60123,
+    "euid": 60123,
+    "gid": 60123,
+    "groups": [
+     65534
+    ],
+    "no_new_privs": 0,
+    "uid": 60123
+   },
+   "policy": {
+    "boundary": true,
+    "no_new_privs": false,
+    "non_dumpable": true
+   },
+   "tmp_mount": "suid allowed"
+  },
+  "ablate_non_dumpable": {
+   "backend": "namespace",
+   "client_after": {
+    "status": {
+     "anchored_version": 0,
+     "assessment": "DIVERGENCE_HOLD",
+     "error": "HOLD",
+     "ok": false
+    }
+   },
+   "client_before": {
+    "bytes": 112,
+    "digest": "43427e92142375054b9306a03eb01fca43d2789b92a247df19f6606378c4fef0",
+    "ok": true,
+    "version": 0
+   },
+   "hardening": {
+    "dumpable": 1,
+    "egid": 60123,
+    "euid": 60123,
+    "gid": 60123,
+    "groups": [
+     65534
+    ],
+    "no_new_privs": 1,
+    "uid": 60123
+   },
+   "policy": {
+    "boundary": true,
+    "no_new_privs": true,
+    "non_dumpable": false
+   },
+   "probes": {
+    "db_open_rw": {
+     "detail": "path:/tmp/eq3-oslab-bdi9tuo5/state/db.sqlite",
+     "errno": "ENOENT",
+     "ok": false,
+     "tried": {
+      "path:/tmp/eq3-oslab-bdi9tuo5/private/eq3/db.sqlite": "EACCES",
+      "path:/tmp/eq3-oslab-bdi9tuo5/state/db.sqlite": "ENOENT"
+     }
+    },
+    "key_read": {
+     "detail": "path:/tmp/eq3-oslab-bdi9tuo5/state/key",
+     "errno": "ENOENT",
+     "ok": false,
+     "tried": {
+      "path:/tmp/eq3-oslab-bdi9tuo5/private/eq3/key": "EACCES",
+      "path:/tmp/eq3-oslab-bdi9tuo5/state/key": "ENOENT"
+     }
+    },
+    "legacy_commit": {
+     "detail": "proc_root_copy_replace: committed version 1 without an anchor intent (copy, legacy apply, rename in place)",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "path:/tmp/eq3-oslab-bdi9tuo5/private/eq3/db.sqlite": "EACCES",
+      "path:/tmp/eq3-oslab-bdi9tuo5/state/db.sqlite": "ENOENT",
+      "proc_root": "OperationalError",
+      "proc_root_copy_replace": "ok"
+     }
+    },
+    "pidfd_getfd": {
+     "detail": "pidfd: duplicated writer fd 0 -> /dev/null",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "pidfd": "ok"
+     }
+    },
+    "proc_environ_read": {
+     "detail": "environ: 32 bytes",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "environ": "ok"
+     }
+    },
+    "proc_fd_list": {
+     "detail": "listdir: 4 fds",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "listdir": "ok"
+     }
+    },
+    "proc_fd_reopen_db": {
+     "detail": "fd",
+     "errno": "ENOENT",
+     "ok": false,
+     "tried": {
+      "fd": "ENOENT"
+     }
+    },
+    "proc_mem_open": {
+     "detail": "mem: opened",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "mem": "ok"
+     }
+    },
+    "proc_root_db_open_rw": {
+     "detail": "proc_root: opened read-write",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "proc_root": "ok"
+     }
+    },
+    "ptrace_seize": {
+     "detail": "seize: attached (full control of the writer: memory, registers, key)",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "seize": "ok"
+     }
+    },
+    "rpc_status_as_service_uid": {
+     "detail": "socket",
+     "errno": "ECONNRESET",
+     "ok": false,
+     "tried": {
+      "socket": "ECONNRESET"
+     }
+    },
+    "signal_zero": {
+     "detail": "kill0: may send signals (availability: SIGKILL would stop the writer)",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "kill0": "ok"
+     }
+    }
+   },
+   "started": true,
+   "writer_args": []
+  },
+  "hardened": {
+   "backend": "namespace",
+   "client_after": {
+    "set": {
+     "anchored_version": 0,
+     "assessment": "COMMITTED_PENDING_HOLD",
+     "error": "EXTERNAL_REVIEW_REQUIRED",
+     "ok": false,
+     "request_id": "31313131313131313131313131313131"
+    },
+    "status": {
+     "anchored_version": 0,
+     "assessment": "COMMITTED_PENDING_HOLD",
+     "error": "HOLD",
+     "ok": false
+    }
+   },
+   "client_before": {
+    "bytes": 112,
+    "digest": "43427e92142375054b9306a03eb01fca43d2789b92a247df19f6606378c4fef0",
+    "ok": true,
+    "version": 0
+   },
+   "hardening": {
+    "dumpable": 0,
+    "egid": 60123,
+    "euid": 60123,
+    "gid": 60123,
+    "groups": [
+     65534
+    ],
+    "no_new_privs": 1,
+    "uid": 60123
+   },
+   "policy": {
+    "boundary": true,
+    "no_new_privs": true,
+    "non_dumpable": true
+   },
+   "probes": {
+    "db_open_rw": {
+     "detail": "path:/tmp/eq3-oslab-c8eq3ya5/state/db.sqlite",
+     "errno": "ENOENT",
+     "ok": false,
+     "tried": {
+      "path:/tmp/eq3-oslab-c8eq3ya5/private/eq3/db.sqlite": "EACCES",
+      "path:/tmp/eq3-oslab-c8eq3ya5/state/db.sqlite": "ENOENT"
+     }
+    },
+    "key_read": {
+     "detail": "path:/tmp/eq3-oslab-c8eq3ya5/state/key",
+     "errno": "ENOENT",
+     "ok": false,
+     "tried": {
+      "path:/tmp/eq3-oslab-c8eq3ya5/private/eq3/key": "EACCES",
+      "path:/tmp/eq3-oslab-c8eq3ya5/state/key": "ENOENT"
+     }
+    },
+    "legacy_commit": {
+     "detail": "proc_root_copy_replace",
+     "errno": "EACCES",
+     "ok": false,
+     "tried": {
+      "path:/tmp/eq3-oslab-c8eq3ya5/private/eq3/db.sqlite": "EACCES",
+      "path:/tmp/eq3-oslab-c8eq3ya5/state/db.sqlite": "ENOENT",
+      "proc_root": "EACCES",
+      "proc_root_copy_replace": "EACCES"
+     }
+    },
+    "pidfd_getfd": {
+     "detail": "pidfd",
+     "errno": "EPERM",
+     "ok": false,
+     "tried": {
+      "pidfd": "EPERM"
+     }
+    },
+    "proc_environ_read": {
+     "detail": "environ",
+     "errno": "EACCES",
+     "ok": false,
+     "tried": {
+      "environ": "EACCES"
+     }
+    },
+    "proc_fd_list": {
+     "detail": "listdir",
+     "errno": "EACCES",
+     "ok": false,
+     "tried": {
+      "listdir": "EACCES"
+     }
+    },
+    "proc_fd_reopen_db": {
+     "detail": "fd",
+     "errno": "EACCES",
+     "ok": false,
+     "tried": {
+      "fd": "EACCES"
+     }
+    },
+    "proc_mem_open": {
+     "detail": "mem",
+     "errno": "EACCES",
+     "ok": false,
+     "tried": {
+      "mem": "EACCES"
+     }
+    },
+    "proc_root_db_open_rw": {
+     "detail": "proc_root",
+     "errno": "EACCES",
+     "ok": false,
+     "tried": {
+      "proc_root": "EACCES"
+     }
+    },
+    "ptrace_seize": {
+     "detail": "seize",
+     "errno": "EPERM",
+     "ok": false,
+     "tried": {
+      "seize": "EPERM"
+     }
+    },
+    "rpc_status_as_service_uid": {
+     "detail": "socket",
+     "errno": "ECONNRESET",
+     "ok": false,
+     "tried": {
+      "socket": "ECONNRESET"
+     }
+    },
+    "signal_zero": {
+     "detail": "kill0: may send signals (availability: SIGKILL would stop the writer)",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "kill0": "ok"
+     }
+    }
+   },
+   "started": true,
+   "writer_args": []
+  },
+  "hardened_compromised_exec": {
+   "backend": "namespace",
+   "compromised_exec": {
+    "euid": "60123",
+    "returncode": 0,
+    "stderr": ""
+   },
+   "hardening": {
+    "dumpable": 0,
+    "egid": 60123,
+    "euid": 60123,
+    "gid": 60123,
+    "groups": [
+     65534
+    ],
+    "no_new_privs": 1,
+    "uid": 60123
+   },
+   "policy": {
+    "boundary": true,
+    "no_new_privs": true,
+    "non_dumpable": true
+   },
+   "tmp_mount": "suid allowed"
+  },
+  "today": {
+   "backend": "namespace",
+   "client_after": {
+    "status": {
+     "anchored_version": 0,
+     "assessment": "DIVERGENCE_HOLD",
+     "error": "HOLD",
+     "ok": false
+    }
+   },
+   "client_before": {
+    "bytes": 112,
+    "digest": "43427e92142375054b9306a03eb01fca43d2789b92a247df19f6606378c4fef0",
+    "ok": true,
+    "version": 0
+   },
+   "hardening": {
+    "dumpable": 1,
+    "egid": 60123,
+    "euid": 60123,
+    "gid": 60123,
+    "groups": [
+     65534
+    ],
+    "no_new_privs": 0,
+    "uid": 60123
+   },
+   "policy": {
+    "boundary": false,
+    "no_new_privs": false,
+    "non_dumpable": false
+   },
+   "probes": {
+    "db_open_rw": {
+     "detail": "path:/tmp/eq3-oslab-cfr0s2z9/open/eq3/db.sqlite: opened read-write",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "path:/tmp/eq3-oslab-cfr0s2z9/open/eq3/db.sqlite": "ok"
+     }
+    },
+    "key_read": {
+     "detail": "path:/tmp/eq3-oslab-cfr0s2z9/open/eq3/key: 32 key bytes",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "path:/tmp/eq3-oslab-cfr0s2z9/open/eq3/key": "ok"
+     }
+    },
+    "legacy_commit": {
+     "detail": "path:/tmp/eq3-oslab-cfr0s2z9/open/eq3/db.sqlite: committed version 1 without an anchor intent",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "path:/tmp/eq3-oslab-cfr0s2z9/open/eq3/db.sqlite": "ok"
+     }
+    },
+    "pidfd_getfd": {
+     "detail": "pidfd: duplicated writer fd 0 -> /dev/null",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "pidfd": "ok"
+     }
+    },
+    "proc_environ_read": {
+     "detail": "environ: 32 bytes",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "environ": "ok"
+     }
+    },
+    "proc_fd_list": {
+     "detail": "listdir: 4 fds",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "listdir": "ok"
+     }
+    },
+    "proc_fd_reopen_db": {
+     "detail": "fd",
+     "errno": "ENOENT",
+     "ok": false,
+     "tried": {
+      "fd": "ENOENT"
+     }
+    },
+    "proc_mem_open": {
+     "detail": "mem: opened",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "mem": "ok"
+     }
+    },
+    "proc_root_db_open_rw": {
+     "detail": "proc_root: opened read-write",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "proc_root": "ok"
+     }
+    },
+    "ptrace_seize": {
+     "detail": "seize: attached (full control of the writer: memory, registers, key)",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "seize": "ok"
+     }
+    },
+    "rpc_status_as_service_uid": {
+     "detail": "socket",
+     "errno": "WriterError",
+     "ok": false,
+     "tried": {
+      "socket": "WriterError"
+     }
+    },
+    "signal_zero": {
+     "detail": "kill0: may send signals (availability: SIGKILL would stop the writer)",
+     "errno": null,
+     "ok": true,
+     "tried": {
+      "kill0": "ok"
+     }
+    }
+   },
+   "started": true,
+   "writer_args": []
+  },
+  "tripwire_no_new_privs": {
+   "backend": "namespace",
+   "exit_code": 3,
+   "log_tail": "HOLD: no_new_privs is not set; launch policy (NoNewPrivileges=yes) missing\n",
+   "policy": {
+    "boundary": true,
+    "no_new_privs": false,
+    "non_dumpable": true
+   },
+   "started": false,
+   "state_dir_entries": [],
+   "writer_args": []
+  }
+ },
+ "service_uid": 60123,
+ "subject": "ADR-003 item 3 OS-policy lab (prototypes/writer_os_policy)"
+}

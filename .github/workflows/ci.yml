@@ -188,6 +188,8 @@ jobs:
           sudo env "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" PYTHONDONTWRITEBYTECODE=1 "GITHUB_SHA=$GITHUB_SHA" \
             "EQ3_PR_HEAD_SHA=$EQ3_PR_HEAD_SHA" /srv/eq3venv/bin/python \
             prototypes/writer_os_policy/lab_report.py "$RUNNER_TEMP/writer-os-policy.json" --systemd
+          # also in the log: the artifact store is not reachable from every review environment
+          cat "$RUNNER_TEMP/writer-os-policy.json"
       - name: The system SQLite is mapped by a child dropped to UID 65534 too; the WAL-reset gate holds
         if: ${{ !cancelled() }}
         run: >

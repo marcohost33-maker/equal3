@@ -5,6 +5,29 @@ All research versions keep the release decision **NO-GO**. Version history of th
 
 ## [Unreleased] — repository tooling, research content unchanged
 
+### Added (2026-12-03)
+- P0-2, ADR-003 item 3 OS-policy lab: `prototypes/writer_os_policy/`, a prototype next to the
+  research tree; no research file changed.
+  - `eq3_os_hardening.harden_process()`: the writer refuses root, makes itself non-dumpable and
+    refuses to start without `no_new_privs`.
+  - `eq3-writer.service`: the deployment shape (`DynamicUser=yes`, `StateDirectory=`,
+    `NoNewPrivileges=yes` and sandboxing). `systemd-analyze security --offline` rates it 0.5;
+    `DynamicUser` alone rates 8.2.
+  - `eq3_launch_lab.py`: two launchers.
+    - A namespace launcher whose three measures can each be switched off.
+    - A systemd backend that runs the writer from a rendered copy of the unit.
+  - `lab_adversary.py`: same UID, GID and groups as the writer, its own legacy API, 12 probes.
+    Includes a copy-and-rename route through `/proc/<pid>/root`, because SQLite canonicalises
+    symlinked paths.
+  - 15 tests, negative first:
+    - today the same-UID process commits without an anchor intent;
+    - hardened, every route except signals is refused;
+    - each measure is needed (ablation);
+    - the start without `no_new_privs` HOLDs.
+  - CI runs the unit-file tests in the non-root job. The root job runs the lab and the systemd
+    backend with no skip allowed, and keeps `writer-os-policy.json`.
+  - Evidence: `verification/2026-12-03_writer-os-policy/`.
+
 ### Added (2026-11-26)
 - P0-2, ADR-003 implementation candidate: `prototypes/engine_split/`, a prototype next to the
   research tree; no research file changed.

@@ -5,6 +5,9 @@
   **2026-11-26:** an implementation candidate of items 1, 2 and 4 exists as a prototype next to the
   research tree, [`prototypes/engine_split`](../prototypes/engine_split/README.md). Its writer closure
   passes the import-closure check without a baseline. Item 3 (OS policy) is not implemented.
+  **2026-12-03:** item 3 has a lab, [`prototypes/writer_os_policy`](../prototypes/writer_os_policy/README.md).
+  The adversarial same-UID acceptance test passes there (see "OS-policy lab" below). It is not
+  adopted in a research round; the gate stays open.
 - Addresses: roadmap **P0-2** ("restrict the production interface to the attested writer, enforce OS
   access rights (separate UID), exclude all legacy modules from the production start path;
   adversarial bypass test") and release gate `legacy_bypass_elimination`.
@@ -135,8 +138,48 @@ research tree. Measured in [verification/2026-11-26_engine-split](../verificatio
   modules.
 - **Behaviour:** answers and SQLite tables are equal to research v0.7.15 on a shared operation
   sequence, and on the fault points after anchor PREPARE and after the SQLite commit.
-- **Not done:** the adversarial same-UID test (item 3, systemd policy), an independent anchor
-  (P0-3), and a research round with an audit outside this channel.
+- **Not done:** an independent anchor (P0-3), and a research round with an audit outside this
+  channel. The adversarial same-UID test (item 3) followed on 2026-12-03 as a lab, next section.
+
+## OS-policy lab (2026-12-03, item 3)
+
+[`prototypes/writer_os_policy`](../prototypes/writer_os_policy/README.md) runs the candidate's
+`serve()` under an OS policy. It attacks the writer with a process that has exactly the writer's
+UID, GID and groups and brings its own copy of the legacy API. Measured in
+[verification/2026-12-03_writer-os-policy](../verification/2026-12-03_writer-os-policy/README.md).
+
+- **Policy.** Three measures:
+  - The state directory sits below a root-owned `0700` directory. The writer reaches it only
+    through its own mount namespace (systemd: `DynamicUser=yes` + `StateDirectory=`, state below
+    `/var/lib/private`).
+  - The writer makes itself non-dumpable at start (`prctl(PR_SET_DUMPABLE, 0)`).
+  - `no_new_privs` is set by the launcher, and the writer refuses to start without it.
+
+  `eq3-writer.service` is the deployment shape.
+- **Negative first.** Under the research fixture (separate UID, `0700` directory at a host path)
+  the same-UID process commits without an anchor intent, and the writer then reports
+  `DIVERGENCE_HOLD`.
+- **Hardened.** Every route is refused: host paths, `/proc/<pid>/{root,fd,environ,mem}`,
+  `ptrace`, `pidfd_getfd` and the service socket. The client path still works.
+- **Each measure is needed.**
+  - Without the boundary, the host path reopens.
+  - Without non-dumpable, `/proc/<pid>/root` reopens. Yama `ptrace_scope=1`, Ubuntu's default,
+    does not close it, because it restricts only ATTACH-mode access.
+  - Without `no_new_privs`, code in the writer gains euid 0 through a setuid program.
+- **systemd backend.** On a host where systemd is PID 1 (the CI root lane), the writer runs from a
+  rendered copy of the unit with a dynamic UID, with the same result. A negative control without
+  non-dumpable shows that systemd's settings alone leave `/proc/<pid>/root` open to the same UID.
+- **Refinement of item 3.** The decision text asks that "no other code runs as that UID". The lab
+  does not depend on that: code that does run as that UID still cannot reach the state. With
+  `DynamicUser=` the UID exists only while the unit runs.
+- **Limits.**
+  - A same-UID process can still signal the writer (availability).
+  - Root, the kernel and code inside the writer process are out of scope.
+  - Non-dumpable has no unit setting, so the writer has to set it itself. A writer that skips
+    `harden_process()` is open again; the start check catches a missing `no_new_privs`, not a
+    missing call.
+  - One host per run. The namespace launcher reproduces systemd's relevant steps; it is not
+    systemd.
 
 ## Consequences
 

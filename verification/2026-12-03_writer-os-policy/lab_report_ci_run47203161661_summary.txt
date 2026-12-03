@@ -1,0 +1,10 @@
+# GitHub Actions run 47203161661, root job, lab_report.py --systemd (summary lines from the job log; the JSON artifact was not reachable from this environment)
+today                                    legacy_commit=True compromised_euid=None started=True
+hardened                                 legacy_commit=False compromised_euid=None started=True
+ablate_boundary                          legacy_commit=True compromised_euid=None started=True
+ablate_non_dumpable                      legacy_commit=True compromised_euid=None started=True
+ablate_no_new_privs_compromised_exec     legacy_commit=None compromised_euid=0 started=True
+hardened_compromised_exec                legacy_commit=None compromised_euid=60123 started=True
+tripwire_no_new_privs                    legacy_commit=None compromised_euid=None started=False
+systemd_ablate_dumpable                  legacy_commit=True compromised_euid=None started=True
+systemd_hardened                         legacy_commit=False compromised_euid=None started=True

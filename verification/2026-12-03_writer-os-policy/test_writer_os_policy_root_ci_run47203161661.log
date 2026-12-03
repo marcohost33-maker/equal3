@@ -1,0 +1,22 @@
+# GitHub Actions run 47203161661, job 'research test groups (root, separate-UID isolation)', PR head 38705da, ubuntu-24.04 runner, systemd PID 1, EQ3_REQUIRE_SYSTEMD=1
+test_with_no_new_privs_the_same_setuid_program_stays_unprivileged (prototypes.writer_os_policy.test_writer_os_policy.Ablation.test_with_no_new_privs_the_same_setuid_program_stays_unprivileged) ... ok
+test_without_no_new_privs_code_in_the_writer_gains_root (prototypes.writer_os_policy.test_writer_os_policy.Ablation.test_without_no_new_privs_code_in_the_writer_gains_root) ... ok
+test_without_non_dumpable_proc_routes_reopen_through_the_writers_namespace (prototypes.writer_os_policy.test_writer_os_policy.Ablation.test_without_non_dumpable_proc_routes_reopen_through_the_writers_namespace) ... ok
+test_without_the_boundary_the_host_path_reopens (prototypes.writer_os_policy.test_writer_os_policy.Ablation.test_without_the_boundary_the_host_path_reopens) ... ok
+test_every_same_uid_route_is_closed_and_the_state_is_unchanged (prototypes.writer_os_policy.test_writer_os_policy.Hardened.test_every_same_uid_route_is_closed_and_the_state_is_unchanged) ... ok
+test_the_client_path_still_reaches_the_anchored_core (prototypes.writer_os_policy.test_writer_os_policy.Hardened.test_the_client_path_still_reaches_the_anchored_core) ... ok
+test_arguments_that_systemd_would_reinterpret_are_refused (prototypes.writer_os_policy.test_writer_os_policy.Rendering.test_arguments_that_systemd_would_reinterpret_are_refused) ... ok
+test_only_the_replaced_directives_differ (prototypes.writer_os_policy.test_writer_os_policy.Rendering.test_only_the_replaced_directives_differ) ... ok
+test_hardened_unit_closes_every_same_uid_route (prototypes.writer_os_policy.test_writer_os_policy.SystemdBackend.test_hardened_unit_closes_every_same_uid_route) ... ok
+test_negative_control_without_non_dumpable_proc_root_reaches_the_state (prototypes.writer_os_policy.test_writer_os_policy.SystemdBackend.test_negative_control_without_non_dumpable_proc_root_reaches_the_state)
+systemd's settings alone leave /proc/<pid>/root open to the same dynamic UID. ... ok
+test_same_uid_process_commits_without_an_anchor_intent (prototypes.writer_os_policy.test_writer_os_policy.Today.test_same_uid_process_commits_without_an_anchor_intent) ... ok
+test_writer_refuses_to_run_as_root (prototypes.writer_os_policy.test_writer_os_policy.Tripwire.test_writer_refuses_to_run_as_root) ... ok
+test_writer_refuses_to_start_without_no_new_privs (prototypes.writer_os_policy.test_writer_os_policy.Tripwire.test_writer_refuses_to_start_without_no_new_privs) ... ok
+test_systemd_analyze_accepts_the_unit_and_rates_it_safe (prototypes.writer_os_policy.test_writer_os_policy.UnitFile.test_systemd_analyze_accepts_the_unit_and_rates_it_safe) ... ok
+test_the_unit_carries_the_policy (prototypes.writer_os_policy.test_writer_os_policy.UnitFile.test_the_unit_carries_the_policy) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 4.559s
+
+OK
