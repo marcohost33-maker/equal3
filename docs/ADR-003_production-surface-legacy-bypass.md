@@ -6,8 +6,9 @@
   research tree, [`prototypes/engine_split`](../prototypes/engine_split/README.md). Its writer closure
   passes the import-closure check without a baseline. Item 3 (OS policy) is not implemented.
   **2026-12-03:** item 3 has a lab, [`prototypes/writer_os_policy`](../prototypes/writer_os_policy/README.md).
-  The adversarial same-UID acceptance test passes there (see "OS-policy lab" below). It is not
-  adopted in a research round; the gate stays open.
+  The adversarial same-UID acceptance test passes there, including a start-up race, after a
+  review of its first version found two gaps (see "OS-policy lab" below). It is not adopted in a
+  research round; the gate stays open.
 - Addresses: roadmap **P0-2** ("restrict the production interface to the attested writer, enforce OS
   access rights (separate UID), exclude all legacy modules from the production start path;
   adversarial bypass test") and release gate `legacy_bypass_elimination`.
@@ -145,39 +146,50 @@ research tree. Measured in [verification/2026-11-26_engine-split](../verificatio
 
 [`prototypes/writer_os_policy`](../prototypes/writer_os_policy/README.md) runs the candidate's
 `serve()` under an OS policy. It attacks the writer with a process that has exactly the writer's
-UID, GID and groups and brings its own copy of the legacy API. Measured in
+UID, GID and groups, brings its own copy of the legacy API and may already run when the writer
+starts. Measured in
 [verification/2026-12-03_writer-os-policy](../verification/2026-12-03_writer-os-policy/README.md).
 
-- **Policy.** Three measures:
+- **Policy.** Four measures:
   - The state directory sits below a root-owned `0700` directory. The writer reaches it only
     through its own mount namespace (systemd: `DynamicUser=yes` + `StateDirectory=`, state below
     `/var/lib/private`).
-  - The writer makes itself non-dumpable at start (`prctl(PR_SET_DUMPABLE, 0)`).
-  - `no_new_privs` is set by the launcher, and the writer refuses to start without it.
+  - The writer is non-dumpable from `execve` on: it runs from an interpreter copy the service UID
+    may execute but not read (`root:root 0711`), so the kernel starts it non-dumpable. It refuses
+    to start if it was dumpable at entry. Needs `fs.suid_dumpable` 0 or 2.
+  - Root binds the socket in a root-controlled directory and passes only the descriptor (systemd
+    socket activation); `serve(listen_fd=...)` checks owner, group, mode, path and directory chain.
+  - `no_new_privs` is set by the launcher, and the writer refuses to start without it. It bounds
+    what code inside a compromised writer gains; it does nothing against a separate process.
 
-  `eq3-writer.service` is the deployment shape.
+  `eq3-writer.service` + `eq3-writer.socket` are the deployment shape.
 - **Negative first.** Under the research fixture (separate UID, `0700` directory at a host path)
   the same-UID process commits without an anchor intent, and the writer then reports
-  `DIVERGENCE_HOLD`.
+  `DIVERGENCE_HOLD`. Under the lab's first design (the writer clears its dumpable flag itself, the
+  socket sits in a directory it owns) it still commits, through a directory descriptor taken in
+  the start-up window, and it can replace the socket. A read-only review in this channel found
+  both; they are kept as tests.
 - **Hardened.** Every route is refused: host paths, `/proc/<pid>/{root,fd,environ,mem}`,
-  `ptrace`, `pidfd_getfd` and the service socket. The client path still works.
+  `ptrace`, `pidfd_getfd`, the socket path, and the start-up race. The client path still works.
 - **Each measure is needed.**
   - Without the boundary, the host path reopens.
   - Without non-dumpable, `/proc/<pid>/root` reopens. Yama `ptrace_scope=1`, Ubuntu's default,
     does not close it, because it restricts only ATTACH-mode access.
+  - Without the root-bound socket, the same UID renames the socket and binds its own.
   - Without `no_new_privs`, code in the writer gains euid 0 through a setuid program.
-- **systemd backend.** On a host where systemd is PID 1 (the CI root lane), the writer runs from a
-  rendered copy of the unit with a dynamic UID, with the same result. A negative control without
-  non-dumpable shows that systemd's settings alone leave `/proc/<pid>/root` open to the same UID.
+- **systemd backend.** On a host where systemd is PID 1 (the CI root lane), the writer runs from
+  rendered copies of both units with a dynamic UID, with the same result. A negative control with
+  a readable interpreter and no hardening shows that systemd's settings alone leave
+  `/proc/<pid>/root` open to the same UID.
 - **Refinement of item 3.** The decision text asks that "no other code runs as that UID". The lab
   does not depend on that: code that does run as that UID still cannot reach the state. With
   `DynamicUser=` the UID exists only while the unit runs.
 - **Limits.**
-  - A same-UID process can still signal the writer (availability).
+  - A same-UID process can still signal the writer: stop, kill, force restarts (availability).
+  - The policy assumes no setuid/setcap program reachable by the service UID is exploitable.
   - Root, the kernel and code inside the writer process are out of scope.
-  - Non-dumpable has no unit setting, so the writer has to set it itself. A writer that skips
-    `harden_process()` is open again; the start check catches a missing `no_new_privs`, not a
-    missing call.
+  - Non-dumpable rests on file permissions of the interpreter copy, which systemd does not check;
+    the writer's entry check turns a wrong deployment into a refusal to start.
   - One host per run. The namespace launcher reproduces systemd's relevant steps; it is not
     systemd.
 

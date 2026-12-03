@@ -8,25 +8,32 @@ All research versions keep the release decision **NO-GO**. Version history of th
 ### Added (2026-12-03)
 - P0-2, ADR-003 item 3 OS-policy lab: `prototypes/writer_os_policy/`, a prototype next to the
   research tree; no research file changed.
-  - `eq3_os_hardening.harden_process()`: the writer refuses root, makes itself non-dumpable and
-    refuses to start without `no_new_privs`.
-  - `eq3-writer.service`: the deployment shape (`DynamicUser=yes`, `StateDirectory=`,
-    `NoNewPrivileges=yes` and sandboxing). `systemd-analyze security --offline` rates it 0.5;
-    `DynamicUser` alone rates 8.2.
-  - `eq3_launch_lab.py`: two launchers.
-    - A namespace launcher whose three measures can each be switched off.
-    - A systemd backend that runs the writer from a rendered copy of the unit.
-  - `lab_adversary.py`: same UID, GID and groups as the writer, its own legacy API, 12 probes.
-    Includes a copy-and-rename route through `/proc/<pid>/root`, because SQLite canonicalises
-    symlinked paths.
-  - 15 tests, negative first:
-    - today the same-UID process commits without an anchor intent;
-    - hardened, every route except signals is refused;
-    - each measure is needed (ablation);
-    - the start without `no_new_privs` HOLDs.
-  - CI runs the unit-file tests in the non-root job. The root job runs the lab and the systemd
-    backend with no skip allowed, and keeps `writer-os-policy.json`.
+  - `eq3_os_hardening.harden_process()`: the writer refuses root, group 0 and capabilities,
+    refuses to start if it was dumpable at entry or without `no_new_privs`.
+  - `eq3-writer.service` + `eq3-writer.socket`: the deployment shape (`DynamicUser=yes`,
+    `StateDirectory=`, an execute-only interpreter copy, socket activation with a root-owned
+    socket, `NoNewPrivileges=yes` and sandboxing). The exposure score (0.5) rates sandboxing of a
+    compromised writer, not the same-UID boundary.
+  - `eq3_launch_lab.py`: a namespace launcher whose four measures can each be switched off, and a
+    systemd backend that runs the writer from rendered copies of both units. The launcher checks
+    the writer's pid and observes its UID, groups, capabilities, no_new_privs and dumpability in
+    `/proc` instead of trusting its report.
+  - `lab_adversary.py`: same UID, GID and groups as the writer, its own legacy API, 13 probes
+    (host paths, `/proc/<pid>/*`, ptrace, pidfd_getfd, socket rename/rebind, legacy commit with a
+    copy-and-rename route because SQLite canonicalises symlinked paths) and a start-up race mode.
+  - 21 tests, negative first (`Today`, `FirstDesign`), then `Hardened`, ablation of each measure,
+    tripwires, unit files and rendering, systemd backend.
+  - `prototypes/engine_split`: `serve(listen_fd=...)` takes a root-bound listening socket and
+    checks it (`root_provisioned_socket`); 5 tests, mutation M26 (26 of 26 killed).
+  - CI: unit-file tests in the non-root job; the root job runs the lab and the systemd backend
+    with no skip allowed, a second time with Yama `ptrace_scope=0`, and keeps the evidence report.
   - Evidence: `verification/2026-12-03_writer-os-policy/`.
+- Changed after a read-only review of the first lab version (same channel, F1-F9): the first
+  version claimed every same-UID route closed. Two P1 gaps were reproduced and closed: a start-up
+  window before the writer's own `prctl` (fix: execute-only interpreter, the kernel starts the
+  writer non-dumpable) and a socket in a service-owned directory (fix: socket activation). Also a
+  random key per store instead of a constant, and no_new_privs reworded as a bound on a
+  compromised writer only.
 
 ### Added (2026-11-26)
 - P0-2, ADR-003 implementation candidate: `prototypes/engine_split/`, a prototype next to the

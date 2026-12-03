@@ -94,11 +94,13 @@ research record; that decision does not change the NO-GO status and does not cre
     [`prototypes/writer_os_policy`](../prototypes/writer_os_policy/README.md).
     - A process with the writer's exact UID, GID and groups brings the legacy API.
     - Research fixture: it commits without an anchor intent.
-    - Hardened (`0700` root boundary + private mount namespace, writer non-dumpable,
-      `no_new_privs`): every route is refused, and the client path still works.
-    - Ablation: each of the three measures is needed.
-    - The systemd unit `eq3-writer.service` (`DynamicUser=`) runs in the CI root lane with the
-      same result.
+    - Hardened (`0700` root boundary + private mount namespace, writer non-dumpable from `execve`
+      via an execute-only interpreter, root-bound activated socket, `no_new_privs`): every route
+      is refused, also by an adversary that races the writer's start; the client path works.
+    - A read-only review of the first version (same channel) found a start-up window and a
+      replaceable socket. Both are reproduced as tests and closed.
+    - Ablation: each of the four measures is needed.
+    - The systemd units run in the CI root lane with the same result, with Yama 1 and 0.
     - Signals stay open (availability). Root, the kernel and code inside the writer process are
       out of scope.
     - Evidence: [verification/2026-12-03_writer-os-policy](../verification/2026-12-03_writer-os-policy/README.md).

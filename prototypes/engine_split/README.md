@@ -48,7 +48,7 @@ Measured on 2026-11-26 (Linux, Python 3.13.18, SQLite 3.53.1; as root and as UID
 ## Tests
 
 ```sh
-python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_engine_split.py   # 32 tests (1 root-only)
+python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_engine_split.py   # 37 tests (3 root-only)
 python prototypes/engine_split/mutate_engine_split.py                                             # 25 hand mutants
 python prototypes/engine_split/bench_engine_split.py                                              # cost per SET, exploratory
 ```
@@ -91,12 +91,21 @@ python prototypes/engine_split/bench_engine_split.py                            
   - The candidate `serve()` runs with a synthetic runtime approval, as the research test does.
   - A client dropped to UID 65534 gets `EXTERNAL_REVIEW_REQUIRED`, then `COMMITTED_PENDING_HOLD`.
   - UID 65533 gets no answer, and UID 65534 cannot read the key.
+- **ActivatedSocket** (added 2026-12-03 for ADR-003 item 3, see
+  [`prototypes/writer_os_policy`](../writer_os_policy/README.md)): `serve(listen_fd=...)` takes a
+  listening socket that root bound (systemd socket activation) instead of binding its own in a
+  directory the service UID owns, where a process of that UID could replace it.
+  `root_provisioned_socket` refuses a descriptor that is not a listening AF_UNIX stream socket at
+  the configured path, a socket that is not `root:<socket GID> 0660`, and a directory chain that is
+  not root-owned or is group/world-writable; it closes every refused descriptor, and `serve()`
+  closes an accepted one when start-up fails later. Two of the five tests need root.
 - **RuntimeEvidence** (negative first): the research inventory raises `AttributeError` on a
   built-in `_sqlite3`; the candidate HOLDs with `RuntimeEvidenceError`, also through the signed gate.
 - **Derivation**: the WAL gate equals the research function on 192 versions; the runtime gate is
   the research file with two imports changed; the runtime evidence differs in exactly 11 lines.
 
-Mutation run: **25 of 25 killed**. Since 2026-11-30 CI runs it in the non-root job as a gate
+Mutation run: **25 of 25 killed** (26 of 26 since 2026-12-03: M26, a refused activated socket
+stays open). Since 2026-11-30 CI runs it in the non-root job as a gate
 (about 1 min): a surviving mutant that is not recorded as equivalent fails the build, so later
 changes cannot weaken the tests without notice.
 

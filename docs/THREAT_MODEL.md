@@ -56,8 +56,9 @@ up to 8 MiB, EQ-P2-10 pixel codecs not implemented. Later rounds addressed parts
   2026-12-03, outside the research rounds: a lab measured the same-UID case for the ADR-003
   candidate ([prototypes/writer_os_policy](../prototypes/writer_os_policy/README.md)).
   - Under the research fixture a same-UID process commits without an anchor intent.
-  - Under a root `0700` boundary with a private mount namespace, a non-dumpable writer and
-    `no_new_privs`, it cannot reach the state, but it can still signal the writer.
+  - Under a root `0700` boundary with a private mount namespace, a writer that is non-dumpable
+    from `execve` and a root-bound socket, it cannot reach the state or impersonate the writer,
+    also when it races the writer's start; it can still signal the writer.
   - Root and host compromise stay out of scope.
 - Physical power loss, torn sectors, untrusted SQLite files, independent external attestation
   (v0.7.3 audit NR-04).

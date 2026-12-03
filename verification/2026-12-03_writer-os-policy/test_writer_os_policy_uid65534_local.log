@@ -1,21 +1,28 @@
 test_with_no_new_privs_the_same_setuid_program_stays_unprivileged (prototypes.writer_os_policy.test_writer_os_policy.Ablation.test_with_no_new_privs_the_same_setuid_program_stays_unprivileged) ... skipped 'requires Linux root (the lab creates UIDs, namespaces and mounts)'
-test_without_no_new_privs_code_in_the_writer_gains_root (prototypes.writer_os_policy.test_writer_os_policy.Ablation.test_without_no_new_privs_code_in_the_writer_gains_root) ... skipped 'requires Linux root (the lab creates UIDs, namespaces and mounts)'
+test_without_no_new_privs_code_inside_the_writer_gains_root (prototypes.writer_os_policy.test_writer_os_policy.Ablation.test_without_no_new_privs_code_inside_the_writer_gains_root)
+no_new_privs bounds a compromised writer. A separate same-UID process has no flag of ... skipped 'requires Linux root (the lab creates UIDs, namespaces and mounts)'
 test_without_non_dumpable_proc_routes_reopen_through_the_writers_namespace (prototypes.writer_os_policy.test_writer_os_policy.Ablation.test_without_non_dumpable_proc_routes_reopen_through_the_writers_namespace) ... skipped 'requires Linux root (the lab creates UIDs, namespaces and mounts)'
 test_without_the_boundary_the_host_path_reopens (prototypes.writer_os_policy.test_writer_os_policy.Ablation.test_without_the_boundary_the_host_path_reopens) ... skipped 'requires Linux root (the lab creates UIDs, namespaces and mounts)'
+test_without_the_root_socket_the_socket_path_reopens (prototypes.writer_os_policy.test_writer_os_policy.Ablation.test_without_the_root_socket_the_socket_path_reopens) ... skipped 'requires Linux root (the lab creates UIDs, namespaces and mounts)'
+test_same_uid_process_controls_a_service_owned_socket_path (prototypes.writer_os_policy.test_writer_os_policy.FirstDesign.test_same_uid_process_controls_a_service_owned_socket_path) ... skipped 'requires Linux root (the lab creates UIDs, namespaces and mounts)'
+test_start_up_window_lets_a_same_uid_process_keep_the_state_directory (prototypes.writer_os_policy.test_writer_os_policy.FirstDesign.test_start_up_window_lets_a_same_uid_process_keep_the_state_directory) ... skipped 'requires Linux root (the lab creates UIDs, namespaces and mounts)'
 test_every_same_uid_route_is_closed_and_the_state_is_unchanged (prototypes.writer_os_policy.test_writer_os_policy.Hardened.test_every_same_uid_route_is_closed_and_the_state_is_unchanged) ... skipped 'requires Linux root (the lab creates UIDs, namespaces and mounts)'
+test_no_start_up_window (prototypes.writer_os_policy.test_writer_os_policy.Hardened.test_no_start_up_window) ... skipped 'requires Linux root (the lab creates UIDs, namespaces and mounts)'
 test_the_client_path_still_reaches_the_anchored_core (prototypes.writer_os_policy.test_writer_os_policy.Hardened.test_the_client_path_still_reaches_the_anchored_core) ... skipped 'requires Linux root (the lab creates UIDs, namespaces and mounts)'
-test_arguments_that_systemd_would_reinterpret_are_refused (prototypes.writer_os_policy.test_writer_os_policy.Rendering.test_arguments_that_systemd_would_reinterpret_are_refused) ... ok
 test_only_the_replaced_directives_differ (prototypes.writer_os_policy.test_writer_os_policy.Rendering.test_only_the_replaced_directives_differ) ... ok
-test_hardened_unit_closes_every_same_uid_route (prototypes.writer_os_policy.test_writer_os_policy.SystemdBackend.test_hardened_unit_closes_every_same_uid_route) ... skipped 'requires Linux root (the lab creates UIDs, namespaces and mounts)'
-test_negative_control_without_non_dumpable_proc_root_reaches_the_state (prototypes.writer_os_policy.test_writer_os_policy.SystemdBackend.test_negative_control_without_non_dumpable_proc_root_reaches_the_state)
+test_values_that_systemd_would_reinterpret_are_refused (prototypes.writer_os_policy.test_writer_os_policy.Rendering.test_values_that_systemd_would_reinterpret_are_refused) ... ok
+test_hardened_units_close_every_same_uid_route (prototypes.writer_os_policy.test_writer_os_policy.SystemdBackend.test_hardened_units_close_every_same_uid_route) ... skipped 'requires Linux root (the lab creates UIDs, namespaces and mounts)'
+test_negative_control_readable_interpreter_without_prctl_opens_proc_root (prototypes.writer_os_policy.test_writer_os_policy.SystemdBackend.test_negative_control_readable_interpreter_without_prctl_opens_proc_root)
 systemd's settings alone leave /proc/<pid>/root open to the same dynamic UID. ... skipped 'requires Linux root (the lab creates UIDs, namespaces and mounts)'
 test_same_uid_process_commits_without_an_anchor_intent (prototypes.writer_os_policy.test_writer_os_policy.Today.test_same_uid_process_commits_without_an_anchor_intent) ... skipped 'requires Linux root (the lab creates UIDs, namespaces and mounts)'
 test_writer_refuses_to_run_as_root (prototypes.writer_os_policy.test_writer_os_policy.Tripwire.test_writer_refuses_to_run_as_root) ... skipped 'requires Linux root (the lab creates UIDs, namespaces and mounts)'
+test_writer_refuses_to_start_from_a_readable_interpreter (prototypes.writer_os_policy.test_writer_os_policy.Tripwire.test_writer_refuses_to_start_from_a_readable_interpreter) ... skipped 'requires Linux root (the lab creates UIDs, namespaces and mounts)'
 test_writer_refuses_to_start_without_no_new_privs (prototypes.writer_os_policy.test_writer_os_policy.Tripwire.test_writer_refuses_to_start_without_no_new_privs) ... skipped 'requires Linux root (the lab creates UIDs, namespaces and mounts)'
-test_systemd_analyze_accepts_the_unit_and_rates_it_safe (prototypes.writer_os_policy.test_writer_os_policy.UnitFile.test_systemd_analyze_accepts_the_unit_and_rates_it_safe) ... ok
-test_the_unit_carries_the_policy (prototypes.writer_os_policy.test_writer_os_policy.UnitFile.test_the_unit_carries_the_policy) ... ok
+test_systemd_analyze_accepts_the_units_and_rates_the_service (prototypes.writer_os_policy.test_writer_os_policy.UnitFile.test_systemd_analyze_accepts_the_units_and_rates_the_service) ... ok
+test_the_service_unit_carries_the_policy (prototypes.writer_os_policy.test_writer_os_policy.UnitFile.test_the_service_unit_carries_the_policy) ... ok
+test_the_socket_unit_is_bound_by_root_in_a_root_directory (prototypes.writer_os_policy.test_writer_os_policy.UnitFile.test_the_socket_unit_is_bound_by_root_in_a_root_directory) ... ok
 
 ----------------------------------------------------------------------
-Ran 15 tests in 0.047s
+Ran 21 tests in 0.045s
 
-OK (skipped=11)
+OK (skipped=16)
