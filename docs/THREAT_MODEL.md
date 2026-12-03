@@ -18,7 +18,7 @@ independent threat model is itself an open gate (G6).
 
 | No. | Finding / attack | Consequence | Status (v0.7.21) |
 |---|---|---|---|
-| NR-01 | store, anchor and commit witness are rolled back together | any older valid position is accepted again | P0 open |
+| NR-01 | store, anchor and commit witness are rolled back together | any older valid position is accepted again | P0 open (2026-12-03 prototype outside the research rounds: a witnessed floor holds on it, also against replayed cosignatures, assuming correct clocks (NR-09), [ADR-004](ADR-004_witnessed-floor.md)) |
 | NR-02 | directly importable legacy writer/coordinator paths | witness gate can be bypassed | P0 open |
 | NR-03 | signed commit observation is only point-in-time | later DB rollback / TOCTOU possible | P0 open |
 | NR-04 | evidence that expired before the CAS | commit floor advanced after the deadline | fixed locally in v0.7.21 |
