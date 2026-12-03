@@ -17,9 +17,16 @@ Two environments, same maintenance channel (not an independent review):
 | `test_writer_os_policy_root_ci_run47203161661.log` | the root job's test step, copied from the job log | **15 OK, 0 skipped**, systemd backend included |
 | `lab_report_namespace_local.json` | `lab_report.py`: every namespace scenario once, all probe results | see table below |
 | `lab_report_ci_run47203161661_summary.txt` | `lab_report.py --systemd` in the root job, summary lines from the job log | the same as local, plus both systemd scenarios |
+| `lab_report_ci_run47203752929.json` | the full report of the next run (head `03c2e40`), printed into the job log by the CI step | runner: kernel 7.0 (aws), Yama `ptrace_scope=1`, systemd PID 1, SQLite 3.45.1; same outcomes |
 
-The JSON artifact of the CI run could not be fetched from this environment (the artifact store
-host is blocked). The CI step now also prints the JSON into the job log.
+The JSON artifact of the first CI run could not be fetched from this environment (the artifact
+store host is blocked). Since `03c2e40` the CI step also prints the JSON into the job log.
+
+On the runner, Yama `ptrace_scope=1` already closes the ATTACH-mode probes (`ptrace`,
+`/proc/<pid>/mem`, `pidfd_getfd`) in the unhardened scenarios. The READ-mode probes and the
+legacy commit through `/proc/<pid>/root` stay open until the writer is non-dumpable. Under
+systemd, the writer runs with a dynamic UID (62190 and 62715 in the two scenarios),
+`Groups` = its own GID + 65534, `NoNewPrivs 1`, `Seccomp 2`, and `CapEff`/`CapBnd` 0.
 
 ## Result
 
