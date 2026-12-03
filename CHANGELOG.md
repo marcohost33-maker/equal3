@@ -15,8 +15,18 @@ All research versions keep the release decision **NO-GO**. Version history of th
     to the witnessed checkpoint.
   - `StateEngine.verified_history()` (read only) in the ADR-003 candidate; it is pinned in its
     public surface (33 tests, 25 of 25 mutants).
-  - 40 tests, negative first (NR-01 on the unchanged candidate), and a hand-mutation gate (32 of 32)
+  - 47 tests, negative first (NR-01 on the unchanged candidate), and a hand-mutation gate (45 of 45)
     in the non-root CI job.
+  - After an independent review (same model family) of the first version `2ac264d`:
+    - freshness is bound to each request (`[sent − max_skew, received + max_skew]`) instead of a
+      maximum age, which had left a replay window after every acknowledgement;
+    - a release wait (commit wait) runs once per new checkpoint;
+    - an in-memory floor per process;
+    - a deadline per HTTP request;
+    - `max_skew` is required (at least 1 s);
+    - co-located witnesses count against f;
+    - a test for "exactly one leaf".
+  - Corrected: the witness lab's age bound of 2026-11-18 stops replays only after `max_age` (ROADMAP).
   - Evidence: `verification/2026-12-03_witnessed-floor/`.
 - SQLite patch releases 3.53.6 / 3.50.8 / 3.44.7 (2026-11-13) checked: an F2FS batch-atomic-write
   fix; Equal3's builds do not compile that code path; `verification/2026-12-03_sqlite-patch-releases/`.

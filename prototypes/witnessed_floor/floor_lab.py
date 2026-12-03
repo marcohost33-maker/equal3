@@ -7,7 +7,8 @@ Network         a network the adversary controls: per witness it can pass, block
                 recorded 200 answers (keyed by checkpoint text, because a cosignature does not
                 cover the old size of the request), and it can run a hook while a witness is
                 being asked (to swap files during a floor round).
-Clock           one settable clock for the floor and every witness.
+Clock           one settable clock for the floor and every witness; sleep() advances it, so the
+                floor's release wait costs no real time in tests.
 """
 from __future__ import annotations
 
@@ -18,9 +19,18 @@ import witness as witness_mod
 class Clock:
     def __init__(self, now: int):
         self.now = now
+        self.slept = 0
 
     def __call__(self) -> int:
         return self.now
+
+    def advance(self, seconds: int):
+        self.now += seconds
+
+    def sleep(self, seconds):
+        step = max(1, int(-(-seconds // 1)))     # whole seconds, at least one
+        self.now += step
+        self.slept += step
 
 
 class LocalTransport:

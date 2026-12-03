@@ -7,7 +7,10 @@ witnesses' own commits but no network. Steady state: the witnesses already hold 
 (same-size re-cosign for STATUS; one consistency proof per witness for the SET cycle).
 The history is built with the research store first; the lab anchor only accepts a genesis
 position, so the benchmark sets its committed position to that head directly (bench-only).
-Wall clock, median of --repeat samples. Exploratory, one host, not a benchmark claim.
+The floor's release wait (about 2 * max_skew seconds once per new checkpoint, i.e. per SET cycle)
+is not slept: floor and witnesses share a clock whose sleep() moves a virtual offset, and the
+skipped seconds are reported separately. Wall clock, median of --repeat samples. Exploratory, one
+host, not a benchmark claim.
 
 Usage (repository root): python prototypes/witnessed_floor/bench_witnessed_floor.py [--history 0 200 1000]
                                                                                     [--repeat 7] [--json OUT]
@@ -44,9 +47,23 @@ from floor_lab import LocalTransport  # noqa: E402
 
 KEY = b'K' * 32
 REVIEWER = b'R' * 32
+MAX_SKEW = 2
 
 
-def build(tmp: Path, history: int, witnessed: bool):
+class VirtualClock:
+    """Wall clock plus an offset that sleep() advances instead of sleeping."""
+
+    def __init__(self):
+        self.offset = 0
+
+    def __call__(self):
+        return int(time.time()) + self.offset
+
+    def sleep(self, seconds):
+        self.offset += max(1, int(-(-seconds // 1)))
+
+
+def build(tmp: Path, history: int, witnessed: bool, clock: VirtualClock):
     path = tmp / ('%s-%d.sqlite' % ('w' if witnessed else 'p', history))
     r_store.StateStore.create(path, key=KEY, initial=b'genesis', journal_mode='DELETE')
     store = r_store.StateStore(path, key=KEY, journal_mode='DELETE')
@@ -66,9 +83,9 @@ def build(tmp: Path, history: int, witnessed: bool):
     endpoints = []
     for i in range(4):
         w = witness_mod.Witness(tmp / ('w%d-%d.sqlite' % (i, history)), n.Signer('bench.example/w%d' % i,
-                                n.TYPE_COSIGNATURE_V1), {origin: [signer.verifier]})
+                                n.TYPE_COSIGNATURE_V1), {origin: [signer.verifier]}, clock=clock)
         endpoints.append(wf.WitnessEndpoint(w.signer.verifier, LocalTransport(w)))
-    floor = wf.WitnessFloor(signer, endpoints, quorum=3, faults=1, max_age=300)
+    floor = wf.WitnessFloor(signer, endpoints, quorum=3, faults=1, max_skew=MAX_SKEW, clock=clock, sleep=clock.sleep)
     return ww.WitnessedWriterCore(engine, cap, anchor, floor), anchor, engine, cap
 
 
@@ -98,7 +115,8 @@ def main(argv=None):
         for history in args.history:
             row = {'history': history}
             for witnessed in (False, True):
-                core, anchor, engine, cap = build(tmp, history, witnessed)
+                clock = VirtualClock()
+                core, anchor, engine, cap = build(tmp, history, witnessed, clock)
                 core.dispatch(STATUS, ZERO_REQUEST, b'')          # warm-up: witnesses learn the checkpoint
                 status = []
                 for _ in range(args.repeat):
@@ -113,10 +131,14 @@ def main(argv=None):
                 key = 'witnessed' if witnessed else 'plain'
                 row[key + '_status_ms'] = median_ms(status)
                 row[key + '_set_cycle_ms'] = median_ms(cycles)
+                if witnessed:
+                    row['release_wait_skipped_s'] = clock.offset
             rows.append(row)
             print(json.dumps(row))
     meta = {'python': sys.version.split()[0], 'sqlite': sqlite3.sqlite_version, 'platform': platform.platform(),
-            'repeat': args.repeat, 'witnesses': 4, 'quorum': 3, 'rows': rows}
+            'repeat': args.repeat, 'witnesses': 4, 'quorum': 3, 'max_skew': MAX_SKEW,
+            'release_wait': 'not slept; about 2 * max_skew + 1 s once per new checkpoint, '
+                            'counted in release_wait_skipped_s over all samples of a row', 'rows': rows}
     if args.json:
         Path(args.json).write_text(json.dumps(meta, indent=1) + '\n')
     return 0

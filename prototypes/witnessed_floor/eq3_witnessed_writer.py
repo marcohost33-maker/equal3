@@ -9,10 +9,13 @@ WitnessedWriterCore has the dispatch() of eq3_anchored_writer.AnchoredWriterCore
    never sent to witnesses; the inner core answers them with its own HOLD.
 2. An ok reply leaves only if it is covered by the checkpoint witnessed in the same call: a
    STATUS reply must name the witnessed head, an idempotent SET success must name a commit that is
-   in the witnessed log. Otherwise the reply becomes UNWITNESSED_REPLY_HOLD.
+   in the witnessed log. Otherwise the reply becomes UNWITNESSED_REPLY_HOLD. A covered reply then
+   passes WitnessFloor.release(): the first reply naming a newly witnessed checkpoint waits until
+   recorded cosignatures of older checkpoints are stale (the floor's release wait).
 3. A SET that committed (EXTERNAL_REVIEW_REQUIRED) must extend exactly the witnessed tree by
    one leaf; if the store changed between the floor round and the commit, the reply says
-   UNWITNESSED_BASE_HOLD so the reviewer does not finalize it.
+   UNWITNESSED_BASE_HOLD. That is a flag for the reviewer only: CoordinatedStore.adjudicate() does
+   not see it, and a finalized flagged commit makes every later round a WITNESSED_FORK_HOLD.
 
 So no success and no state leaves the writer unless a quorum of witnesses holds exactly the
 checkpoint that contains it. Joint local rollback of store, anchor and local witness (NR-01) is
@@ -77,6 +80,8 @@ class WitnessedWriterCore:
                 return self._held('UNWITNESSED_REPLY_HOLD', assessment, rid, floor)
             if reply.get('error') == 'EXTERNAL_REVIEW_REQUIRED' and not self._based_on_floor(log, rid):
                 return self._held('UNWITNESSED_BASE_HOLD', assessment, rid, floor)
+            if reply.get('ok') is True:
+                self._floor.release(floor)
             return reply
 
     @staticmethod

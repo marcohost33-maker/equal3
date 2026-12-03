@@ -8,13 +8,13 @@ W06 rollback evidence ignored                    KILLED  test_rollback_hold_with
 W07 fork evidence ignored                        KILLED  test_fork_past_the_witnessed_size, test_fork_with_the_same_request_id_and_another_value, test_same_size_fork, test_a_fork_below_the_local_size_is_a_fo
 W08 cosignature not verified                     KILLED  test_forged_misdirected_and_malformed_cosignatures_do_not_count, test_forged_misdirected_and_malformed_cosignatures_do_not_count, test_forged_misdirec
 W09 cosignature matched by name only             KILLED  test_lines_of_other_keys_under_the_witness_name_are_ignored
-W10 freshness lower bound ignored                KILLED  test_replayed_cosignatures_count_only_while_fresh, test_freshness_bounds_are_inclusive
-W11 freshness upper bound ignored                KILLED  test_freshness_bounds_are_inclusive
+W10 freshness lower bound ignored                KILLED  test_replay_right_after_the_acknowledgement_is_stale, test_freshness_window_is_bound_to_each_request, test_replays_count_only_before_the_release_point
+W11 freshness upper bound ignored                KILLED  test_freshness_window_is_bound_to_each_request
 W12 evidence without the log signature           KILLED  test_a_spoofed_larger_409_is_not_evidence
 W13 evidence equal size counted as larger        KILLED  test_fork_with_the_same_request_id_and_another_value, test_same_size_fork, test_a_spoofed_422_with_a_consistent_checkpoint_is_not_a_fork
 W14 fork root not compared                       KILLED  test_fork_past_the_witnessed_size, test_fork_with_the_same_request_id_and_another_value, test_same_size_fork, test_a_fork_below_the_local_size_is_a_fo
 W15 409 at the local size taken as evidence      KILLED  test_first_contact_lagging_catch_up_and_hints
-W16 catch-up without consistency proof           KILLED  test_answers_equal_the_candidate_while_witnessed, test_fork_past_the_witnessed_size, test_fork_with_the_same_request_id_and_another_value, test_same_s
+W16 catch-up without consistency proof           KILLED  test_release_needs_a_witnessed_result_and_waits_once_per_checkpoint, test_answers_equal_the_candidate_while_witnessed, test_fork_past_the_witnessed_si
 W17 409 body parsed with int()                   KILLED  test_request_and_409_formats, test_unreachable_and_malformed_answers_give_no_confirmation
 W18 floor accepts a log of another origin        KILLED  test_constructor_refuses_unsafe_and_ambiguous_configurations
 W19 any log key type accepted                    KILLED  test_constructor_refuses_unsafe_and_ambiguous_configurations
@@ -22,7 +22,7 @@ W20 writer serves without the floor              KILLED  test_fork_past_the_witn
 W21 ok replies not bound to the floor            KILLED  test_a_status_reply_must_name_the_witnessed_head, test_a_status_reply_of_the_same_version_but_another_state_is_held, test_an_idempotent_success_must_b
 W22 STATUS bound by version only                 KILLED  test_a_status_reply_of_the_same_version_but_another_state_is_held
 W23 idempotent success not looked up             KILLED  test_an_idempotent_success_must_be_in_the_witnessed_log
-W24 commit base not checked                      KILLED  test_a_commit_on_a_same_size_fork_is_flagged, test_a_commit_on_a_swapped_base_is_flagged
+W24 commit base not checked                      KILLED  test_a_commit_on_a_base_ahead_of_the_witnessed_tree_is_flagged, test_a_commit_on_a_same_size_fork_is_flagged, test_a_commit_on_a_swapped_base_is_flagg
 W25 commit base checked by size only             KILLED  test_a_commit_on_a_same_size_fork_is_flagged
 W26 states other than MATCH sent to witnesses    KILLED  test_states_other_than_match_never_reach_the_witnesses
 W27 floor not bound to the store                 KILLED  test_the_floor_must_belong_to_this_store
@@ -31,4 +31,17 @@ W29 no genesis leaf                              KILLED  test_derived_from_the_e
 W30 head digest not compared                     KILLED  test_malformed_histories_and_origins_are_refused
 W31 origin not bound to the store                KILLED  test_malformed_histories_and_origins_are_refused
 W32 history density not checked                  KILLED  test_malformed_histories_and_origins_are_refused, test_malformed_histories_and_origins_are_refused
-killed 32 of 32; equivalent 0; unexpected survivors: none
+W33 commit base may grow by more than one leaf   KILLED  test_a_commit_on_a_base_ahead_of_the_witnessed_tree_is_flagged
+W34 freshness as a maximum age (first design)    KILLED  test_replay_right_after_the_acknowledgement_is_stale, test_freshness_window_is_bound_to_each_request, test_replays_count_only_before_the_release_point
+W35 upper bound from the send time               KILLED  test_freshness_window_is_bound_to_each_request
+W36 writer releases without the wait             KILLED  test_replay_right_after_the_acknowledgement_is_stale, test_the_first_ok_reply_on_a_new_checkpoint_waits_once
+W37 release wait of one skew                     KILLED  test_replay_right_after_the_acknowledgement_is_stale, test_release_needs_a_witnessed_result_and_waits_once_per_checkpoint, test_the_first_ok_reply_on_
+W38 release wait not remembered                  KILLED  test_release_needs_a_witnessed_result_and_waits_once_per_checkpoint, test_the_first_ok_reply_on_a_new_checkpoint_waits_once
+W39 release of a held result                     KILLED  test_release_needs_a_witnessed_result_and_waits_once_per_checkpoint
+W40 in-memory floor not consulted                KILLED  test_the_same_process_holds_from_memory
+W41 in-memory floor never raised                 KILLED  test_the_same_process_holds_from_memory
+W42 in-memory floor ignores forks                KILLED  test_the_same_process_holds_from_memory
+W43 co-located witnesses not counted as faults   KILLED  test_constructor_refuses_unsafe_and_ambiguous_configurations, test_constructor_refuses_unsafe_and_ambiguous_configurations
+W44 HTTP deadline not armed                      KILLED  test_a_dripping_witness_is_cut_off_at_the_deadline
+W45 max_skew of zero accepted                    KILLED  test_constructor_refuses_unsafe_and_ambiguous_configurations
+killed 45 of 45; equivalent 0; unexpected survivors: none

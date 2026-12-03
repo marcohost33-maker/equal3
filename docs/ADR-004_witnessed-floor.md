@@ -51,6 +51,8 @@ connected to the writer. Three questions were open:
    - The second keeps the writer live while f witnesses are silent.
    - Configurations outside the bound, duplicate witnesses and the log key used as a witness key
      are refused at construction.
+   - Witnesses that share the host's rollback domain are declared `co_located`, and f must count
+     them; otherwise the host's own witness could make up for a missing honest one.
 4. **Only signed statements are evidence.**
    - A 200 counts only with a cosignature of the configured witness key, matched by name *and*
      key ID, over exactly this checkpoint text.
@@ -59,16 +61,30 @@ connected to the writer. Three questions were open:
    - A 409 with a larger size, or a 422, makes the writer fetch the witness's latest checkpoint.
      Only a checkpoint signed with this log's key is evidence: larger than the local tree means
      `WITNESSED_ROLLBACK_HOLD`, contradicted by the local tree means `WITNESSED_FORK_HOLD`.
-   - A network adversary can withhold confirmations. It cannot fabricate evidence without the log
-     key.
-5. **Freshness:** a cosignature counts only with a timestamp in `[now − max_age, now + max_future]`
-   of the writer's clock. The clock is part of the trust base (NR-09) and is stated as such.
+   - A network adversary can withhold confirmations, and it can replay recorded ones (item 5
+     bounds that). It cannot fabricate evidence without the log key.
+5. **Freshness, bound to the request; release wait; in-memory floor.** tlog-witness has no
+   challenge, so every 200 can be replayed. Three rules limit that:
+   - A cosignature counts only with a timestamp in `[sent − max_skew, received + max_skew]`, where
+     sent and received are the writer's clock around this request.
+   - An honest witness that cosigned size n never cosigns a smaller checkpoint afterwards. So each
+     of its older cosignatures is timestamped at most `finished + max_skew`, where finished is the
+     end of the round that witnessed n. The first ok reply that names a newly witnessed checkpoint
+     is therefore held until the clock is past `finished + 2 · max_skew` (commit wait, as in
+     Spanner). After that, every recording of an older checkpoint is stale for any request.
+   - Each floor keeps the largest checkpoint it witnessed in memory, never on disk, and holds a
+     smaller or contradicting log without asking anyone.
+   - Assumptions: a correct writer clock, and honest witness timestamps within `max_skew` of it
+     (NR-09). Both are part of the trust base and are stated as such.
+   - A first version used a maximum age instead (`[now − max_age, now + max_future]`). The review
+     (below) showed that a rollback within `max_age` after the old checkpoint was last cosigned
+     collected replayed confirmations with an honest clock.
 6. **Replies are bound to the witnessed checkpoint.**
    - A STATUS reply must name the witnessed head (version and digest).
    - An idempotent SET success must name the commit of that request id inside the witnessed tree.
    - A new commit must extend the witnessed tree by exactly one leaf; the root at the old size is
-     compared, not only the size. Otherwise the reply is `UNWITNESSED_BASE_HOLD`, so the review
-     does not finalize it.
+     compared, not only the size. Otherwise the reply is `UNWITNESSED_BASE_HOLD`. That is a flag
+     for the reviewer; `adjudicate()` does not enforce it (open, see Consequences).
 
 ## Alternatives considered
 
@@ -81,6 +97,8 @@ connected to the writer. Three questions were open:
 - **A nonce in a checkpoint extension line** (challenge-response freshness without a clock). Not
   taken. C2SP tlog-checkpoint says the use of extension lines is NOT RECOMMENDED, and ML-DSA-44
   cosignatures do not cover them. The clock dependency is documented instead.
+- **A maximum cosignature age** (the witness lab's 2026-11-18 rule). Rejected after the review: it
+  leaves a replay window of `max_age` after every acknowledgement.
 - **Trusted hardware counters or enclave quorums**, such as ROTE (USENIX Security 2017), Nimble
   (OSDI 2023) and Narrator (CCS 2022). They solve state continuity with TEEs and a counter or
   endorser quorum. The quorum logic is the same, but the deployment assumptions differ.
@@ -98,8 +116,13 @@ connected to the writer. Three questions were open:
   attack and also holds. Recovery needs a reviewed procedure, for example a new store and origin
   with a signed link to the old one. Not designed here.
 - Cost per request in the prototype: the O(n) log derivation (ADR-002 would make it O(log n))
-  plus N sequential round trips. Measured without network: STATUS 2.5 ms instead of 0.4 ms at 0
-  commits, 25 ms instead of 11 ms at 1000.
+  plus N sequential round trips, each bounded by a request deadline. Measured without network:
+  STATUS 2.5 ms instead of 0.4 ms at 0 commits, 27 ms instead of 11 ms at 1000.
+- The release wait adds about 2 · `max_skew` + 1 s to each acknowledged write and to the first
+  reply of each writer process (5 s with `max_skew` = 2).
+- `UNWITNESSED_BASE_HOLD` is advisory. If the reviewer finalizes a flagged commit anyway, every
+  later round is a fork hold. A review check (the pending commit must extend a checkpoint that q
+  witnesses hold) and a fence in the write transaction (P0-5) are open.
 - The floor check is not inside the SQLite write transaction. A commit on a swapped base is never
   acknowledged and is flagged; a storage-side fence belongs to P0-5.
 
@@ -110,15 +133,37 @@ connected to the writer. Three questions were open:
 - Forks at, past and with the witnessed request ids. [done, `Forks`]
 - The worst-case adversary is caught exactly when 2q > N + a, against real witnesses; the
   constructor refuses everything else. [done, `QuorumBound`, N ≤ 5 exhaustive, N = 7 for f = 2]
-- Protocol attacks: spoofed 409/422, forged and misdirected cosignatures, replay, freshness bounds,
-  catch-up. [done, `Protocol`]
+- Replay right after an acknowledgement: stale in a new process, held from memory in the same
+  process; negative controls without the release wait and with the clock set back. [done,
+  `JointRollback`, `QuorumBound`]
+- Protocol attacks: spoofed 409/422, forged and misdirected cosignatures, the request-bound
+  window, the release wait, catch-up, a dripping witness. [done, `Protocol`, `HttpDeadline`]
 - Same answers as the candidate while witnessed; every ok reply covered; swaps during the round
-  detected. [done, `WitnessedWriter`]
-- Mutation run with every mutant killed. [done, 32 of 32, CI gate]
-- **Open:** operated witnesses in other administrative domains (at least N − f); gossip and monitors
-  (NR-11); ML-DSA-44 cosignatures; a recovery procedure; a fence inside the write transaction
-  (P0-5); parallel witness requests and the checkpointed log of ADR-002; an audit outside this
-  channel.
+  detected, including a base ahead of the witnessed tree. [done, `WitnessedWriter`]
+- Mutation run with every mutant killed. [done, 45 of 45, CI gate]
+- **Open:**
+  - operated witnesses in other administrative domains (at least N − f);
+  - gossip and monitors (NR-11);
+  - ML-DSA-44 cosignatures;
+  - a recovery procedure;
+  - a review check for flagged commits, and a fence inside the write transaction (P0-5);
+  - parallel witness requests and the checkpointed log of ADR-002;
+  - an audit outside this model family.
+
+## Review
+
+An independent read-only review of the first version (`2ac264d`, same model family, 2026-12-03)
+found:
+
+1. The replay window of a maximum age (high).
+2. A per-operation HTTP timeout that let a dripping witness stall the round.
+3. A zero future tolerance with whole-second timestamps.
+4. The advisory base flag.
+5. An untested "exactly one leaf" check.
+6. Spec details, and an unflagged local witness.
+
+Items 1, 2, 3, 5 and the local witness are fixed and tested. Item 4 and the spec details are
+documented. Details: [prototypes/witnessed_floor/README.md](../prototypes/witnessed_floor/README.md#review-same-model-family-2026-12-03).
 
 ## References
 
@@ -131,3 +176,4 @@ connected to the writer. Three questions were open:
   Protection for Confidential Cloud Services, OSDI 2023. Narrator: Secure and Practical State
   Continuity for Trusted Execution in the Cloud, ACM CCS 2022.
 - How to do distributed locking (fencing tokens), 2016.
+- Spanner: Google's Globally-Distributed Database, OSDI 2012 (commit wait).

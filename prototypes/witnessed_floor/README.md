@@ -22,7 +22,7 @@ the host's own witness) to v1 after clients were told v2:
 | STATUS | `ok`, version 1: the rolled-back state is served | `WITNESSED_ROLLBACK_HOLD`; each external witness presents its log-signed, cosigned checkpoint of size 3 |
 | SET of a new request | commits v2' on v1 (a fork), `EXTERNAL_REVIEW_REQUIRED` | HOLD before anything is written; state and anchor tables unchanged |
 | external witnesses blocked | – | `UNWITNESSED_HOLD`: 1 confirmation (the restored local witness) < 3 |
-| old cosignatures replayed from the network | – | `STALE`, HOLD; accepted again only if the clock is set back with the state (NR-09, negative result) |
+| recorded cosignatures replayed by the network, rollback right after the acknowledgement | – | new process: `STALE`, `UNWITNESSED_HOLD` (release wait); same process: `WITNESSED_ROLLBACK_HOLD` from its in-memory floor, nobody asked. Accepted again with the clock set back (NR-09), and in the first design within `max_age` (review finding R1, fixed) |
 | history rewritten after the rollback (same size, longer, same request id) | – | `WITNESSED_FORK_HOLD`, evidence: the log-signed checkpoint the local tree contradicts |
 
 ## Mechanism
@@ -36,7 +36,10 @@ the host's own witness) to v1 after clients were told v2:
    (`add-checkpoint`, c2sp.org/tlog-witness):
    - **200:** a 200 counts only with a valid cosignature of that witness's key (matched by
      name *and* key ID) over exactly this checkpoint, with a timestamp in
-     `[now - max_age, now + max_future]`.
+     `[sent - max_skew, received + max_skew]`: the floor's clock just before this request and just
+     after its answer. The window belongs to the request, so a recorded 200 can be replayed for
+     `max_skew` seconds at most. tlog-witness has no challenge; C2SP advises against extension
+     lines, and ML-DSA-44 cosignatures do not sign them.
    - **409:** status codes and the size in a 409 body are not authenticated. A smaller size only
      selects the old size for one retry with a consistency proof (catch-up of a lagging witness);
      the number of attempts is bounded.
@@ -44,22 +47,35 @@ the host's own witness) to v1 after clients were told v2:
      Only a checkpoint signed with this log's key is evidence: larger than the local tree means a
      local rollback, a root that the local tree contradicts means a fork.
    - **Result:** `WITNESSED` needs at least q confirmations and no evidence.
+   - **Release wait:** an honest witness that cosigned size n never cosigns a smaller checkpoint
+     afterwards. So all its cosignatures on older checkpoints carry timestamps of at most
+     `finished + max_skew` (the end of the round that witnessed n). `release()` holds the first ok
+     reply naming a newly witnessed checkpoint until the clock is past `finished + 2 * max_skew`.
+     From then on every recording of an older checkpoint is stale. This is commit wait as in
+     Spanner, at a cost of about 2 · `max_skew` + 1 s once per new checkpoint per process.
+   - **In-memory floor:** each floor keeps the largest checkpoint it witnessed and holds a smaller
+     or contradicting log at once, without asking anyone. It does not depend on the clock, a
+     restart clears it, and it is never written to disk (disk is in the rollback domain).
 3. **Witnessed writer core** (`eq3_witnessed_writer.py`), same `dispatch()` as the candidate's core.
    - **Gate:** STATUS and SET first run the read-only anchor diagnosis. Only in `MATCH` is the log
      sent to the witnesses: pending reviews, divergences or local rollbacks are never witnessed.
    - **Covered replies:** an `ok` reply leaves only if the checkpoint witnessed in the same call
      covers it. A STATUS reply must name the witnessed version *and* digest. An idempotent SET
      success must name the commit of that request id in the witnessed log.
+   - **Release:** a covered ok reply passes the floor's release wait before it leaves.
    - **Commit base:** a commit must extend the witnessed tree by exactly one leaf (root at the
-     old size compared, not only the size). Otherwise the reply is `UNWITNESSED_BASE_HOLD`, so the
-     reviewer does not finalize it.
+     old size compared, not only the size). Otherwise the reply is `UNWITNESSED_BASE_HOLD`. This
+     is a flag for the reviewer, not a lock: `CoordinatedStore.adjudicate()` does not see it.
 
 **Quorum bound.** With N witnesses of which up to f are faulty or rolled back together with the
 host, a rolled-back state can collect at most (N − q) lagging honest confirmations plus f faulty
 ones. That stays below q exactly when **2q > N + f**. This is the intersection condition of
 dissemination quorums (Malkhi and Reiter 1998). Liveness with f silent witnesses needs
 **q ≤ N − f**; together N ≥ 3f + 1. `WitnessFloor` refuses any other configuration. It also
-refuses duplicate witness names or keys, and the log key as a witness key.
+refuses duplicate witness names or keys, and the log key as a witness key. Witnesses that share the
+host's rollback domain (the host's own witness) are declared as `co_located`, and f must count
+them: N = 3 with one local witness, q = 2 and f = 0 is refused, because the local witness plus
+one lagging witness would reach q.
 
 ## Modules
 
@@ -68,9 +84,9 @@ refuses duplicate witness names or keys, and the log key as a witness key.
 | `eq3_commit_log.py` | leaf encoding, origin per store, tree, roots and proofs, receipt lookup |
 | `eq3_witness_floor.py` | `WitnessFloor` (client of tlog-witness), `quorum_is_safe`, `HttpTransport` |
 | `eq3_witnessed_writer.py` | `WitnessedWriterCore`: floor gate, reply and base binding |
-| `floor_lab.py` | test doubles: in-process transport with the routes of `http_witness.py`, an adversarial network (block, record and replay, hooks), a settable clock; never in the writer path |
-| `test_witnessed_floor.py` | 40 tests, below |
-| `mutate_witnessed_floor.py` | 32 hand mutants; the unmutated copy must pass first |
+| `floor_lab.py` | test doubles: in-process transport with the routes of `http_witness.py`, an adversarial network (block, record and replay, hooks), a settable clock whose `sleep()` advances it; never in the writer path |
+| `test_witnessed_floor.py` | 47 tests, below |
+| `mutate_witnessed_floor.py` | 45 hand mutants; the unmutated copy must pass first |
 | `bench_witnessed_floor.py` | exploratory cost per STATUS and per SET cycle |
 
 `prototypes/engine_split/eq3_engine.py` gained one read-only method, `verified_history()`; the
@@ -79,15 +95,19 @@ candidate's tests pin it in the reviewed public surface (33 tests, 25 of 25 muta
 ## Tests
 
 ```sh
-python -B -W error::ResourceWarning -m unittest -v prototypes/witnessed_floor/test_witnessed_floor.py   # 40 tests
-python prototypes/witnessed_floor/mutate_witnessed_floor.py                                             # 32 hand mutants
+python -B -W error::ResourceWarning -m unittest -v prototypes/witnessed_floor/test_witnessed_floor.py   # 47 tests
+python prototypes/witnessed_floor/mutate_witnessed_floor.py                                             # 45 hand mutants
 python prototypes/witnessed_floor/bench_witnessed_floor.py                                              # exploratory
 ```
 
-- **JointRollback** (negative first): the table above. The unchanged candidate serves version 1 and
-  commits a fork on it; the witnessed core holds. The evidence verifies under the log key and the
-  witness key. Withheld evidence still holds. Replayed cosignatures are stale after an hour; with
-  the clock set back to the recording time they count again (limit, not a pass).
+- **JointRollback** (negative first): the table above.
+  - The unchanged candidate serves version 1 and commits a fork on it; the witnessed core holds.
+  - The evidence verifies under the log key and the witness key. Withheld evidence still holds.
+  - Replay right after the acknowledgement: stale in a new process, held from memory in the same
+    process (state, anchor and network untouched).
+  - Negative control: a reply released at the recording time, followed by a rollback within
+    `max_skew`, lets the replays count. So does a clock set back to the recording (limit, not a
+    pass).
 - **Forks:** same-size rewrite, rewrite past the witnessed size (the witness keeps the refused 422
   request as misbehaviour evidence), same request id with another value: `WITNESSED_FORK_HOLD`. The
   restored local witness cosigns the fork each time (NR-01 at the local witness).
@@ -102,6 +122,11 @@ python prototypes/witnessed_floor/bench_witnessed_floor.py                      
   
   The rollback is caught **exactly when 2q > N + a**. For q ≤ N/2 the constructor is bypassed on
   purpose (negative control). With the Q1 witnesses reachable it is caught whenever a < q.
+  - The attack starts at the release point of the newer checkpoint, and the older one was recorded
+    in the same second. Replays of the honest Q1 witnesses' own recordings then give the same
+    result as blocking them.
+  - Negative control: with Q1 clocks `max_skew` ahead, one second before the release point the
+    replays count and the rollback is accepted.
 - **Protocol:**
   - first contact and catch-up with consistency proofs;
   - hints that save a round trip, and a 409 at exactly the local size (another writer process
@@ -115,7 +140,9 @@ python prototypes/witnessed_floor/bench_witnessed_floor.py                      
   - forged, misdirected, truncated or non-UTF-8 cosignatures;
   - a second key under the witness's name, which neither counts nor fails;
   - two cosignatures of one witness count once;
-  - inclusive freshness bounds;
+  - the freshness window per request, both bounds inclusive, measured from each request's own
+    send and receive time;
+  - the release wait: once per new checkpoint, never for a held result;
   - unreachable and malformed answers;
   - request and `text/x.tlog.size` formats against the lab witness's own parser.
 - **WitnessedWriter:**
@@ -126,8 +153,11 @@ python prototypes/witnessed_floor/bench_witnessed_floor.py                      
   - `COMMITTED_PENDING_HOLD` and a legacy `DIVERGENCE_HOLD` never reach a witness;
   - a floor of another store is refused;
   - files swapped *during* the floor round: older state, same-version fork, foreign idempotent
-    success, commit on a swapped or forked base. Each gives an `UNWITNESSED_*_HOLD`, with
-    positive controls.
+    success, commit on a swapped or forked base, and commit on a base one finalized commit ahead
+    of the witnessed tree (another committer). Each gives an `UNWITNESSED_*_HOLD`, with positive
+    controls;
+  - the first ok reply on a new checkpoint waits once; holds and `EXTERNAL_REVIEW_REQUIRED` never
+    wait.
 - **CommitLogFormat:**
   - the leaves are re-derived independently in the test;
   - every field changes the root;
@@ -137,53 +167,90 @@ python prototypes/witnessed_floor/bench_witnessed_floor.py                      
 - **Structure:** no engine internals, no capability minting, imports only from an allowlist (no
   lab, no legacy module); `witness` is the lab module, not `research/witness.py` (same name).
 - **HttpWitnesses:** two of the four witnesses run `witness_lab/http_witness.py` as separate
-  processes; the rollback evidence is fetched over HTTP GET.
+  processes; the rollback evidence is fetched over HTTP GET; real release waits with
+  `max_skew = 1`.
+- **HttpDeadline:** a witness that drips one byte every 0.25 s is cut off at the request deadline
+  (1 s), although no single socket operation times out.
 
-**Mutation run: 32 of 32 killed** (quorum bound, duplicates, evidence rules, cosignature
-verification and key-ID matching, both freshness bounds, catch-up proof, 409 parsing, origin and
-store binding, reply and base binding, MATCH-only witnessing, leaf encoding, history checks).
+**Mutation run: 45 of 45 killed**:
+- quorum bound, duplicates, co-located witnesses;
+- evidence rules, cosignature verification and key-ID matching;
+- the request-bound freshness window, including the first design's maximum age (W34);
+- release wait, in-memory floor, HTTP deadline;
+- catch-up proof, 409 parsing, origin and store binding;
+- reply and base binding, including "exactly one leaf" (W33);
+- MATCH-only witnessing, leaf encoding, history checks.
 Before the first mutation run, a review of the first test version against the planned mutants
 found five gaps; each got a test, and each of those five mutants is killed only by its new test:
 key-ID matching (W09), digest in the STATUS binding (W22), root in the base check (W25), a 409 at
 exactly the local size (W15), density of the history (W32).
 
-**Cost** (exploratory, one host, four in-process SQLite witnesses, no network, median of 7):
+**Cost** (exploratory, one host, four in-process SQLite witnesses, no network, median of 7). The
+release wait is not slept here: with `max_skew = 2` it adds 5 s once per new checkpoint, i.e. per
+acknowledged SET.
 
-| commits | STATUS plain / witnessed | SET + FINALIZE + retry plain / witnessed |
+| commits | STATUS plain / witnessed | SET + FINALIZE + retry plain / witnessed (without the release wait) |
 |---|---|---|
-| 0 | 0.36 / 2.53 ms | 5.6 / 18.5 ms |
-| 200 | 2.43 / 6.96 ms | 18.1 / 36.6 ms |
-| 1000 | 10.8 / 25.4 ms | 69.0 / 116.6 ms |
+| 0 | 0.37 / 2.53 ms | 5.8 / 18.0 ms |
+| 200 | 2.44 / 7.34 ms | 18.0 / 37.9 ms |
+| 1000 | 10.6 / 26.8 ms | 67.2 / 117.6 ms |
 
 The O(n) part is the log derivation from the full history (P1, ADR-002). The witnesses are asked
-one after the other, so over a network the round trip time adds up N times.
+one after the other, so over a network the round trip time adds up N times; the HTTP deadline
+bounds a round at N × timeout.
 
 ## Not shown (scope)
 
 - **Independence is operational, not code.** All witnesses here run on one machine, two of them in
   separate processes. Detection holds only if at least N − f witnesses are run by other parties in
   other administrative domains, with their own keys and storage.
-- **Freshness depends on the writer's clock** (NR-09). A clock set back together with the state
-  lets recorded cosignatures count again; the replay test records this as a negative result.
-  A challenge inside the checkpoint (an extension line carrying a nonce) would remove the clock.
-  C2SP says the use of extension lines is NOT RECOMMENDED, and ML-DSA-44 cosignatures do not sign
-  them, so the prototype does not use one.
+- **Freshness depends on clocks** (NR-09). The writer's clock must be correct, and honest
+  witnesses' timestamps must stay within `max_skew` of it. A clock set back together with the
+  state lets recorded cosignatures count again; the replay test records this as a negative
+  result. A challenge inside the checkpoint (an extension line carrying a nonce) would remove the
+  clock. C2SP says the use of extension lines is NOT RECOMMENDED, and ML-DSA-44 cosignatures do
+  not sign them, so the prototype does not use one.
+- **The release wait costs latency:** about 2 · `max_skew` + 1 s per acknowledged write, and for
+  the first reply of each process. It runs under the writer's lock.
 - **No gossip** (NR-11). The witnesses see only what this writer sends; a split view towards other
   verifiers needs monitors that compare checkpoints.
 - **Not inside the write transaction.** Between the floor round and the SQLite commit, swapped
-  files can still produce a commit on an unwitnessed base. It is never acknowledged, it is flagged
-  `UNWITNESSED_BASE_HOLD`, and the next round holds. A fence inside the transaction (fencing
-  token, Kleppmann 2016) belongs to P0-5.
+  files can still produce a commit on an unwitnessed base.
+  - It is never acknowledged, and it is flagged `UNWITNESSED_BASE_HOLD`.
+  - The flag is not enforced: the review path (`adjudicate()`) can still finalize it, and every
+    later round is then a `WITNESSED_FORK_HOLD` without a designed recovery.
+  - Two fixes belong together: a review check that the pending commit extends a checkpoint that q
+    witnesses hold, and a fence inside the transaction (fencing token, Kleppmann 2016; P0-5).
 - **Recovery is not designed.** A genuine loss of committed state (restore from backup after disk
   failure) also gives `WITNESSED_ROLLBACK_HOLD`. Witnesses never accept going back. Continuing
   needs a reviewed procedure, for example a new store and origin with a signed link to the old
   one.
 - **Sequential witness requests and O(n) per request** (cost table above); production would ask in
-  parallel, and use the checkpointed log of ADR-002.
+  parallel, stop once the outcome is decided, and use the checkpointed log of ADR-002.
+- **tlog-witness details not covered:**
+  - one base URL per witness (the spec allows separate submission and monitoring prefixes);
+  - one connection per request (the spec recommends keep-alive);
+  - a witness's GET checkpoint may lag by up to an hour, so genuine rollback evidence can show up
+    as `BEHIND` and give `UNWITNESSED_HOLD` instead of `WITNESSED_ROLLBACK_HOLD`. This costs
+    diagnosis, not safety.
 - **Ed25519 cosignatures only.** C2SP recommends ML-DSA-44 (`subtree/v1`) for new deployments.
 - **Not wired into the service.** `eq3_writer_service.serve()` still builds the candidate's core;
   the witnessed core is a drop-in with the same `dispatch()`. Keys are synthetic.
 - **No new research version.** Adopting this needs a research round with its own manifest,
   evidence and an audit outside this channel (CONTRIBUTING rule 1).
+
+## Review (same model family, 2026-12-03)
+
+An independent read-only review of `2ac264d` found the following. Fixes are in this directory and
+in the evidence folder.
+
+| | finding | status |
+|---|---|---|
+| R1 | High: a joint rollback was accepted within `max_age` after the old checkpoint was last cosigned, with an honest clock, by replaying recorded 200 answers. The earlier claim "only if the clock is set back" was wrong. | fixed: request-bound window, release wait, in-memory floor; W34 restores the first design and is killed |
+| R2 | Medium: the HTTP timeout was per socket operation; a dripping witness stalled the sequential round for hours | fixed: deadline per request (W44) |
+| R3 | Medium: `max_future = 0` by default with whole-second timestamps made honest witnesses 0.3 s ahead `STALE` in 37 to 64 of 160 answers | fixed: `max_skew` is required, at least 1 s; with 2 s, 0 of 160 |
+| R4 | Low: `UNWITNESSED_BASE_HOLD` is only a reply code | documented (above); review check and fence open |
+| R5 | Test gap: "exactly one leaf" was untested | test added (W33) |
+| R6 | Minor: spec details, and N = 3 with a local witness passed the constructor | `co_located` added (W43); the spec details are documented above |
 
 Evidence: [verification/2026-12-03_witnessed-floor](../../verification/2026-12-03_witnessed-floor/README.md).

@@ -58,7 +58,10 @@ research record; that decision does not change the NO-GO status and does not cre
   genuine signatures is then refused by a client whose state was rolled back, and the witnesses
   answer 409 when asked to cosign the old size again. Limits: the bound depends on the client's own
   clock (no trusted time, same as the threat model), and the witnesses are still not operated
-  independently. C2SP now recommends ML-DSA-44 cosignatures for new deployments; the lab implements
+  independently. Correction 2026-12-03 (review of the witnessed floor): an age bound refuses only
+  replays older than `max_age`. Within `max_age` after the old checkpoint was last cosigned, a
+  replayed one still counts, with an honest clock. The witnessed floor replaces the age bound by a
+  request-bound window and a release wait. C2SP now recommends ML-DSA-44 cosignatures for new deployments; the lab implements
   the Ed25519 format only.
 
   2026-12-03, integrated with the ADR-003 candidate as a prototype,
@@ -71,10 +74,20 @@ research record; that decision does not change the NO-GO status and does not cre
   - Negative first: after a joint restore of state DB, persistent anchor and the host's own witness,
     the unchanged candidate serves the old version and commits a fork; the witnessed core holds
     (`WITNESSED_ROLLBACK_HOLD`, or `UNWITNESSED_HOLD` with the evidence withheld).
-  - A worst-case adversary against real lab witnesses is caught exactly when 2q > N + a.
-  - 40 tests, 32 of 32 mutants killed, run in CI; engine change: read-only `verified_history()`.
+  - A worst-case adversary against real lab witnesses is caught exactly when 2q > N + a, also
+    when it replays recorded cosignatures from the release point on.
+  - An independent review (same model family) found a replay window of `max_age` after every
+    acknowledgement in the first version. It is closed by three rules:
+    - cosignatures count only inside `[sent − max_skew, received + max_skew]` of their request;
+    - a release wait of 2 · `max_skew` + 1 s runs once per new checkpoint;
+    - an in-memory floor holds smaller or contradicting logs.
+    The review also led to a deadline per HTTP request and to declaring co-located witnesses.
+  - 47 tests, 45 of 45 mutants killed, run in CI; engine change: read-only `verified_history()`.
   - Limits:
-    - the clock (a clock set back with the state readmits replayed cosignatures);
+    - clocks (a clock set back with the state readmits replayed cosignatures; witness clocks must
+      stay within `max_skew`);
+    - the release wait adds about 5 s per acknowledged write (`max_skew` = 2);
+    - `UNWITNESSED_BASE_HOLD` is advisory: the review path can still finalize a flagged commit;
     - no gossip;
     - the floor sits outside the write transaction (P0-5);
     - no recovery procedure;

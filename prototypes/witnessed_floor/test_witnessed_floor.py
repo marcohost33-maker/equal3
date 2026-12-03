@@ -4,14 +4,18 @@ Run from the repository root:  python -m unittest -v prototypes/witnessed_floor/
 Needs Linux, Python >= 3.10 and `cryptography`. Every key is synthetic test material.
 
 JointRollback    negative first: NR-01 (store, persistent anchor and the host's own witness restored
-                 together) is accepted by the unchanged ADR-003 candidate; the witnessed core holds
+                 together) is accepted by the unchanged ADR-003 candidate; the witnessed core holds,
+                 also against replayed cosignatures right after the acknowledgement
 Forks            a rewritten history at, or past, the witnessed size is a fork hold
-QuorumBound      2q > N + f, exhaustively, and a worst-case adversary against real witnesses
-Protocol         409 catch-up, spoofed 409/422, forged or replayed cosignatures, freshness bounds
-WitnessedWriter  same answers as the candidate while witnessed; every ok reply covered
+QuorumBound      2q > N + f, exhaustively, and a worst-case adversary (block or replay) against real
+                 witnesses
+Protocol         409 catch-up, spoofed 409/422, forged cosignatures, the request-bound freshness
+                 window, the release wait
+WitnessedWriter  same answers as the candidate while witnessed; every ok reply covered and released
 CommitLogFormat  leaf encoding re-derived independently; origin bound to the store
 Structure        no engine internals, no capability minting, no lab module in the writer path
 HttpWitnesses    witnesses as separate processes over HTTP (witness_lab/http_witness.py)
+HttpDeadline     a dripping witness is cut off at the request deadline
 """
 from __future__ import annotations
 
@@ -22,11 +26,13 @@ import hmac
 import os
 from pathlib import Path
 import shutil
+import socket
 import sqlite3
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 
@@ -65,7 +71,7 @@ SEAL = b'S' * 32                                   # synthetic anchor seal key
 GENESIS = b'genesis state ' * 8
 PREFIX = 'equal3.example/commit-log'
 T0 = 1_800_000_000
-MAX_AGE = 300
+SKEW = 2           # max_skew of the floors in these tests (seconds)
 
 
 def ed25519(label: str) -> Ed25519PrivateKey:
@@ -183,7 +189,9 @@ class Lab(Tmp):
     def floor(self, **kw):
         kw.setdefault('quorum', 3)
         kw.setdefault('faults', 1)
-        return wf.WitnessFloor(self.host.log_signer, self.endpoints(), max_age=MAX_AGE, clock=self.clock, **kw)
+        kw.setdefault('max_skew', SKEW)
+        return wf.WitnessFloor(self.host.log_signer, self.endpoints(), co_located=('local.example/w0',),
+                               clock=self.clock, sleep=self.clock.sleep, **kw)
 
     def open(self, *, witnessed=True, host=None):
         host = host or self.host
@@ -203,16 +211,26 @@ class Lab(Tmp):
             self.assertTrue(reply['ok'] and reply['already_committed'], reply)
         return reply
 
+    def witnessed_rounds(self, size):
+        """Cosignature timestamps the network recorded for the checkpoint of `size`."""
+        out = []
+        for (name, text), body in self.net.recorded.items():
+            if n.parse_checkpoint_text(text).size == size:
+                for line in body.decode().split('\n')[:-1]:
+                    sig = n.parse_signature_line(line)
+                    out.append(wf.WitnessOutcome(name, 'RECORDED', size, int.from_bytes(sig.payload[:8], 'big'), ''))
+        return out
+
     def history_with_backup(self):
         """v1 witnessed, backup of the host, v2 witnessed by everyone (size 3)."""
         core, parts = self.open()
         self.commit(core, parts, 1, b'first')
         self.host.backup()
-        self.clock.now += 60
+        self.clock.advance(60)
         self.commit(core, parts, 2, b'second')
         self.assertEqual(core.last_floor.code, wf.WITNESSED)
         self.assertEqual((core.last_floor.size, len(core.last_floor.confirmations)), (3, 4))
-        self.clock.now += 60
+        self.clock.advance(60)
         return core, parts
 
 
@@ -261,25 +279,63 @@ class JointRollback(Lab):
         self.assertEqual(reply['witness_floor'], {'code': wf.UNWITNESSED_HOLD, 'size': 2, 'quorum': 3,
                                                   'confirmations': 1})
 
-    def test_replayed_cosignatures_count_only_while_fresh(self):
-        self.history_with_backup()
+    def test_replay_right_after_the_acknowledgement_is_stale(self):
+        # a new writer process; the host is rolled back the moment v2 was acknowledged; honest clock
+        core, parts = self.open()
+        self.commit(core, parts, 1, b'first')
+        self.host.backup()
+        self.clock.advance(60)
+        self.assertEqual(core.dispatch(SET, rid(2), b'second')['error'], 'EXTERNAL_REVIEW_REQUIRED')
+        recorded = self.clock.now             # the last size-2 round: its 200 answers are recorded
+        self.assertEqual(finalize(*parts), 'MATCH')
+        slept = self.clock.slept
+        self.assertTrue(core.dispatch(SET, rid(2), b'second')['ok'])          # v2 acknowledged ...
+        self.assertEqual(self.clock.slept - slept, 2 * SKEW + 1)              # ... after the release wait
         self.host.restore()
         for name in self.EXTERNAL:
             self.net.mode[name] = 'replay'    # the adversary answers with the recorded size-2 cosignatures
-        recorded_at = T0 + 60                 # last size-2 round: the first SET of v2
-        self.clock.now = T0 + 3600
         core, _ = self.open()
         reply = core.dispatch(STATUS, ZERO_REQUEST, b'')
         self.assertEqual(reply['assessment'], wf.UNWITNESSED_HOLD)
-        stale = [o for o in core.last_floor.outcomes if o.status == 'STALE']
-        self.assertEqual(len(stale), 3)
-        self.assertEqual({o.timestamp for o in stale}, {recorded_at})
-        # negative result (threat model NR-09): with the clock set back together with the state,
-        # the recorded answers are inside the window again and the rollback is accepted
-        self.clock.now = recorded_at + 10
+        self.assertEqual({(o.name, o.status, o.timestamp) for o in core.last_floor.outcomes if o.status != 'CONFIRMED'},
+                         {('remote.example/' + name, 'STALE', recorded) for name in self.EXTERNAL})
+
+    def test_without_the_release_wait_the_replay_window_is_open(self):
+        # negative control: an acknowledgement at the recording time (no release wait) followed by a
+        # rollback within max_skew lets the replayed cosignatures count; this was the first design,
+        # whose freshness window was a maximum age of 300 s instead of the request-bound window
+        self.history_with_backup()
+        recorded = max(o.timestamp for o in self.witnessed_rounds(size=2))
+        self.host.restore()
+        for name in self.EXTERNAL:
+            self.net.mode[name] = 'replay'
+        self.clock.now = recorded + SKEW
         core, _ = self.open()
         reply = core.dispatch(STATUS, ZERO_REQUEST, b'')
         self.assertEqual((reply['ok'], reply['version']), (True, 1))
+        # negative result (threat model NR-09): a clock set back together with the state has the same effect
+        self.clock.now = recorded
+        core, _ = self.open()
+        self.assertEqual(core.dispatch(STATUS, ZERO_REQUEST, b'')['version'], 1)
+
+    def test_the_same_process_holds_from_memory(self):
+        # the process that acknowledged v2 keeps running: its in-memory floor holds without asking anyone
+        core, _ = self.history_with_backup()
+        self.host.restore()
+        for name in self.EXTERNAL:
+            self.net.mode[name] = 'replay'
+        before, seen = self.host.state(), dict(self.net.requests)
+        for op, k in ((STATUS, None), (SET, 9)):
+            reply = core.dispatch(op, ZERO_REQUEST if k is None else rid(k), b'on the rolled-back base')
+            self.assertEqual(reply['assessment'], wf.ROLLBACK_HOLD, reply)
+        self.assertEqual([(o.name, o.status, o.size) for o in core.last_floor.outcomes], [(wf.PROCESS, 'LARGER', 3)])
+        self.assertEqual((self.net.requests, self.host.state()), (seen, before))
+        # a same-size fork (v2' on v1) contradicts the remembered root
+        plain, parts = self.open(witnessed=False)
+        self.commit(plain, parts, 8, b'another second', retry=False)
+        self.assertEqual(core.dispatch(STATUS, ZERO_REQUEST, b'')['assessment'], wf.FORK_HOLD)
+        self.assertEqual([(o.name, o.status, o.size) for o in core.last_floor.outcomes], [(wf.PROCESS, 'FORK', 3)])
+        self.assertEqual(self.net.requests, seen)
 
 
 class Forks(Lab):
@@ -339,7 +395,7 @@ class QuorumBound(Tmp):
         eps = self.endpoints(origin, signer, ['x.example/a', 'x.example/b', 'x.example/c', 'x.example/d'])
 
         def make(endpoints=eps, **kw):
-            args = dict(quorum=3, faults=1, max_age=MAX_AGE)
+            args = dict(quorum=3, faults=1, max_skew=SKEW)
             args.update(kw)
             return wf.WitnessFloor(signer, endpoints, **args)
 
@@ -369,30 +425,44 @@ class QuorumBound(Tmp):
             make([wrong_type] + eps[1:])
         with self.assertRaises(wf.FloorConfigError):
             wf.WitnessFloor(n.Signer(origin, n.TYPE_COSIGNATURE_V1, ed25519('log')), eps, quorum=3, faults=1,
-                            max_age=MAX_AGE)
-        for kw in (dict(max_age=-1), dict(max_age=1.5), dict(max_future=-1), dict(max_attempts=0)):
+                            max_skew=SKEW)
+        for kw in (dict(max_skew=0), dict(max_skew=-1), dict(max_skew=1.5), dict(max_skew=True),
+                   dict(max_skew=3601), dict(max_attempts=0)):
             with self.subTest(**kw), self.assertRaises(wf.FloorConfigError):
                 make(**kw)
+        # co-located witnesses roll back with the host: they count against f
+        make(co_located=('x.example/a',))
+        for kw in (dict(co_located=('x.example/a', 'x.example/b')), dict(co_located=('x.example/a', 'x.example/a')),
+                   dict(co_located=('x.example/unknown',)),
+                   dict(endpoints=eps[:3], quorum=2, faults=0, co_located=('x.example/a',))):
+            with self.subTest(**{k: v for k, v in kw.items() if k != 'endpoints'}), \
+                    self.assertRaises(wf.FloorConfigError):
+                make(**kw)
+        make(eps[:3], quorum=2, faults=0)      # the same N = 3 without the declaration: the hazard the flag covers
         with self.assertRaises(wf.FloorConfigError):
             make().witness(synthetic_log(1, origin=clog.origin_for('other.example', SID)))
 
-    def simulate(self, N, q, a):
+    def simulate(self, N, q, a, *, attack_at=None, lead=0):
         """Worst case: q witnesses (Q1) saw the newer state, the others lag at the older one. The
         host rolls back to the older state; the adversary also rolls back `a` witnesses, from Q1
-        first. Returns (code with every witness reachable, code with honest Q1 members blocked)."""
-        d = self.dir / ('%d-%d-%d' % (N, q, a))
+        first. The older checkpoint is recorded in the same second as the newer one is witnessed.
+        Q1 clocks lead the floor's by `lead` seconds. The attack starts at `attack_at`, by default
+        the floor's release point for the newer checkpoint (the earliest acknowledgement).
+        Returns the codes with every witness reachable, with the honest Q1 members blocked, and with
+        the honest Q1 members answered by replays of their own recorded older cosignatures."""
+        d = self.dir / ('%d-%d-%d-%s-%d' % (N, q, a, attack_at, lead))
         d.mkdir()
         clock, net = Clock(T0), Network()
         origin = clog.origin_for(PREFIX, SID)
         signer = n.Signer(origin, n.TYPE_ED25519, ed25519('log'))
-        ws = [make_witness(d / ('w%d.sqlite' % i), 'witness.example/w%d' % i, origin, signer.verifier, clock)
-              for i in range(N)]
+        ws = [make_witness(d / ('w%d.sqlite' % i), 'witness.example/w%d' % i, origin, signer.verifier,
+                           (lambda i=i: clock.now + (lead if i < q else 0))) for i in range(N)]
         eps = [wf.WitnessEndpoint(w.signer.verifier, net.wrap('w%d' % i, LocalTransport(w))) for i, w in enumerate(ws)]
 
         def floor():
             # declared with the largest quorum the constructor accepts at f = 0, then set to q: below
             # N/2 + 1 this is the negative control the constructor would refuse
-            made = wf.WitnessFloor(signer, eps, quorum=N, faults=0, max_age=MAX_AGE, clock=clock)
+            made = wf.WitnessFloor(signer, eps, quorum=N, faults=0, max_skew=SKEW, clock=clock)
             made._quorum = q
             return made
 
@@ -401,26 +471,40 @@ class QuorumBound(Tmp):
         snapshot = [Path(w.db_path).read_bytes() for w in ws]
         for i in range(q, N):
             net.mode['w%d' % i] = 'block'
-        clock.now += 10
-        self.assertEqual(floor().witness(newer).code, wf.WITNESSED)
+        witnessed = floor()
+        result = witnessed.witness(newer)
+        self.assertEqual(result.code, wf.WITNESSED)
+        clock.now = witnessed.release_at(result) if attack_at is None else attack_at
         for i in range(a):
             Path(ws[i].db_path).write_bytes(snapshot[i])
         net.mode.clear()
-        clock.now += 10
         reachable = floor().witness(older).code
         for i in range(min(a, q), q):
             net.mode['w%d' % i] = 'block'
         withheld = floor().witness(older).code
-        return reachable, withheld
+        for i in range(min(a, q), q):
+            net.mode['w%d' % i] = 'replay'
+        replayed = floor().witness(older).code
+        return reachable, withheld, replayed
 
     def test_worst_case_rollback_is_caught_exactly_when_2q_exceeds_n_plus_a(self):
         cases = [(N, q, a) for N in range(1, 6) for q in range(1, N + 1) for a in range(0, N + 1)]
         cases += [(7, 5, a) for a in range(0, 8)]          # f = 2 needs N >= 7
         for N, q, a in cases:
             with self.subTest(N=N, q=q, a=a):
-                reachable, withheld = self.simulate(N, q, a)
+                reachable, withheld, replayed = self.simulate(N, q, a)
                 self.assertEqual(withheld, wf.UNWITNESSED_HOLD if 2 * q > N + a else wf.WITNESSED)
                 self.assertEqual(reachable, wf.ROLLBACK_HOLD if a < q else withheld)
+                self.assertEqual(replayed, withheld)       # from the release point on, replays add nothing
+
+    def test_replays_count_only_before_the_release_point(self):
+        # negative control: Q1 clocks lead by the full max_skew, so their recordings carry T0 + SKEW;
+        # one second before the release point the replays still count and the rollback is accepted
+        for N, q in ((4, 3), (7, 5)):
+            with self.subTest(N=N, q=q):
+                release_at = T0 + 2 * SKEW + 1
+                self.assertEqual(self.simulate(N, q, 0, lead=SKEW, attack_at=release_at - 1)[2], wf.WITNESSED)
+                self.assertEqual(self.simulate(N, q, 0, lead=SKEW, attack_at=release_at)[2], wf.UNWITNESSED_HOLD)
 
 
 class Protocol(Tmp):
@@ -440,7 +524,7 @@ class Protocol(Tmp):
     def floor(self, **kw):
         eps = [wf.WitnessEndpoint(self.ws[name].signer.verifier, self.net.wrap(name, self.transports[name]))
                for name in self.NAMES]
-        kw.setdefault('max_age', MAX_AGE)
+        kw.setdefault('max_skew', SKEW)
         return wf.WitnessFloor(self.signer, eps, quorum=3, faults=1, clock=self.clock, **kw)
 
     def outcome(self, result, name):
@@ -628,16 +712,36 @@ class Protocol(Tmp):
         result = self.floor().witness(log)
         self.assertEqual(self.outcome(result, 'w1').status, 'CONFIRMED')
 
-    def test_freshness_bounds_are_inclusive(self):
+    def test_freshness_window_is_bound_to_each_request(self):
         self.floor().witness(synthetic_log(2))
-        cases = {'w1': -MAX_AGE, 'w2': -MAX_AGE - 1, 'w3': 5, 'w4': 6}
+        cases = {'w1': -SKEW, 'w2': -SKEW - 1, 'w3': SKEW, 'w4': SKEW + 1}
         self.skew.update(cases)
-        result = self.floor(max_future=5).witness(synthetic_log(3))
+        result = self.floor().witness(synthetic_log(3))
         self.assertEqual({name: self.outcome(result, name).status for name in cases},
                          {'w1': 'CONFIRMED', 'w2': 'STALE', 'w3': 'CONFIRMED', 'w4': 'STALE'})
         self.assertEqual(result.code, wf.UNWITNESSED_HOLD)
         self.skew.clear()
-        self.assertEqual(self.floor().witness(synthetic_log(3)).code, wf.WITNESSED)
+        # 100 s pass while w2 answers: its timestamp is fresh against the time its answer arrived,
+        # and the requests after it are measured from their own send time
+        self.net.hook = lambda name: self.clock.advance(100) if name == 'w2' else None
+        result = self.floor().witness(synthetic_log(3))
+        self.assertEqual((result.code, len(result.confirmations)), (wf.WITNESSED, 4))
+        self.assertEqual(result.finished, T0 + 100)
+
+    def test_release_needs_a_witnessed_result_and_waits_once_per_checkpoint(self):
+        floor = self.floor(sleep=self.clock.sleep)
+        result = floor.witness(synthetic_log(3))
+        self.assertEqual(floor.release_at(result), self.clock.now + 2 * SKEW + 1)
+        self.assertEqual(floor.release(result), 2 * SKEW + 1)
+        self.assertEqual(self.clock.now, result.finished + 2 * SKEW + 1)
+        self.assertEqual(floor.release(floor.witness(synthetic_log(3))), 0)     # the same checkpoint again
+        self.assertEqual(floor.release(floor.witness(synthetic_log(4))), 2 * SKEW + 1)
+        for name in self.NAMES:
+            self.net.mode[name] = 'block'
+        held = floor.witness(synthetic_log(5))
+        self.assertEqual(held.code, wf.UNWITNESSED_HOLD)
+        with self.assertRaises(wf.FloorConfigError):
+            floor.release(held)
 
     def test_unreachable_and_malformed_answers_give_no_confirmation(self):
         answers = {'raises': None, 'status not int': ('200', b''), 'body not bytes': (200, 'text'),
@@ -742,7 +846,7 @@ class WitnessedWriter(Lab):
     def test_the_floor_must_belong_to_this_store(self):
         engine, cap, anchor = self.host.parts()
         other = n.Signer(clog.origin_for(PREFIX, 'cd' * 16), n.TYPE_ED25519, ed25519('other'))
-        floor = wf.WitnessFloor(other, self.endpoints(), quorum=3, faults=1, max_age=MAX_AGE, clock=self.clock)
+        floor = wf.WitnessFloor(other, self.endpoints(), quorum=3, faults=1, max_skew=SKEW, clock=self.clock)
         with self.assertRaises(WriterError):
             ww.WitnessedWriterCore(engine, cap, anchor, floor)
         with self.assertRaises(WriterError):
@@ -811,6 +915,38 @@ class WitnessedWriter(Lab):
         reply = core.dispatch(SET, rid(7), b'on the forked base')
         self.assertEqual(reply['assessment'], 'UNWITNESSED_BASE_HOLD')
         self.assertEqual(self.host.parts()[0].read().version, 3)
+
+    def test_a_commit_on_a_base_ahead_of_the_witnessed_tree_is_flagged(self):
+        # another committer finalized v3 on the witnessed v2 during the round: root at the witnessed
+        # size and the receipt both pass; only "exactly one leaf more" shows the base is not witnessed
+        core, _ = self.history_with_backup()
+        self.host.backup('honest')
+        plain, parts = self.open(witnessed=False)
+        self.commit(plain, parts, 8, b'third, by another committer', retry=False)
+        self.host.backup('ahead')
+        self.host.restore('honest')
+        self.swap_during_the_floor_round('ahead')
+        reply = core.dispatch(SET, rid(7), b'on top of it')
+        self.assertEqual(reply['assessment'], 'UNWITNESSED_BASE_HOLD')
+        self.assertEqual((core.last_floor.size, self.host.parts()[0].read().version), (3, 4))
+
+    def test_the_first_ok_reply_on_a_new_checkpoint_waits_once(self):
+        core, parts = self.open()
+        for expected in (2 * SKEW + 1, 0):
+            slept = self.clock.slept
+            self.assertTrue(core.dispatch(STATUS, ZERO_REQUEST, b'')['ok'])
+            self.assertEqual(self.clock.slept - slept, expected)
+        slept = self.clock.slept
+        self.assertEqual(core.dispatch(SET, rid(1), b'one')['error'], 'EXTERNAL_REVIEW_REQUIRED')
+        self.assertEqual(self.clock.slept, slept)                       # not an acknowledgement: no wait
+        self.assertEqual(finalize(*parts), 'MATCH')
+        self.assertTrue(core.dispatch(SET, rid(1), b'one')['ok'])
+        self.assertEqual(self.clock.slept - slept, 2 * SKEW + 1)
+        for name in self.witnesses:
+            self.net.mode[name] = 'block'
+        slept = self.clock.slept
+        self.assertEqual(core.dispatch(STATUS, ZERO_REQUEST, b'')['assessment'], wf.UNWITNESSED_HOLD)
+        self.assertEqual(self.clock.slept, slept)                       # holds never wait
 
     def test_a_commit_on_the_witnessed_base_is_not_flagged(self):
         core, _ = self.history_with_backup()
@@ -904,7 +1040,7 @@ class Structure(unittest.TestCase):
     def test_no_engine_internals_no_capability_minting_no_lab_imports(self):
         internal = {'_commit', '_key', '_engine', '_anchor', '_capability'}
         minting = {'CommitCapability', 'bind_writer'}
-        allowed_imports = {'__future__', 'hashlib', 'hmac', 'http.client', 'struct', 'threading', 'time',
+        allowed_imports = {'__future__', 'hashlib', 'hmac', 'http.client', 'socket', 'struct', 'threading', 'time',
                            'urllib.parse', 'dataclasses', 'typing', 'merkle_log', 'note', 'eq3_commit_log',
                            'eq3_witness_floor', 'eq3_anchored_writer', 'eq3_coordinator', 'eq3_engine', 'eq3_wire'}
         for name in self.MODULES:
@@ -951,6 +1087,10 @@ class HttpWitnesses(Lab):
         proc.wait(timeout=10)
         proc.stdout.close()
 
+    def floor(self, **kw):
+        kw.setdefault('max_skew', 1)          # real waits: about 2 * max_skew seconds per release
+        return super().floor(**kw)
+
     def endpoints(self):
         out = []
         for name, w in self.witnesses.items():
@@ -979,14 +1119,52 @@ class HttpWitnesses(Lab):
 
 
 class RealClock(Clock):
-    """Wall clock; advancing `now` adds an offset (the HTTP witnesses keep the plain wall clock)."""
+    """Wall clock shared with the HTTP witness processes: advance() does nothing, sleep() sleeps."""
 
     def __init__(self):
-        self._start = int(time.time())
-        super().__init__(self._start)
+        super().__init__(0)
 
     def __call__(self):
-        return int(time.time()) + (self.now - self._start)
+        return int(time.time())
+
+    def advance(self, seconds):
+        pass
+
+    def sleep(self, seconds):
+        time.sleep(seconds)
+        self.slept += seconds
+
+
+class HttpDeadline(unittest.TestCase):
+    def test_a_dripping_witness_is_cut_off_at_the_deadline(self):
+        # a faulty witness sends one byte every 0.25 s: the per-operation socket timeout never fires
+        server = socket.socket()
+        self.addCleanup(server.close)
+        server.bind(('127.0.0.1', 0))
+        server.listen(1)
+        stop = threading.Event()
+
+        def drip():
+            conn, _ = server.accept()
+            with conn:
+                try:
+                    conn.recv(65536)
+                    conn.sendall(b'HTTP/1.1 200 OK\r\nContent-Length: 40\r\n\r\n')
+                    for _ in range(40):
+                        if stop.wait(0.25):
+                            return
+                        conn.sendall(b'x')
+                except OSError:
+                    return
+        thread = threading.Thread(target=drip, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 15)
+        self.addCleanup(stop.set)
+        transport = wf.HttpTransport('http://127.0.0.1:%d' % server.getsockname()[1], timeout=1.0)
+        start = time.monotonic()
+        with self.assertRaises(TimeoutError):
+            transport.add_checkpoint(b'old 0\n\n')
+        self.assertLess(time.monotonic() - start, 3.0)
 
 
 class HttpWitness:

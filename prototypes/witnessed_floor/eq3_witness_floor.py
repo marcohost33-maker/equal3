@@ -17,21 +17,40 @@ The constructor refuses any configuration outside these bounds.
 
 What a response proves:
 - 200: the body must carry a cosignature of this witness's key over this checkpoint text, with a
-  timestamp inside [now - max_age, now + max_future] of the floor's clock. Nothing else counts.
+  timestamp inside [sent - max_skew, received + max_skew], where sent and received are the floor's
+  clock just before this request and just after its answer. Nothing else counts. The window is
+  bound to the request, not to a maximum age: a recorded 200 can only be replayed for max_skew
+  seconds (tlog-witness has no challenge, and C2SP advises against extension lines).
 - 409 / 422: the status code and the size in a 409 body are not authenticated. A 409 with a
   smaller size only selects the old size of one retry (with a consistency proof). A 409 with a
   larger size, or a 422, makes the floor fetch the witness's latest checkpoint (GET
   /<sha256(origin)>/checkpoint); only a checkpoint signed with this log's key is evidence.
-  Anyone on the network can withhold confirmations; nobody without the log key can fake evidence.
+  Anyone on the network can withhold confirmations or replay recorded ones (bounded below);
+  nobody without the log key can fake evidence.
 - No answer, other statuses, malformed bodies: no confirmation.
 
-Freshness depends on the floor's clock (threat model NR-09): a clock set back together with the
-state lets a recorded response count again. Not part of any research version. Release: NO-GO.
+Release wait (commit wait): an honest witness that cosigned size n never cosigns a smaller checkpoint
+afterwards, so each of its cosignatures on an older checkpoint carries a timestamp of at most
+(end of the round that witnessed n) + max_skew. release() therefore holds the first reply that
+names a newly witnessed checkpoint until the floor's clock is past finished + 2 * max_skew. A
+request sent after that rejects every such recording as stale, so a joint rollback after an
+acknowledgement cannot collect replayed cosignatures. This costs one wait of about 2 * max_skew
+seconds per new checkpoint per process.
+
+In memory, each floor also keeps the largest checkpoint it has witnessed. A smaller or contradicting
+log is held at once without asking anyone. This is a second line, independent of clocks, that a
+restart clears; it is never persisted, because a file on the host is in the rollback domain.
+
+Assumptions: the floor's clock is correct, and an honest witness's timestamps are within max_skew
+of it, rounding to whole seconds included (threat model NR-09). A clock set back together with the
+state lets recorded responses count again. Not part of any research version. Release: NO-GO.
 """
 from __future__ import annotations
 
 import hashlib
 import http.client
+import socket
+import threading
 import time
 import urllib.parse
 from dataclasses import dataclass
@@ -107,16 +126,23 @@ class FloorResult:
     quorum: int
     confirmations: Tuple[str, ...]
     outcomes: Tuple[WitnessOutcome, ...]
+    finished: int = 0      # the floor's clock after the last answer of the round
 
     def summary(self) -> dict:
         return {'code': self.code, 'size': self.size, 'quorum': self.quorum,
                 'confirmations': len(self.confirmations)}
 
 
+PROCESS = '(this process)'   # outcome name of the in-memory floor
+
+
 class WitnessFloor:
+    """co_located: names of witnesses that share the host's rollback domain (for example the host's
+    own witness). They are faulty by assumption, so faults must be at least their number."""
+
     def __init__(self, log_signer: n.Signer, witnesses: Sequence[WitnessEndpoint], *, quorum: int, faults: int,
-                 max_age: int, max_future: int = 0, clock: Callable[[], int] = lambda: int(time.time()),
-                 max_attempts: int = 2):
+                 max_skew: int, co_located: Sequence[str] = (), clock: Callable[[], int] = lambda: int(time.time()),
+                 sleep: Callable[[float], None] = time.sleep, max_attempts: int = 2):
         if not isinstance(log_signer, n.Signer) or log_signer.sig_type != n.TYPE_ED25519:
             raise FloorConfigError('the log signs its checkpoints with an Ed25519 log key (type 0x01)')
         witnesses = tuple(witnesses)
@@ -130,9 +156,14 @@ class WitnessFloor:
         if not quorum_is_safe(len(witnesses), quorum, faults):
             raise FloorConfigError('quorum %r with %d witnesses and %r faults violates 2q > N + f or q <= N - f'
                                    % (quorum, len(witnesses), faults))
-        for value in (max_age, max_future):
-            if type(value) is not int or not 0 <= value <= n.MAX_U63:
-                raise FloorConfigError('max_age and max_future are non-negative integers (seconds)')
+        co_located = tuple(co_located)
+        if len(set(co_located)) != len(co_located) or not set(co_located) <= set(names):
+            raise FloorConfigError('co_located names must be distinct names of configured witnesses')
+        if faults < len(co_located):
+            raise FloorConfigError('%d co-located witnesses roll back with the host; faults must count them'
+                                   % len(co_located))
+        if type(max_skew) is not int or not 1 <= max_skew <= 3600:
+            raise FloorConfigError('max_skew is an integer from 1 to 3600 seconds (timestamps are whole seconds)')
         if type(max_attempts) is not int or max_attempts < 1:
             raise FloorConfigError('max_attempts must be a positive integer')
         self._signer = log_signer
@@ -140,10 +171,12 @@ class WitnessFloor:
         self.origin = log_signer.name
         self._witnesses = witnesses
         self._quorum, self._faults = quorum, faults
-        self._max_age, self._max_future = max_age, max_future
-        self._clock = clock
+        self._max_skew = max_skew
+        self._clock, self._sleep = clock, sleep
         self._max_attempts = max_attempts
         self._hints = {}   # last size a witness confirmed; saves a 409 round trip, never a safety input
+        self._high = None       # (size, root): the largest checkpoint this process saw WITNESSED; memory only
+        self._released = None   # (size, root) of the last checkpoint release() let replies out for
 
     @property
     def quorum(self) -> int:
@@ -153,6 +186,10 @@ class WitnessFloor:
         """Ask every witness to cosign the log's checkpoint and classify the answers."""
         if not isinstance(log, CommitLog) or log.origin != self.origin:
             raise FloorConfigError('commit log origin differs from the log key name')
+        below = self._below_high(log)
+        if below is not None:
+            return FloorResult(ROLLBACK_HOLD if below.status == 'LARGER' else FORK_HOLD, self.origin, log.size,
+                               log.root, self._quorum, (), (below,), self._clock())
         text = log.checkpoint().text()
         signed = text + b'\n' + self._signer.signature_line(text).encode('utf-8')
         outcomes = tuple(self._ask(w, log, text, signed) for w in self._witnesses)
@@ -163,9 +200,41 @@ class WitnessFloor:
             code = ROLLBACK_HOLD
         elif len(confirmed) >= self._quorum:
             code = WITNESSED
+            if self._high is None or log.size >= self._high[0]:
+                self._high = (log.size, log.root)
         else:
             code = UNWITNESSED_HOLD
-        return FloorResult(code, self.origin, log.size, log.root, self._quorum, confirmed, outcomes)
+        return FloorResult(code, self.origin, log.size, log.root, self._quorum, confirmed, outcomes, self._clock())
+
+    def _below_high(self, log: CommitLog) -> WitnessOutcome | None:
+        if self._high is None:
+            return None
+        size, root = self._high
+        if log.size < size:
+            return WitnessOutcome(PROCESS, 'LARGER', size, None, 'this process witnessed size %d, local log %d'
+                                  % (size, log.size))
+        if log.root_at(size) != root:
+            return WitnessOutcome(PROCESS, 'FORK', size, None, 'local log contradicts the size %d this process '
+                                  'witnessed' % size)
+        return None
+
+    def release_at(self, result: FloorResult) -> int:
+        """First clock value at which a reply covered by `result` may leave (see the module docstring)."""
+        return result.finished + 2 * self._max_skew + 1
+
+    def release(self, result: FloorResult) -> int:
+        """Wait, once per newly witnessed checkpoint, until replies covered by it may leave.
+        Returns the seconds asked of sleep()."""
+        if not isinstance(result, FloorResult) or result.code != WITNESSED or result.origin != self.origin:
+            raise FloorConfigError('only a WITNESSED result of this floor can release a reply')
+        if self._released == (result.size, result.root):
+            return 0
+        deadline, asked = self.release_at(result), 0
+        while (now := self._clock()) < deadline:
+            self._sleep(deadline - now)
+            asked += deadline - now
+        self._released = (result.size, result.root)
+        return asked
 
     # --- one witness ----------------------------------------------------------------------------
 
@@ -174,6 +243,7 @@ class WitnessFloor:
         old = min(self._hints.get(name, log.size), log.size)
         for _ in range(self._max_attempts):
             proof = [] if old in (0, log.size) else log.consistency_proof(old)
+            sent = self._clock()
             try:
                 status, body = endpoint.transport.add_checkpoint(build_request(old, proof, signed))
             except Exception as exc:   # unreachable, timeout, broken transport: no confirmation
@@ -181,7 +251,7 @@ class WitnessFloor:
             if type(status) is not int or type(body) is not bytes or len(body) > MAX_RESPONSE:
                 return WitnessOutcome(name, 'REFUSED', None, None, 'malformed response')
             if status == 200:
-                outcome = self._cosigned(endpoint, text, body)
+                outcome = self._cosigned(endpoint, text, body, sent)
                 if outcome.status == 'CONFIRMED':
                     self._hints[name] = log.size
                 return outcome
@@ -200,7 +270,7 @@ class WitnessFloor:
             return WitnessOutcome(name, 'REFUSED', None, None, 'status %d' % status)
         return WitnessOutcome(name, 'REFUSED', None, None, 'no agreement on the old size')
 
-    def _cosigned(self, endpoint: WitnessEndpoint, text: bytes, body: bytes) -> WitnessOutcome:
+    def _cosigned(self, endpoint: WitnessEndpoint, text: bytes, body: bytes, sent: int) -> WitnessOutcome:
         name, verifier = endpoint.verifier.name, endpoint.verifier
         try:
             lines = body.decode('utf-8').split('\n')
@@ -215,11 +285,11 @@ class WitnessFloor:
             return WitnessOutcome(name, 'INVALID_COSIGNATURE', None, None, type(exc).__name__)
         if not stamps:
             return WitnessOutcome(name, 'INVALID_COSIGNATURE', None, None, 'no cosignature from this witness')
-        now = self._clock()
-        fresh = [t for t in stamps if now - self._max_age <= t <= now + self._max_future]
+        received = self._clock()
+        low, high = sent - self._max_skew, received + self._max_skew
+        fresh = [t for t in stamps if low <= t <= high]
         if not fresh:
-            return WitnessOutcome(name, 'STALE', None, max(stamps), 'outside [%d, %d]' % (
-                now - self._max_age, now + self._max_future))
+            return WitnessOutcome(name, 'STALE', None, max(stamps), 'outside [%d, %d]' % (low, high))
         return WitnessOutcome(name, 'CONFIRMED', None, max(fresh), 'cosigned')
 
     def _evidence(self, endpoint: WitnessEndpoint, log: CommitLog, why: str) -> WitnessOutcome:
@@ -253,7 +323,12 @@ class WitnessFloor:
 
 
 class HttpTransport:
-    """tlog-witness over HTTP(S): POST <base>/add-checkpoint, GET <base>/<sha256(origin)>/checkpoint."""
+    """tlog-witness over HTTP(S): POST <base>/add-checkpoint, GET <base>/<sha256(origin)>/checkpoint.
+
+    `timeout` is a deadline for the whole request, not per socket operation: a witness that drips
+    bytes is cut off when it expires (the socket is shut down from a timer). One connection per
+    request (`Connection: close`); tlog-witness recommends keep-alive, which this prototype skips.
+    """
 
     def __init__(self, base_url: str, *, timeout: float = 5.0):
         url = urllib.parse.urlsplit(base_url)
@@ -266,15 +341,38 @@ class HttpTransport:
     def _request(self, method: str, path: str, body: bytes | None = None) -> Tuple[int, bytes]:
         cls = http.client.HTTPSConnection if self._scheme == 'https' else http.client.HTTPConnection
         conn = cls(self._host, self._port, timeout=self._timeout)
+        expired = threading.Event()
+
+        def expire():
+            expired.set()
+            sock = conn.sock
+            if sock is not None:
+                try:
+                    sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+        timer = threading.Timer(self._timeout, expire)
+        timer.daemon = True
+        timer.start()
         try:
+            conn.connect()
+            if expired.is_set():
+                raise TimeoutError('witness request exceeded %.1f s' % self._timeout)
             headers = {'Connection': 'close'}
             if body is not None:
                 headers['Content-Type'] = 'text/plain; charset=utf-8'
             conn.request(method, self._prefix + path, body=body, headers=headers)
             response = conn.getresponse()
             data = response.read(MAX_RESPONSE + 1)
+            if expired.is_set():
+                raise TimeoutError('witness request exceeded %.1f s' % self._timeout)
             return response.status, data
+        except Exception:
+            if expired.is_set():
+                raise TimeoutError('witness request exceeded %.1f s' % self._timeout) from None
+            raise
         finally:
+            timer.cancel()
             conn.close()
 
     def add_checkpoint(self, body: bytes) -> Tuple[int, bytes]:

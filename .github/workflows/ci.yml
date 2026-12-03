@@ -93,7 +93,7 @@ jobs:
       - name: Witnessed floor (NR-01 joint rollback, quorum bound, protocol attacks, HTTP witnesses)
         if: ${{ !cancelled() }}
         run: python -B -W error::ResourceWarning -m unittest -v prototypes/witnessed_floor/test_witnessed_floor.py
-      # The unmutated copy must pass first; then every hand mutant must be killed (about 3 min).
+      # The unmutated copy must pass first; then every hand mutant must be killed (a few minutes).
       - name: Witnessed floor, mutation run (every mutant must be killed)
         if: ${{ !cancelled() }}
         run: python prototypes/witnessed_floor/mutate_witnessed_floor.py "$RUNNER_TEMP/witnessed-floor-mutants.json"
