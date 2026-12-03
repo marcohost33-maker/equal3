@@ -181,6 +181,23 @@ jobs:
             prototypes/writer_os_policy/test_writer_os_policy.py > "$log" 2>&1 || { cat "$log"; exit 1; }
           cat "$log"
           if grep -q "skipped" "$log"; then echo "a skip is a failure in the root lane"; exit 1; fi
+      # The runner's Yama ptrace_scope=1 already refuses ATTACH-mode access (ptrace, /proc/<pid>/mem,
+      # pidfd_getfd) to non-descendants, so the run above cannot show that non-dumpable closes those
+      # routes by itself. Same suite with Yama relaxed to 0 (hosts without Yama behave like this),
+      # restored afterwards.
+      - name: ADR-003 item 3 OS-policy lab as root with Yama ptrace_scope=0, no skips
+        if: ${{ !cancelled() }}
+        run: |
+          log="$RUNNER_TEMP/writer-os-policy-root-yama0.log"
+          prev="$(cat /proc/sys/kernel/yama/ptrace_scope)"
+          trap 'sudo sysctl -w "kernel.yama.ptrace_scope=$prev"' EXIT
+          sudo sysctl -w kernel.yama.ptrace_scope=0
+          cd /srv/equal3
+          sudo env "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" PYTHONDONTWRITEBYTECODE=1 EQ3_REQUIRE_SYSTEMD=1 \
+            /srv/eq3venv/bin/python -W error::ResourceWarning -m unittest -v \
+            prototypes/writer_os_policy/test_writer_os_policy.py > "$log" 2>&1 || { cat "$log"; exit 1; }
+          cat "$log"
+          if grep -q "skipped" "$log"; then echo "a skip is a failure in the root lane"; exit 1; fi
       - name: ADR-003 item 3 OS-policy lab, evidence report (every scenario once)
         if: ${{ !cancelled() }}
         run: |
@@ -205,6 +222,7 @@ jobs:
             ${{ runner.temp }}/test-groups-root.json
             ${{ runner.temp }}/sqlite-runtime-root.json
             ${{ runner.temp }}/writer-os-policy-root.log
+            ${{ runner.temp }}/writer-os-policy-root-yama0.log
             ${{ runner.temp }}/writer-os-policy.json
           if-no-files-found: error
           retention-days: 90

@@ -89,6 +89,47 @@ def private_parent(p, *, group_gid=None):
         raise WriterError('socket directory group mismatch')
 
 
+def _root_controlled_directory(p):
+    """Every directory from p up to / is root-owned and not group/world-writable (or sticky), so
+    no unprivileged process can rename, replace or unlink an entry below it."""
+    p = Path(p).absolute()
+    for d in (p, *p.parents):
+        s = os.lstat(d)
+        if not stat.S_ISDIR(s.st_mode) or s.st_uid != 0:
+            raise WriterError('socket directory chain must be root-owned')
+        if stat.S_IMODE(s.st_mode) & 0o022 and not s.st_mode & stat.S_ISVTX:
+            raise WriterError('socket directory chain must not be group/world-writable')
+
+
+def root_provisioned_socket(listen_fd, sock, socket_gid):
+    """Socket activation (ADR-003 item 3): root bound the listening socket (systemd .socket unit)
+    in a root-controlled directory and passed only the descriptor. A process of the service UID
+    can then neither replace nor unlink the socket path, so it cannot impersonate the writer to
+    the client. Fails closed and closes the descriptor on any mismatch."""
+    if type(listen_fd) is not int or listen_fd < 3:
+        raise WriterError('inherited listening socket descriptor required')
+    sock = Path(sock).absolute()
+    try:
+        inherited = socket.socket(fileno=listen_fd)
+    except OSError as exc:
+        raise WriterError('inherited descriptor is not a socket') from exc
+    try:
+        if (inherited.family != socket.AF_UNIX or inherited.type != socket.SOCK_STREAM or
+                inherited.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN) != 1):
+            raise WriterError('inherited socket must be a listening AF_UNIX stream socket')
+        if inherited.getsockname() != str(sock):
+            raise WriterError('inherited socket is not bound to the configured path')
+        s = os.lstat(sock)
+        if (not stat.S_ISSOCK(s.st_mode) or s.st_uid != 0 or s.st_gid != socket_gid or
+                stat.S_IMODE(s.st_mode) != 0o660):
+            raise WriterError('activated socket must be root-owned, group socket GID, mode 0660')
+        _root_controlled_directory(sock.parent)
+    except BaseException:
+        inherited.close()
+        raise
+    return inherited
+
+
 class Handler(socketserver.BaseRequestHandler):
     def handle(self):
         server = self.server
@@ -133,9 +174,13 @@ class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
 
 
 def serve(socket_path, *, database_path, key_file, writer_uid, socket_gid,
-          policy_file, signature_file, public_key_file, deployment_id,
+          policy_file, signature_file, public_key_file, deployment_id, listen_fd=None,
           _research_anchor=None, _research_stop_event=None):
-    """Production-shaped entry point. HOLDs: no independent anchor exists (P0-3)."""
+    """Production-shaped entry point. HOLDs: no independent anchor exists (P0-3).
+
+    listen_fd: an inherited listening socket bound by root at socket_path (socket activation),
+    checked by root_provisioned_socket. Without it the service binds the socket itself in a
+    directory it owns, which a process of the same UID can replace."""
     if sys.platform != 'linux' or not hasattr(socket, 'SO_PEERCRED'):
         raise WriterError('Linux peer credentials required')
     if _research_anchor is None:
@@ -150,36 +195,52 @@ def serve(socket_path, *, database_path, key_file, writer_uid, socket_gid,
     if (not stat.S_ISREG(dbstat.st_mode) or dbstat.st_uid != os.geteuid() or
             stat.S_IMODE(dbstat.st_mode) != 0o600):
         raise WriterError('database file must be private service-owned file')
-    private_parent(sock.parent, group_gid=socket_gid)
-    if os.path.lexists(sock):
-        raise WriterError('socket path exists; never unlink unknown socket')
-    policy = Path(policy_file).read_bytes()
-    signature = Path(signature_file).read_bytes()
-    trusted_public = root_provisioned_public_key(public_key_file)
-    approved = verify_signed_runtime_policy(policy, signature, trusted_public, deployment_id=deployment_id)
-    if approved.get('runtime_gate') != 'SIGNED_POLICY_AND_RUNTIME_MATCH':
-        raise WriterError('signed runtime gate did not pass')
-    key = private_file(key_file, name='StateStore key')
-    engine, capability = bind_writer(db, key=key, anchor=_research_anchor)
-    core = AnchoredWriterCore(engine, capability, _research_anchor)
-    old = os.umask(0o077)
+    inherited = None
+    if listen_fd is None:
+        private_parent(sock.parent, group_gid=socket_gid)
+        if os.path.lexists(sock):
+            raise WriterError('socket path exists; never unlink unknown socket')
+    else:
+        inherited = root_provisioned_socket(listen_fd, sock, socket_gid)
     try:
-        server = Server(str(sock), Handler)
-    finally:
-        os.umask(old)
+        policy = Path(policy_file).read_bytes()
+        signature = Path(signature_file).read_bytes()
+        trusted_public = root_provisioned_public_key(public_key_file)
+        approved = verify_signed_runtime_policy(policy, signature, trusted_public, deployment_id=deployment_id)
+        if approved.get('runtime_gate') != 'SIGNED_POLICY_AND_RUNTIME_MATCH':
+            raise WriterError('signed runtime gate did not pass')
+        key = private_file(key_file, name='StateStore key')
+        engine, capability = bind_writer(db, key=key, anchor=_research_anchor)
+        core = AnchoredWriterCore(engine, capability, _research_anchor)
+        if inherited is None:
+            old = os.umask(0o077)
+            try:
+                server = Server(str(sock), Handler)
+            finally:
+                os.umask(old)
+        else:
+            server = Server(str(sock), Handler, bind_and_activate=False)
+            server.socket.close()
+            server.socket = inherited
+            server.server_activate()
+    except BaseException:
+        if inherited is not None:
+            inherited.close()
+        raise
     with server:
         try:
-            os.chown(sock, -1, socket_gid)
-            os.chmod(sock, 0o660)
-            s = os.lstat(sock)
-            if (not stat.S_ISSOCK(s.st_mode) or s.st_uid != os.geteuid() or
-                    s.st_gid != socket_gid or stat.S_IMODE(s.st_mode) != 0o660):
-                raise WriterError('socket ACL mismatch')
+            if inherited is None:
+                os.chown(sock, -1, socket_gid)
+                os.chmod(sock, 0o660)
+                s = os.lstat(sock)
+                if (not stat.S_ISSOCK(s.st_mode) or s.st_uid != os.geteuid() or
+                        s.st_gid != socket_gid or stat.S_IMODE(s.st_mode) != 0o660):
+                    raise WriterError('socket ACL mismatch')
             server.core = core; server.writer_uid = writer_uid
             if _research_stop_event is not None:
                 threading.Thread(target=lambda: (_research_stop_event.wait(), server.shutdown()),
                                  daemon=True).start()
             server.serve_forever(poll_interval=0.1)
         finally:
-            if sock.is_socket():
-                os.unlink(sock)
+            if inherited is None and sock.is_socket():
+                os.unlink(sock)   # the activated socket belongs to root and stays
