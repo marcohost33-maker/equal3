@@ -1,0 +1,60 @@
+# Equal3 writer, deployment shape of the ADR-003 item 3 OS policy.
+# Prototype, NOT operated, release decision NO-GO. No production entry point exists: the candidate
+# serve() HOLDs without an independent anchor (roadmap P0-3), so ExecStart names a placeholder.
+# The lab renders a copy of this file (lab ExecStart, unique directory names) and runs the writer
+# from it on hosts where systemd is PID 1: prototypes/writer_os_policy/test_writer_os_policy.py.
+#
+# What the boundary rests on (each measure is shown to be necessary by the lab):
+#   DynamicUser=yes + StateDirectory=   state under /var/lib/private (root, 0700); only this
+#                                       service's mount namespace can reach it by path
+#   NoNewPrivileges=yes                 nothing the writer executes gains privileges
+#   writer: prctl(PR_SET_DUMPABLE, 0)   no unit setting exists; done by eq3_os_hardening at start
+# The rest narrows what a compromised writer can do; it is not needed for the same-UID boundary.
+
+[Unit]
+Description=Equal3 writer (research prototype, release NO-GO)
+Documentation=https://github.com/marcohost33-maker/equal3/blob/main/docs/ADR-003_production-surface-legacy-bypass.md
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I -B /opt/eq3/writer/eq3_writer_main.py
+DynamicUser=yes
+SupplementaryGroups=eq3-clients
+StateDirectory=eq3-writer
+StateDirectoryMode=0700
+RuntimeDirectory=eq3-writer
+RuntimeDirectoryMode=0710
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+PrivateUsers=no
+ProtectProc=invisible
+ProcSubset=pid
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@resources
+SystemCallErrorNumber=EPERM
+IPAddressDeny=any
+DevicePolicy=closed
+KeyringMode=private
+
+[Install]
+WantedBy=multi-user.target

@@ -107,6 +107,13 @@ jobs:
       - name: ADR-003 candidate, mutation run (every mutant must be killed)
         if: ${{ !cancelled() }}
         run: python prototypes/engine_split/mutate_engine_split.py "$RUNNER_TEMP/engine-split-mutants.json"
+      # ADR-003 item 3 (OS policy against a same-UID process). Without root only the unit-file and
+      # rendering tests run here; the lab classes skip and run in the root job, where a skip fails.
+      - name: ADR-003 item 3 OS-policy lab, unit file (systemd-analyze verify, security) and rendering
+        if: ${{ !cancelled() }}
+        env:
+          EQ3_REQUIRE_SYSTEMD: "1"
+        run: python -B -W error::ResourceWarning -m unittest -v prototypes/writer_os_policy/test_writer_os_policy.py
       - name: Negative control, the WAL-reset gate holds on the runner's unpatched system SQLite
         if: ${{ !cancelled() }}
         run: python tools/check_sqlite_runtime.py --expect-gate hold --json "$RUNNER_TEMP/sqlite-runtime-system.json"
@@ -161,6 +168,26 @@ jobs:
             prototypes/engine_split/test_engine_split.py > "$log" 2>&1 || { cat "$log"; exit 1; }
           cat "$log"
           if grep -q "skipped" "$log"; then echo "a skip is a failure in the root lane"; exit 1; fi
+      # ADR-003 item 3: the writer under the OS policy, attacked by a process with its exact UID, GID
+      # and groups that brings the legacy write API. Linux namespace launcher and, because systemd is
+      # PID 1 on the runner, the rendered eq3-writer.service with a dynamic UID. Closes no gate.
+      - name: ADR-003 item 3 OS-policy lab as root (same-UID adversary, systemd backend), no skips
+        if: ${{ !cancelled() }}
+        run: |
+          log="$RUNNER_TEMP/writer-os-policy-root.log"
+          cd /srv/equal3
+          sudo env "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" PYTHONDONTWRITEBYTECODE=1 EQ3_REQUIRE_SYSTEMD=1 \
+            /srv/eq3venv/bin/python -W error::ResourceWarning -m unittest -v \
+            prototypes/writer_os_policy/test_writer_os_policy.py > "$log" 2>&1 || { cat "$log"; exit 1; }
+          cat "$log"
+          if grep -q "skipped" "$log"; then echo "a skip is a failure in the root lane"; exit 1; fi
+      - name: ADR-003 item 3 OS-policy lab, evidence report (every scenario once)
+        if: ${{ !cancelled() }}
+        run: |
+          cd /srv/equal3
+          sudo env "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" PYTHONDONTWRITEBYTECODE=1 "GITHUB_SHA=$GITHUB_SHA" \
+            "EQ3_PR_HEAD_SHA=$EQ3_PR_HEAD_SHA" /srv/eq3venv/bin/python \
+            prototypes/writer_os_policy/lab_report.py "$RUNNER_TEMP/writer-os-policy.json" --systemd
       - name: The system SQLite is mapped by a child dropped to UID 65534 too; the WAL-reset gate holds
         if: ${{ !cancelled() }}
         run: >
@@ -175,6 +202,8 @@ jobs:
           path: |
             ${{ runner.temp }}/test-groups-root.json
             ${{ runner.temp }}/sqlite-runtime-root.json
+            ${{ runner.temp }}/writer-os-policy-root.log
+            ${{ runner.temp }}/writer-os-policy.json
           if-no-files-found: error
           retention-days: 90
 
