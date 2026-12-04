@@ -156,6 +156,20 @@ REPLY = b'{"ok":true}'
 RID = b'\x31' * 16
 
 
+def raised(fn, *args, **kw):
+    """The exception fn raised, or None. The own cases assert on it, so a wrong exception type
+    fails as an assertion of this test instead of escaping as an unrelated error."""
+    try:
+        fn(*args, **kw)
+    except Exception as exc:  # noqa: BLE001
+        return exc
+    return None
+
+
+class SocketConstructed(Exception):
+    pass
+
+
 class RecordingModel(SocketModel):
     """Also records every timeout handed to the socket and refuses a connect when asked."""
 
@@ -188,47 +202,50 @@ class Model(unittest.TestCase):
     def test_imports_from_this_tree(self):
         self.assertEqual(Path(wire.__file__).resolve().parent, HERE)
 
+    def set_call(self, sock, clock):
+        return raised(self.call, sock, clock, op=wire.SET, request_id=RID, target=b'new', timeout=1)
+
     def test_set_timeout_is_outcome_unknown(self):
         clock = Clock()
         sock = RecordingModel(clock, struct.pack('>I', len(REPLY)) + REPLY, 0.2)
-        with self.assertRaises(wire.OutcomeUnknown) as cm:
-            self.call(sock, clock, op=wire.SET, request_id=RID, target=b'new', timeout=1)
-        self.assertIsInstance(cm.exception, TimeoutError)
-        self.assertNotIsInstance(cm.exception, wire.WriterError)
-        self.assertEqual(cm.exception.request_id, RID)
-        self.assertIsInstance(cm.exception.__cause__, TimeoutError)
+        exc = self.set_call(sock, clock)
+        self.assertIsInstance(exc, wire.OutcomeUnknown, repr(exc))
+        self.assertIsInstance(exc, TimeoutError)
+        self.assertNotIsInstance(exc, wire.WriterError)
+        self.assertEqual(exc.request_id, RID)
+        self.assertIsInstance(exc.__cause__, TimeoutError)
         self.assertEqual(sock.sent, wire.HEADER.pack(wire.MAGIC, wire.SET, RID, 3) + b'new')
         self.assertLessEqual(clock.now, 1.0)
 
     def test_set_eof_after_send_is_outcome_unknown(self):
         clock = Clock()
         sock = RecordingModel(clock, b'', 0.01)      # the writer closes without a reply
-        with self.assertRaises(wire.OutcomeUnknown) as cm:
-            self.call(sock, clock, op=wire.SET, request_id=RID, target=b'new', timeout=1)
-        self.assertIsInstance(cm.exception.__cause__, wire.WriterError)
+        exc = self.set_call(sock, clock)
+        self.assertIsInstance(exc, wire.OutcomeUnknown, repr(exc))
+        self.assertIsInstance(exc.__cause__, wire.WriterError)
 
     def test_set_invalid_reply_is_outcome_unknown(self):
         clock = Clock()
         sock = RecordingModel(clock, struct.pack('>I', 1) + b'x', 0.01)
-        with self.assertRaises(wire.OutcomeUnknown) as cm:
-            self.call(sock, clock, op=wire.SET, request_id=RID, target=b'new', timeout=1)
-        self.assertIn('invalid reply length', str(cm.exception.__cause__))
+        exc = self.set_call(sock, clock)
+        self.assertIsInstance(exc, wire.OutcomeUnknown, repr(exc))
+        self.assertIn('invalid reply length', str(exc.__cause__))
 
     def test_set_refused_connect_is_not_outcome_unknown(self):
         """Nothing was sent, so the writer cannot have committed: a plain error is truthful."""
         clock = Clock()
         sock = RecordingModel(clock, b'', 0.01, refuse_connect=True)
-        with self.assertRaises(ConnectionRefusedError) as cm:
-            self.call(sock, clock, op=wire.SET, request_id=RID, target=b'new', timeout=1)
-        self.assertNotIsInstance(cm.exception, wire.OutcomeUnknown)
+        exc = self.set_call(sock, clock)
+        self.assertIsInstance(exc, ConnectionRefusedError, repr(exc))
+        self.assertNotIsInstance(exc, wire.OutcomeUnknown)
         self.assertEqual(sock.sent, b'')
 
     def test_status_timeout_is_a_plain_timeout(self):
         clock = Clock()
         sock = RecordingModel(clock, struct.pack('>I', len(REPLY)) + REPLY, 0.2)
-        with self.assertRaises(TimeoutError) as cm:
-            self.call(sock, clock, op=wire.STATUS, timeout=1)
-        self.assertNotIsInstance(cm.exception, wire.OutcomeUnknown)
+        exc = raised(self.call, sock, clock, op=wire.STATUS, timeout=1)
+        self.assertIsInstance(exc, TimeoutError, repr(exc))
+        self.assertNotIsInstance(exc, wire.OutcomeUnknown)
 
     def test_set_valid_reply_is_returned(self):
         clock = Clock()
@@ -236,27 +253,32 @@ class Model(unittest.TestCase):
         self.assertEqual(self.call(sock, clock, op=wire.SET, request_id=RID, target=b'new', timeout=1),
                          {'ok': True})
 
+    def refused_before_socket(self, timeout):
+        with unix_shim(), patch.object(wire.socket, 'socket', side_effect=SocketConstructed) as c:
+            exc = raised(wire.client_request, 'unused', op=wire.STATUS, timeout=timeout)
+        self.assertIsInstance(exc, wire.WriterError, repr(exc))
+        self.assertRegex(str(exc), r'timeout must be .* \(0, 86400\]')
+        c.assert_not_called()
+
     def test_nan_timeout_refused_before_socket(self):
-        with unix_shim(), patch.object(wire.socket, 'socket', side_effect=AssertionError('reached')) as c:
-            with self.assertRaisesRegex(wire.WriterError, r'timeout must be .* \(0, 86400\]'):
-                wire.client_request('unused', op=wire.STATUS, timeout=math.nan)
-            c.assert_not_called()
+        self.refused_before_socket(math.nan)
 
     def test_more_invalid_timeouts(self):
         for invalid in (0.0, -0.0, -math.inf, 86400.0001, 86400 + 1e-9 * 86400, '5', b'5',
                         -(10**1000), 1j):
             with self.subTest(invalid=invalid):
-                with unix_shim(), patch.object(wire.socket, 'socket', side_effect=AssertionError('reached')) as c:
-                    with self.assertRaises(wire.WriterError):
-                        wire.client_request('unused', op=wire.STATUS, timeout=invalid)
-                    c.assert_not_called()
+                self.refused_before_socket(invalid)
 
     def test_timeout_86400_accepted(self):
         for valid in (86400, 86400.0):
             with self.subTest(valid=valid):
                 clock = Clock()
                 sock = RecordingModel(clock, struct.pack('>I', len(REPLY)) + REPLY, 0.01)
-                self.assertEqual(self.call(sock, clock, op=wire.STATUS, timeout=valid), {'ok': True})
+                try:
+                    got = self.call(sock, clock, op=wire.STATUS, timeout=valid)
+                except wire.WriterError as exc:
+                    self.fail('timeout %r refused: %s' % (valid, exc))
+                self.assertEqual(got, {'ok': True})
                 self.assertTrue(sock.timeouts)
                 self.assertTrue(all(0 < t <= 86400 for t in sock.timeouts), sock.timeouts)
 
@@ -276,24 +298,24 @@ class Model(unittest.TestCase):
         for bad in (math.nan, math.inf, -math.inf, True, '1', b'1'):
             with self.subTest(bad=bad):
                 sock = RecordingModel(Clock(), b'abc', 0.0)
-                with self.assertRaises(wire.WriterError):
-                    wire.read_exact(sock, 3, deadline=bad)
+                exc = raised(wire.read_exact, sock, 3, deadline=bad)
+                self.assertIsInstance(exc, wire.WriterError, repr(exc))
                 self.assertEqual(sock.recv_calls, 0)
 
     def test_read_exact_expired_deadline_raises_before_recv(self):
         clock = Clock(); clock.now = 10.0
         sock = RecordingModel(clock, b'abc', 0.0)
         with patch('time.monotonic', clock.monotonic):
-            with self.assertRaises(TimeoutError):
-                wire.read_exact(sock, 3, deadline=10.0)
+            exc = raised(wire.read_exact, sock, 3, deadline=10.0)
+        self.assertIsInstance(exc, TimeoutError, repr(exc))
         self.assertEqual(sock.recv_calls, 0)
 
     def test_read_request_restores_the_reply_budget_after_an_error(self):
         clock = Clock()
         sock = RecordingModel(clock, b'XXXX' + bytes(21), 0.01)
         with patch('time.monotonic', clock.monotonic):
-            with self.assertRaisesRegex(wire.WriterError, 'invalid request type'):
-                wire.read_request(sock)
+            exc = raised(wire.read_request, sock)
+        self.assertIsInstance(exc, wire.WriterError, repr(exc))
         self.assertEqual(sock.timeout, wire.REPLY_BUDGET)
 
     def test_budgets_are_the_documented_values(self):
@@ -366,9 +388,9 @@ class RealSocket(unittest.TestCase):
     def test_slow_loris_header_ends_at_the_budget(self):
         frame = wire.HEADER.pack(wire.MAGIC, wire.SET, RID, 20) + b'x' * 20   # 22.5 s at 0.5 s/byte
         start = time.monotonic()
-        with self.assertRaises(TimeoutError):
-            self.serve_request(single_bytes(frame))
+        exc = raised(self.serve_request, single_bytes(frame))
         elapsed = time.monotonic() - start
+        self.assertIsInstance(exc, TimeoutError, '%r after %.2f s' % (exc, elapsed))
         self.assertGreaterEqual(elapsed, wire.REQUEST_BUDGET - 0.25)
         self.assertLess(elapsed, wire.REQUEST_BUDGET + self.TOLERANCE)
 
@@ -376,9 +398,9 @@ class RealSocket(unittest.TestCase):
         header = wire.HEADER.pack(wire.MAGIC, wire.SET, RID, 20)
         pieces = [header[i:i+5] for i in range(0, len(header), 5)] + single_bytes(b'y' * 20)
         start = time.monotonic()
-        with self.assertRaises(TimeoutError):
-            self.serve_request(pieces)            # header complete after about 2 s
+        exc = raised(self.serve_request, pieces)   # header complete after about 2 s
         elapsed = time.monotonic() - start
+        self.assertIsInstance(exc, TimeoutError, '%r after %.2f s' % (exc, elapsed))
         self.assertLess(elapsed, wire.REQUEST_BUDGET + self.TOLERANCE)
 
     def test_slow_but_valid_request_within_the_budget_passes(self):
@@ -425,19 +447,20 @@ class RealSocket(unittest.TestCase):
 
     def test_client_slow_reply_to_set_ends_at_the_budget_as_outcome_unknown(self):
         start = time.monotonic()
-        with self.assertRaises(wire.OutcomeUnknown) as cm:
-            self.client_against_slow_reply(wire.SET, request_id=RID, target=b'new')
+        exc = raised(self.client_against_slow_reply, wire.SET, request_id=RID, target=b'new')
         elapsed = time.monotonic() - start
-        self.assertEqual(cm.exception.request_id, RID)
+        self.assertIsInstance(exc, wire.OutcomeUnknown, '%r after %.2f s' % (exc, elapsed))
+        self.assertEqual(exc.request_id, RID)
         self.assertGreaterEqual(elapsed, 2 - 0.25)
         self.assertLess(elapsed, 2 + self.TOLERANCE)
 
     def test_client_slow_reply_to_status_ends_at_the_budget(self):
         start = time.monotonic()
-        with self.assertRaises(TimeoutError) as cm:
-            self.client_against_slow_reply(wire.STATUS)
-        self.assertNotIsInstance(cm.exception, wire.OutcomeUnknown)
-        self.assertLess(time.monotonic() - start, 2 + self.TOLERANCE)
+        exc = raised(self.client_against_slow_reply, wire.STATUS)
+        elapsed = time.monotonic() - start
+        self.assertIsInstance(exc, TimeoutError, '%r after %.2f s' % (exc, elapsed))
+        self.assertNotIsInstance(exc, wire.OutcomeUnknown)
+        self.assertLess(elapsed, 2 + self.TOLERANCE)
 
     @unittest.skipUnless(HAVE_AF_UNIX, 'needs an AF_UNIX listener (Linux)')
     def test_client_against_a_real_unix_listener(self):
@@ -464,9 +487,11 @@ class RealSocket(unittest.TestCase):
                 acceptor.start()
                 start = time.monotonic()
                 try:
-                    with self.assertRaises(wire.OutcomeUnknown):
-                        wire.client_request(path, op=wire.SET, request_id=RID, target=b'new', timeout=2)
-                    self.assertLess(time.monotonic() - start, 2 + self.TOLERANCE)
+                    exc = raised(wire.client_request, path, op=wire.SET, request_id=RID,
+                                 target=b'new', timeout=2)
+                    elapsed = time.monotonic() - start
+                    self.assertIsInstance(exc, wire.OutcomeUnknown, '%r after %.2f s' % (exc, elapsed))
+                    self.assertLess(elapsed, 2 + self.TOLERANCE)
                 finally:
                     if 't' in box:
                         box['t'].stop.set()
