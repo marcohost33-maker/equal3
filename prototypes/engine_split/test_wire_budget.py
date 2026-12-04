@@ -462,6 +462,21 @@ class RealSocket(unittest.TestCase):
         self.assertNotIsInstance(exc, wire.OutcomeUnknown)
         self.assertLess(elapsed, 2 + self.TOLERANCE)
 
+    def test_client_send_to_a_peer_that_never_reads_ends_at_the_budget(self):
+        """The largest SET to a peer that neither reads nor replies: send and reply wait share the
+        one budget, and the outcome is unknown (bytes may have reached the writer)."""
+        client_end, silent_end = socket.socketpair()
+        conn = _Connected(fileno=client_end.detach())
+        with silent_end:
+            start = time.monotonic()
+            with unix_shim(), patch.object(wire.socket, 'socket', return_value=conn):
+                exc = raised(wire.client_request, 'unused', op=wire.SET, request_id=RID,
+                             target=b'z' * wire.MAX_REQUEST, timeout=1)
+            elapsed = time.monotonic() - start
+            conn.close()
+        self.assertIsInstance(exc, wire.OutcomeUnknown, '%r after %.2f s' % (exc, elapsed))
+        self.assertLess(elapsed, 1 + self.TOLERANCE)
+
     @unittest.skipUnless(HAVE_AF_UNIX, 'needs an AF_UNIX listener (Linux)')
     def test_client_against_a_real_unix_listener(self):
         """connect + send + reply over a bound AF_UNIX socket; the listener trickles the reply."""

@@ -5,6 +5,23 @@ All research versions keep the release decision **NO-GO**. Version history of th
 
 ## [Unreleased] — repository tooling, research content unchanged
 
+### Changed (2026-12-04)
+- `prototypes/engine_split/eq3_wire.py`, finding EQ3-RPC-01 of the cross-family review of PR #5:
+  a timeout per recv let a peer that sends one byte just before each timeout hold a server slot
+  or a client call indefinitely; the eight slots bound concurrency, not dwell time.
+  - Server: header and body of one request share one 4 s deadline on the monotonic clock; the
+    reply write keeps its 4 s budget (`sendall`, a total since Python 3.5).
+  - Client: connect, send and the whole reply within one `timeout`, now validated to (0, 86400]
+    seconds (before: anything `settimeout` took, including `None`).
+  - A SET that fails after its frame was handed to the socket raises `OutcomeUnknown` (a
+    `TimeoutError` carrying the request id), never a `WriterError`; recovery is STATUS or the same
+    request id again. A failure before sending stays a plain error.
+  - Wire format unchanged; `read_exact` without a deadline behaves as before.
+  - Tests: `test_wire_budget.py`, 31 (the candidate's 7 plus 24 own; 1 Linux-only); CI step with
+    no skip allowed. Discrimination: 16 hand mutants (per-recv budget, header-only, body-only,
+    separate deadlines, NaN accepted, timeout reported as a refusal, ...) each turn the named test
+    red. The mutation run of `mutate_engine_split.py` does not include them yet.
+
 ### Added (2026-12-03)
 - P0-2, ADR-003 item 3 OS-policy lab: `prototypes/writer_os_policy/`, a prototype next to the
   research tree; no research file changed.

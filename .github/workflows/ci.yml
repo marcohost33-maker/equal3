@@ -94,6 +94,16 @@ jobs:
       - name: ADR-003 candidate (engine split, allowlist build, differential against v0.7.15)
         if: ${{ !cancelled() }}
         run: python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_engine_split.py
+      # EQ3-RPC-01: the writer RPC limits are total budgets (request header + body; client connect +
+      # send + reply), with slow peers on real sockets (about 20 s). The AF_UNIX listener case only
+      # runs on Linux, so here a skip is a failure.
+      - name: ADR-003 candidate, writer RPC total I/O budgets (EQ3-RPC-01), no skips
+        if: ${{ !cancelled() }}
+        run: |
+          log="$RUNNER_TEMP/wire-budget.log"
+          python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_wire_budget.py > "$log" 2>&1 || { cat "$log"; exit 1; }
+          cat "$log"
+          if grep -q "skipped" "$log"; then echo "a skip is a failure on Linux"; exit 1; fi
       - name: ADR-003 candidate, writer closure over the full tree is clean without a baseline
         if: ${{ !cancelled() }}
         run: |
