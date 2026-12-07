@@ -42,11 +42,8 @@ class LocalTransport:
         return status, text.encode('utf-8')
 
     def checkpoint(self, origin: str):
-        row = self.witness.latest(origin)
-        if row is None:
-            return 404, b'never cosigned\n'
-        note = n.parse_note(row[2])
-        return 200, row[2] + self.witness.signer.signature_line(note.text, self.witness.clock()).encode('utf-8')
+        served = self.witness.cosigned_latest(origin)
+        return (404, b'never cosigned\n') if served is None else (200, served)
 
 
 def checkpoint_text(body: bytes) -> bytes:

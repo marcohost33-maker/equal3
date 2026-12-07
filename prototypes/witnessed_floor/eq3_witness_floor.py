@@ -29,10 +29,14 @@ What a response proves:
   nobody without the log key can fake evidence.
 - No answer, other statuses, malformed bodies: no confirmation.
 
-Release wait (commit wait): an honest witness that cosigned size n never cosigns a smaller checkpoint
-afterwards, so each of its cosignatures on an older checkpoint carries a timestamp of at most
-(end of the round that witnessed n) + max_skew. release() therefore holds the first reply that
-names a newly witnessed checkpoint until the floor's clock is past finished + 2 * max_skew. A
+Release wait (commit wait): a cosignature states that, as of its timestamp, the checkpoint is the
+largest consistent tree the witness has observed (c2sp.org/tlog-cosignature). So an honest witness
+makes no cosignature on a smaller checkpoint after it has answered for size n, and each of its
+cosignatures on an older checkpoint carries a timestamp of at most (end of the round that
+witnessed n) + max_skew. That is a property of the witness implementation, which the floor cannot
+check from outside: the timestamp must be taken under the same lock as the state (the lab witness
+took it after its COMMIT until the Codex review of 2026-12-07). release() therefore holds the first
+reply that names a newly witnessed checkpoint until the floor's clock is past finished + 2 * max_skew. A
 request sent after that rejects every such recording as stale, so a joint rollback after an
 acknowledgement cannot collect replayed cosignatures. This costs one wait of about 2 * max_skew
 seconds per new checkpoint per process.
@@ -41,15 +45,17 @@ In memory, each floor also keeps the largest checkpoint it has witnessed. A smal
 log is held at once without asking anyone. This is a second line, independent of clocks, that a
 restart clears; it is never persisted, because a file on the host is in the rollback domain.
 
-Assumptions: the floor's clock is correct, and an honest witness's timestamps are within max_skew
-of it, rounding to whole seconds included (threat model NR-09). A clock set back together with the
-state lets recorded responses count again. Not part of any research version. Release: NO-GO.
+Assumptions: the floor's clock is correct; an honest witness's timestamps are within max_skew of
+it, rounding to whole seconds included (threat model NR-09), and are taken atomically with its state
+(above). A clock set back together with the state lets recorded responses count again. Not part
+of any research version. Release: NO-GO.
 """
 from __future__ import annotations
 
 import hashlib
 import http.client
 import socket
+import ssl
 import threading
 import time
 import urllib.parse
@@ -325,39 +331,70 @@ class WitnessFloor:
 class HttpTransport:
     """tlog-witness over HTTP(S): POST <base>/add-checkpoint, GET <base>/<sha256(origin)>/checkpoint.
 
-    `timeout` is a deadline for the whole request, not per socket operation: a witness that drips
-    bytes is cut off when it expires (the socket is shut down from a timer). One connection per
-    request (`Connection: close`); tlog-witness recommends keep-alive, which this prototype skips.
+    `timeout` is a deadline for the whole request, not per socket operation: when it expires, a
+    timer shuts down every socket of the request (the TLS socket too), so a witness that drips bytes
+    is cut off in the TLS handshake, the headers or the body, also after http.client has handed the
+    socket over to the response (`Connection: close`, close-delimited bodies). The transport opens
+    the connection itself for that reason. Name resolution and the TCP connect run before a socket
+    exists; they are bounded only by the socket timeout (per address). `context` (https only)
+    replaces the default TLS context, for example to pin a witness's CA. One connection per request
+    (`Connection: close`); tlog-witness recommends keep-alive, which this prototype skips.
     """
 
-    def __init__(self, base_url: str, *, timeout: float = 5.0):
+    def __init__(self, base_url: str, *, timeout: float = 5.0, context: ssl.SSLContext | None = None):
         url = urllib.parse.urlsplit(base_url)
         if url.scheme not in ('http', 'https') or not url.hostname or url.query or url.fragment:
             raise FloorConfigError('witness URL must be http(s)://host[:port][/prefix]')
-        self._scheme, self._host, self._port = url.scheme, url.hostname, url.port
+        self._host = url.hostname
+        self._port = url.port or (443 if url.scheme == 'https' else 80)
         self._prefix = url.path.rstrip('/')
         self._timeout = timeout
+        self._tls = None
+        if url.scheme == 'https':
+            self._tls = context
+            if context is None:
+                self._tls = ssl.create_default_context()
+                self._tls.set_alpn_protocols(['http/1.1'])
 
     def _request(self, method: str, path: str, body: bytes | None = None) -> Tuple[int, bytes]:
-        cls = http.client.HTTPSConnection if self._scheme == 'https' else http.client.HTTPConnection
-        conn = cls(self._host, self._port, timeout=self._timeout)
-        expired = threading.Event()
+        held, lock, expired = [], threading.Lock(), threading.Event()
+
+        def cut(sock):
+            try:
+                socket.socket.shutdown(sock, socket.SHUT_RDWR)   # also under TLS: the fd, not the session
+            except OSError:
+                pass
+
+        def hold(sock):
+            with lock:
+                held.append(sock)
+            if expired.is_set():      # appeared after the deadline: cut at once
+                cut(sock)
+            return sock
 
         def expire():
             expired.set()
-            sock = conn.sock
-            if sock is not None:
-                try:
-                    sock.shutdown(socket.SHUT_RDWR)
-                except OSError:
-                    pass
+            with lock:
+                sockets = list(held)
+            for sock in sockets:
+                cut(sock)
+
+        def late():
+            return TimeoutError('witness request exceeded %.1f s' % self._timeout)
+
+        cls = http.client.HTTPSConnection if self._tls is not None else http.client.HTTPConnection
+        conn, response = cls(self._host, self._port, timeout=self._timeout), None
         timer = threading.Timer(self._timeout, expire)
         timer.daemon = True
         timer.start()
         try:
-            conn.connect()
+            sock = hold(socket.create_connection((self._host, self._port), self._timeout))
+            if self._tls is not None:
+                sock = hold(self._tls.wrap_socket(sock, server_hostname=self._host, do_handshake_on_connect=False))
+                sock.do_handshake()
             if expired.is_set():
-                raise TimeoutError('witness request exceeded %.1f s' % self._timeout)
+                raise late()
+            conn.sock = sock
             headers = {'Connection': 'close'}
             if body is not None:
                 headers['Content-Type'] = 'text/plain; charset=utf-8'
@@ -365,15 +402,19 @@ class HttpTransport:
             response = conn.getresponse()
             data = response.read(MAX_RESPONSE + 1)
             if expired.is_set():
-                raise TimeoutError('witness request exceeded %.1f s' % self._timeout)
+                raise late()
             return response.status, data
         except Exception:
             if expired.is_set():
-                raise TimeoutError('witness request exceeded %.1f s' % self._timeout) from None
+                raise late() from None
             raise
         finally:
             timer.cancel()
+            if response is not None:
+                response.close()
             conn.close()
+            for sock in held:
+                sock.close()
 
     def add_checkpoint(self, body: bytes) -> Tuple[int, bytes]:
         return self._request('POST', '/add-checkpoint', body)

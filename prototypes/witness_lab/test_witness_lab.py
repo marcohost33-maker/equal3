@@ -97,6 +97,11 @@ class NoteFormat(unittest.TestCase):
         for text in bad_texts:
             with self.assertRaises(n.NoteError, msg=text):
                 n.parse_checkpoint_text(text)
+        for text in ('9' * 5000, '9' * 20, str(n.MAX_U63 + 1), '-1', '1e3', '\u0661'):
+            # 5000 digits: past CPython's int() conversion limit, still NoteError (Codex review, 2026-12-07)
+            with self.assertRaises(n.NoteError, msg=text[:30]):
+                n.parse_decimal(text)
+        self.assertEqual(n.parse_decimal(str(n.MAX_U63)), n.MAX_U63)
         with self.assertRaises(n.NoteError):
             n.b64decode_canonical('AB==')  # non-zero padding bits: not canonical
         with self.assertRaises(n.NoteError):
@@ -271,6 +276,57 @@ class WitnessProtocol(TempDirTest):
             if results[0][0] == 200:  # the small one won: continue from it
                 self.log = small
             self.assertEqual(stored, len(self.log.tree))
+
+    def test_cosignature_time_is_taken_before_a_larger_checkpoint_can_be_persisted(self):
+        # Codex review, 2026-12-07: the witness took the timestamp after its COMMIT. A request for
+        # size 10 that paused there let a request for 20 be persisted and cosigned first; the
+        # cosignature on 10 then carried the later time, against tlog-cosignature ("as of the
+        # specified time, this is the largest consistent tree the cosigner has observed").
+        # Both paths that cosign (add-checkpoint and the monitoring GET) must hold the write lock.
+        self.log.append(*events(b'e', 0, 10))
+        small = self.log.snapshot()
+        self.log.append(*events(b'e', 10, 20))
+        for path in ('add-checkpoint', 'checkpoint'):
+            with self.subTest(path=path):
+                db = self.dir / ('order-%s.sqlite' % path)
+                now, paused, go = [100], threading.Event(), threading.Event()
+
+                def clock():
+                    if threading.current_thread().name == 'slow' and not paused.is_set():
+                        paused.set()          # the slow request is between its check and its signature
+                        go.wait(10)
+                    return now[0]
+                w = Witness(db, self.w.signer, {ORIGIN: [self.log.signer.verifier]}, clock=clock)
+                if path == 'checkpoint':
+                    self.assertEqual(w.add_checkpoint(small.request_for(0))[0], 200)
+                    slow_call = lambda: w.cosigned_latest(ORIGIN)
+                    large_request = self.log.request_for(10)
+                else:
+                    slow_call = lambda: w.add_checkpoint(small.request_for(0))
+                    large_request = self.log.request_for(10)
+                out = {}
+                slow = threading.Thread(name='slow', target=lambda: out.__setitem__('slow', slow_call()))
+                slow.start()
+                self.assertTrue(paused.wait(5))
+                now[0] = 200
+                large = threading.Thread(target=lambda: out.__setitem__('large', w.add_checkpoint(large_request)))
+                large.start()
+                large.join(1.0)
+                persisted_meanwhile = not large.is_alive()
+                now[0] = 300
+                go.set()
+                slow.join(10)
+                large.join(10)
+                self.assertFalse(persisted_meanwhile, 'size 20 was persisted while a cosignature on 10 was pending')
+                self.assertEqual(out['large'][0], 200)
+                served = out['slow'] if path == 'checkpoint' else small.signed_checkpoint() + out['slow'][1].encode()
+                note = n.parse_note(served)
+                (sig,) = [s for s in note.signatures if s.name == self.w.signer.name]
+                small_time = self.w.signer.verifier.verify(note.text, sig.payload)['timestamp']
+                large_note = n.parse_note(self.log.signed_checkpoint() + out['large'][1].encode())
+                (sig,) = [s for s in large_note.signatures if s.name == self.w.signer.name]
+                large_time = self.w.signer.verifier.verify(large_note.text, sig.payload)['timestamp']
+                self.assertLessEqual(small_time, large_time)
 
     def test_misbehaviour_evidence_is_kept(self):
         self.log.append(*events(b'e', 0, 4))

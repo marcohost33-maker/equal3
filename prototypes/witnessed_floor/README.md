@@ -47,9 +47,13 @@ the host's own witness) to v1 after clients were told v2:
      Only a checkpoint signed with this log's key is evidence: larger than the local tree means a
      local rollback, a root that the local tree contradicts means a fork.
    - **Result:** `WITNESSED` needs at least q confirmations and no evidence.
-   - **Release wait:** an honest witness that cosigned size n never cosigns a smaller checkpoint
-     afterwards. So all its cosignatures on older checkpoints carry timestamps of at most
-     `finished + max_skew` (the end of the round that witnessed n). `release()` holds the first ok
+   - **Release wait:** a cosignature states that, as of its timestamp, the checkpoint is the
+     largest consistent tree the witness has observed (c2sp.org/tlog-cosignature). So an honest
+     witness makes no cosignature on a smaller checkpoint after it has answered for size n, and all
+     its cosignatures on older checkpoints carry timestamps of at most `finished + max_skew` (the
+     end of the round that witnessed n). The floor cannot check this from outside: the witness must
+     take the timestamp under the same lock as its state (the lab witness did not, until the Codex
+     review of 2026-12-07). `release()` holds the first ok
      reply naming a newly witnessed checkpoint until the clock is past `finished + 2 * max_skew`.
      From then on every recording of an older checkpoint is stale. This is commit wait as in
      Spanner, at a cost of about 2 · `max_skew` + 1 s once per new checkpoint per process.
@@ -85,8 +89,8 @@ one lagging witness would reach q.
 | `eq3_witness_floor.py` | `WitnessFloor` (client of tlog-witness), `quorum_is_safe`, `HttpTransport` |
 | `eq3_witnessed_writer.py` | `WitnessedWriterCore`: floor gate, reply and base binding |
 | `floor_lab.py` | test doubles: in-process transport with the routes of `http_witness.py`, an adversarial network (block, record and replay, hooks), a settable clock whose `sleep()` advances it; never in the writer path |
-| `test_witnessed_floor.py` | 47 tests, below |
-| `mutate_witnessed_floor.py` | 45 hand mutants; the unmutated copy must pass first |
+| `test_witnessed_floor.py` | 52 tests, below |
+| `mutate_witnessed_floor.py` | 50 hand mutants (five of them in the lab witness and note parser the tests use); the unmutated copy must pass first |
 | `bench_witnessed_floor.py` | exploratory cost per STATUS and per SET cycle |
 
 `prototypes/engine_split/eq3_engine.py` gained one read-only method, `verified_history()`; the
@@ -95,8 +99,8 @@ candidate's tests pin it in the reviewed public surface (33 tests, 25 of 25 muta
 ## Tests
 
 ```sh
-python -B -W error::ResourceWarning -m unittest -v prototypes/witnessed_floor/test_witnessed_floor.py   # 47 tests
-python prototypes/witnessed_floor/mutate_witnessed_floor.py                                             # 45 hand mutants
+python -B -W error::ResourceWarning -m unittest -v prototypes/witnessed_floor/test_witnessed_floor.py   # 52 tests
+python prototypes/witnessed_floor/mutate_witnessed_floor.py                                             # 50 hand mutants
 python prototypes/witnessed_floor/bench_witnessed_floor.py                                              # exploratory
 ```
 
@@ -143,7 +147,12 @@ python prototypes/witnessed_floor/bench_witnessed_floor.py                      
   - the freshness window per request, both bounds inclusive, measured from each request's own
     send and receive time;
   - the release wait: once per new checkpoint, never for a held result;
-  - unreachable and malformed answers;
+  - a cosignature delayed past a newer round: four lab witnesses pause between check and
+    signature while another process witnesses and releases the next checkpoint; replayed to a
+    fresh process rolled back to the old one, all four are `STALE` (with the witness of `4bfcfa8`,
+    which signed after its COMMIT: four confirmations, `WITNESSED`);
+  - unreachable and malformed answers; no answer of one faulty witness aborts the round
+    (13 bodies, among them 5000 digits, under 6 statuses, also as its checkpoint);
   - request and `text/x.tlog.size` formats against the lab witness's own parser.
 - **WitnessedWriter:**
   - a differential script (13 calls and two reviews: SET, HOLD while pending, idempotent and
@@ -169,14 +178,20 @@ python prototypes/witnessed_floor/bench_witnessed_floor.py                      
 - **HttpWitnesses:** two of the four witnesses run `witness_lab/http_witness.py` as separate
   processes; the rollback evidence is fetched over HTTP GET; real release waits with
   `max_skew = 1`.
-- **HttpDeadline:** a witness that drips one byte every 0.25 s is cut off at the request deadline
-  (1 s), although no single socket operation times out.
+- **HttpDeadline:** a witness that drips one byte at a time is cut off at the request deadline,
+  although no single socket operation times out: in the body with keep-alive (1 s deadline), after
+  http.client handed the socket to the response (`Connection: close`, and a close-delimited
+  HTTP/1.0 body; 0.3 s), in a TLS body behind a synthetic self-signed certificate (0.5 s), and in
+  the TLS handshake (CPython bounds one handshake call by itself as well).
 
-**Mutation run: 45 of 45 killed**:
+**Mutation run: 50 of 50 killed**:
 - quorum bound, duplicates, co-located witnesses;
 - evidence rules, cosignature verification and key-ID matching;
 - the request-bound freshness window, including the first design's maximum age (W34);
 - release wait, in-memory floor, HTTP deadline;
+- from the Codex review: the lab witness signing after its COMMIT (W46), the decimal converted
+  before its length check (W47), sockets not held (W48), the TLS socket not held (W49), the
+  deadline cutting only the connection's socket, i.e. the design of `4bfcfa8` (W50);
 - catch-up proof, 409 parsing, origin and store binding;
 - reply and base binding, including "exactly one leaf" (W33);
 - MATCH-only witnessing, leaf encoding, history checks.
@@ -197,15 +212,18 @@ acknowledged SET.
 
 The O(n) part is the log derivation from the full history (P1, ADR-002). The witnesses are asked
 one after the other, so over a network the round trip time adds up N times; the HTTP deadline
-bounds a round at N × timeout.
+bounds a round at N × timeout, plus name resolution and TCP connect, which only the socket timeout
+bounds.
 
 ## Not shown (scope)
 
 - **Independence is operational, not code.** All witnesses here run on one machine, two of them in
   separate processes. Detection holds only if at least N − f witnesses are run by other parties in
   other administrative domains, with their own keys and storage.
-- **Freshness depends on clocks** (NR-09). The writer's clock must be correct, and honest
-  witnesses' timestamps must stay within `max_skew` of it. A clock set back together with the
+- **Freshness depends on clocks** (NR-09) **and on the witness implementation.** The writer's clock
+  must be correct, and honest witnesses' timestamps must stay within `max_skew` of it. Each witness
+  must also take its timestamp atomically with its state, as tlog-cosignature's statement requires;
+  the floor cannot tell from the outside, so this belongs to choosing and reviewing witnesses. A clock set back together with the
   state lets recorded cosignatures count again; the replay test records this as a negative
   result. A challenge inside the checkpoint (an extension line carrying a nonce) would remove the
   clock. C2SP says the use of extension lines is NOT RECOMMENDED, and ML-DSA-44 cosignatures do
@@ -254,3 +272,18 @@ in the evidence folder.
 | R6 | Minor: spec details, and N = 3 with a local witness passed the constructor | `co_located` added (W43); the spec details are documented above |
 
 Evidence: [verification/2026-12-03_witnessed-floor](../../verification/2026-12-03_witnessed-floor/README.md).
+
+## Review by another model family (Codex, 2026-12-07)
+
+The Codex review of `4bfcfa8` on PR #6 reported three findings. Each was reproduced against
+`4bfcfa8` before it was fixed (`verification/2026-12-07_codex-review-pr6/`).
+
+| | finding | before (`4bfcfa8`) | after |
+|---|---|---|---|
+| C1 | P1: the lab witness took the cosignature timestamp after its COMMIT, so a request that paused there could cosign the old checkpoint with a time after a newer round's release wait | delayed size-1 cosignatures replayed to a fresh process: `WITNESSED`, four confirmations | the witness signs under its write lock (add-checkpoint and the monitoring GET); the newer round waits; replay `STALE` (W46) |
+| C2 | P2: a 409 body of 5000 digits raised `ValueError` past the parser (CPython's int conversion limit) and aborted the round | round aborted although three honest witnesses confirmed | `note.parse_decimal` checks the length first (W47); the faulty witness is `REFUSED`, the round `WITNESSED` |
+| C3 | P2: with `Connection: close`, http.client moves the socket to the response and clears `conn.sock`; the timer found nothing to shut down | 0.3 s deadline: 4.0 s (Codex measured 2.01 s) | every socket of the request is held and shut down at the deadline, TLS included (W48 to W50) |
+
+The TLS handshake was not an open window: CPython bounds one `do_handshake()` call by the socket
+timeout. The handshake test stays as a guard; it is not a regression test of this round. The cross-family round in Drive
+(007acc2, `4bfcfa8`) is still open; it should look at the new head.

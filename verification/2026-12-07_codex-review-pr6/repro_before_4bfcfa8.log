@@ -1,0 +1,6 @@
+# checkout 4bfcfa824c04474927a8fe3bf61a3cf1378caab7, Python 3.13.18, cryptography 50.0.1
+C1 delayed cosignature: newer round finished while the four were paused: True; newer WITNESSED; replay of the delayed answers to a fresh process at `old`: WITNESSED, ['CONFIRMED', 'CONFIRMED', 'CONFIRMED', 'CONFIRMED']
+C2 409 of 5000 digits from w4: round aborted by ValueError
+C3 dripping body, HTTP/1.1, Connection: close, deadline 0.3 s: TimeoutError after 4.01 s
+C3 dripping body, HTTP/1.0, close-delimited, deadline 0.3 s: TimeoutError after 4.01 s
+C3 dripping body, HTTP/1.1, keep-alive (control), deadline 0.3 s: TimeoutError after 0.30 s

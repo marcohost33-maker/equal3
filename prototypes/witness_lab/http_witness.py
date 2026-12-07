@@ -102,12 +102,10 @@ def make_handler(witness: Witness, timeout: float = 5.0):
                 return self._send(404, 'not found\n')
             for origin in witness.trusted:
                 if hashlib.sha256(origin.encode('utf-8')).hexdigest() == parts[0]:
-                    row = witness.latest(origin)
-                    if row is None:
+                    served = witness.cosigned_latest(origin)
+                    if served is None:
                         break
-                    note = n.parse_note(row[2])
-                    cosig = witness.signer.signature_line(note.text, witness.clock())
-                    return self._send(200, row[2].decode('utf-8') + cosig)
+                    return self._send(200, served.decode('utf-8'))
             return self._send(404, 'never cosigned\n')
 
         def log_message(self, *args):  # keep test output clean

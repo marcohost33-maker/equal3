@@ -82,10 +82,16 @@ research record; that decision does not change the NO-GO status and does not cre
     - a release wait of 2 · `max_skew` + 1 s runs once per new checkpoint;
     - an in-memory floor holds smaller or contradicting logs.
     The review also led to a deadline per HTTP request and to declaring co-located witnesses.
-  - 47 tests, 45 of 45 mutants killed, run in CI; engine change: read-only `verified_history()`.
+  - The Codex review of `4bfcfa8` (another model family, 2026-12-07) found three more, all
+    reproduced and fixed: the lab witness took its cosignature time after its COMMIT, so a delayed
+    cosignature on an older checkpoint outlived the release wait (P1); one witness's 409 of 5000
+    digits aborted the round; the request deadline missed bodies after `Connection: close`.
+    The floor's trust base now names the witness property it relies on: timestamps taken
+    atomically with the witness's state (tlog-cosignature semantics).
+  - 52 tests, 50 of 50 mutants killed, run in CI; engine change: read-only `verified_history()`.
   - Limits:
     - clocks (a clock set back with the state readmits replayed cosignatures; witness clocks must
-      stay within `max_skew`);
+      stay within `max_skew`) and witness implementations (timestamps under the state lock);
     - the release wait adds about 5 s per acknowledged write (`max_skew` = 2);
     - `UNWITNESSED_BASE_HOLD` is advisory: the review path can still finalize a flagged commit;
     - no gossip;

@@ -5,6 +5,22 @@ All research versions keep the release decision **NO-GO**. Version history of th
 
 ## [Unreleased] — repository tooling, research content unchanged
 
+### Fixed (2026-12-07, Codex review of PR #6 at `4bfcfa8`)
+- Lab witness (`prototypes/witness_lab/witness.py`): the cosignature, timestamp included, is now
+  made inside the `BEGIN IMMEDIATE` transaction, before COMMIT; the monitoring GET signs under the
+  same lock (`cosigned_latest`). Before, a request paused after its COMMIT could cosign an older
+  checkpoint with a time after a newer checkpoint was persisted and cosigned, against
+  tlog-cosignature; the witnessed floor then accepted replayed cosignatures after its release wait.
+- `note.parse_decimal` checks the length before `int()`: 5000 digits raised a plain `ValueError`
+  (CPython's conversion limit), and one witness's 409 body aborted the whole floor round.
+- `HttpTransport` opens the connection itself and holds every socket of a request (TLS included), so
+  the deadline also cuts a body after http.client moved the socket to the response
+  (`Connection: close`); optional `context` for a pinned TLS trust store.
+- The floor's docstring, README, ADR-004 and the threat model state the witness assumption.
+- Tests: witnessed floor 52 (was 47), mutation gate 50 of 50 (W46 to W50, two of them in the lab
+  witness and note parser), witness lab 43 (was 42) and four more hand mutants.
+  Evidence: `verification/2026-12-07_codex-review-pr6/`.
+
 ### Added (2026-12-03, P0-3)
 - Witnessed floor: `prototypes/witnessed_floor/` and [ADR-004](docs/ADR-004_witnessed-floor.md),
   a prototype next to the research tree; no research file changed.

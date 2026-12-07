@@ -1,5 +1,10 @@
 # 2026-12-03: witnessed floor in front of the ADR-003 candidate (P0-3, NR-01), measured
 
+> **2026-12-07:** this folder records `4bfcfa8`. The Codex review of that head found three issues
+> (the lab witness timestamped after its COMMIT, a 5000-digit 409 aborted the round, the deadline
+> missed bodies after `Connection: close`); fixes, new counts and the before/after runs are in
+> [2026-12-07_codex-review-pr6](../2026-12-07_codex-review-pr6/README.md).
+
 Subject: `prototypes/witnessed_floor/` and the read-only `StateEngine.verified_history()` in
 `prototypes/engine_split/eq3_engine.py`, on top of `main` @ `63f9510`. The logs, the mutation run and
 the benchmark below are from the version after the review fixes (section "Review"). No file under `research/`

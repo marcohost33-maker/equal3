@@ -67,15 +67,20 @@ connected to the writer. Three questions were open:
    challenge, so every 200 can be replayed. Three rules limit that:
    - A cosignature counts only with a timestamp in `[sent − max_skew, received + max_skew]`, where
      sent and received are the writer's clock around this request.
-   - An honest witness that cosigned size n never cosigns a smaller checkpoint afterwards. So each
-     of its older cosignatures is timestamped at most `finished + max_skew`, where finished is the
-     end of the round that witnessed n. The first ok reply that names a newly witnessed checkpoint
+   - A cosignature states that, as of its timestamp, the checkpoint is the largest consistent
+     tree the witness has observed (tlog-cosignature). So an honest witness makes no cosignature on
+     a smaller checkpoint after it has answered for size n, and each of its older cosignatures is
+     timestamped at most `finished + max_skew`, where finished is the end of the round that
+     witnessed n. The first ok reply that names a newly witnessed checkpoint
      is therefore held until the clock is past `finished + 2 · max_skew` (commit wait, as in
      Spanner). After that, every recording of an older checkpoint is stale for any request.
    - Each floor keeps the largest checkpoint it witnessed in memory, never on disk, and holds a
      smaller or contradicting log without asking anyone.
-   - Assumptions: a correct writer clock, and honest witness timestamps within `max_skew` of it
-     (NR-09). Both are part of the trust base and are stated as such.
+   - Assumptions: a correct writer clock, honest witness timestamps within `max_skew` of it
+     (NR-09), and witnesses that take the timestamp atomically with their state. All three are part
+     of the trust base and are stated as such. The last one is a property of each witness
+     implementation that the writer cannot observe; the lab witness lacked it until 2026-12-07
+     (Codex review, below).
    - A first version used a maximum age instead (`[now − max_age, now + max_future]`). The review
      (below) showed that a rollback within `max_age` after the old checkpoint was last cosigned
      collected replayed confirmations with an honest clock.
@@ -137,10 +142,12 @@ connected to the writer. Three questions were open:
   process; negative controls without the release wait and with the clock set back. [done,
   `JointRollback`, `QuorumBound`]
 - Protocol attacks: spoofed 409/422, forged and misdirected cosignatures, the request-bound
-  window, the release wait, catch-up, a dripping witness. [done, `Protocol`, `HttpDeadline`]
+  window, the release wait, catch-up, a cosignature delayed past a newer round, one witness's
+  malformed answers, a dripping witness (also after the response took the socket, and over TLS).
+  [done, `Protocol`, `HttpDeadline`]
 - Same answers as the candidate while witnessed; every ok reply covered; swaps during the round
   detected, including a base ahead of the witnessed tree. [done, `WitnessedWriter`]
-- Mutation run with every mutant killed. [done, 45 of 45, CI gate]
+- Mutation run with every mutant killed. [done, 50 of 50, CI gate]
 - **Open:**
   - operated witnesses in other administrative domains (at least N − f);
   - gossip and monitors (NR-11);
@@ -148,7 +155,8 @@ connected to the writer. Three questions were open:
   - a recovery procedure;
   - a review check for flagged commits, and a fence inside the write transaction (P0-5);
   - parallel witness requests and the checkpointed log of ADR-002;
-  - an audit outside this model family.
+  - an audit outside this model family (the Codex review below covers one pass over `4bfcfa8`;
+    the 007acc2 cross-family round is open).
 
 ## Review
 
@@ -164,6 +172,20 @@ found:
 
 Items 1, 2, 3, 5 and the local witness are fixed and tested. Item 4 and the spec details are
 documented. Details: [prototypes/witnessed_floor/README.md](../prototypes/witnessed_floor/README.md#review-same-model-family-2026-12-03).
+
+The Codex review of `4bfcfa8` on PR #6 (another model family, 2026-12-07) found:
+
+1. The lab witness took the cosignature timestamp after its COMMIT (P1). A request paused there
+   cosigned an older checkpoint with a time after a newer round's release wait; replayed to a fresh
+   process rolled back to that checkpoint, four such cosignatures gave `WITNESSED`.
+2. A 409 body of 5000 digits aborted the whole round with a `ValueError` (P2).
+3. The request deadline could not cut a body once http.client had moved the socket to the
+   response (`Connection: close`) (P2).
+
+All three were reproduced against `4bfcfa8`, fixed and tested; mutants W46 to W50 restore them and
+are killed. Item 1 is also why the witness assumption in item 5 is now explicit. Details:
+[prototypes/witnessed_floor/README.md](../prototypes/witnessed_floor/README.md#review-by-another-model-family-codex-2026-12-07)
+and [verification/2026-12-07_codex-review-pr6](../verification/2026-12-07_codex-review-pr6/README.md).
 
 ## References
 

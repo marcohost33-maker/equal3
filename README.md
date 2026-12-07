@@ -181,8 +181,10 @@ Recorded on 2026-10-26 when this repository was assembled (details in the commit
     candidate and held by the witnessed core, with signed evidence, also when the network replays
     recorded cosignatures right after the acknowledgement (request-bound freshness and a release
     wait, added after an independent review).
-  - 47 tests, 45 of 45 mutants killed
-    ([verification/2026-12-03_witnessed-floor](verification/2026-12-03_witnessed-floor/README.md)).
+  - 52 tests, 50 of 50 mutants killed
+    ([verification/2026-12-03_witnessed-floor](verification/2026-12-03_witnessed-floor/README.md),
+    Codex review fixes of 2026-12-07 in
+    [verification/2026-12-07_codex-review-pr6](verification/2026-12-07_codex-review-pr6/README.md)).
   - Lab witnesses on one machine: no gate closed.
 - **2026-11-26, ADR-003 implementation candidate** ([prototypes/engine_split](prototypes/engine_split/README.md), P0-2):
   - The engine has no public mutator, and every commit is bound to the anchor's prepared intent.

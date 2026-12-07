@@ -2,8 +2,8 @@
 """Hand mutants of the witnessed floor; each must make test_witnessed_floor.py fail.
 
 Usage (from the repository root): python prototypes/witnessed_floor/mutate_witnessed_floor.py [OUT.json]
-Each mutant is applied to a temporary copy of this directory (research/ and the other prototypes are
-linked, unchanged); the test module runs there and must exit non-zero. The unmutated copy runs first
+Each mutant is applied to a temporary copy of this directory and of ../witness_lab (research/ and the
+other prototypes are linked, unchanged); the test module runs there and must exit non-zero. The unmutated copy runs first
 and must pass, so a broken environment cannot count as a kill. Exit 0 means every mutant outside
 EQUIVALENT was killed. Stdlib only, POSIX (symlinks). Release decision: NO-GO.
 """
@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 EQUIVALENT = set()
 F, C, W = 'eq3_witness_floor.py', 'eq3_commit_log.py', 'eq3_witnessed_writer.py'
+LW, LN = '../witness_lab/witness.py', '../witness_lab/note.py'   # lab witness, used by the tests
 M = [
  ('W01 quorum bound not strict', F, "2 * quorum > witnesses + faults", "2 * quorum >= witnesses + faults"),
  ('W02 availability bound dropped', F, "\\\n        and quorum <= witnesses - faults", ""),
@@ -60,6 +61,12 @@ M = [
  ('W43 co-located witnesses not counted as faults', F, "        if faults < len(co_located):", "        if False:"),
  ('W44 HTTP deadline not armed', F, "        timer.start()", "        pass"),
  ('W45 max_skew of zero accepted', F, "not 1 <= max_skew <= 3600", "not 0 <= max_skew <= 3600"),
+ # Codex review of 4bfcfa8 (2026-12-07)
+ ('W46 lab witness signs after COMMIT', LW, "                cosignature = self.signer.signature_line(note.text, self.clock())\n                db.execute('COMMIT')", "                db.execute('COMMIT')\n                cosignature = self.signer.signature_line(note.text, self.clock())"),
+ ('W47 decimal converted before the length check', LN, "if len(text) > MAX_U63_DIGITS or not DECIMAL.match(text)", "if not DECIMAL.match(text)"),
+ ('W48 HTTP sockets not held for the deadline', F, "                held.append(sock)", "                pass"),
+ ('W49 TLS socket not held', F, "                sock = hold(self._tls.wrap_socket(", "                sock = (self._tls.wrap_socket("),
+ ('W50 deadline cuts only the connection socket', F, "                sockets = list(held)", "                sockets = [conn.sock] if conn.sock is not None else []"),
 ]
 
 
@@ -70,7 +77,9 @@ def run(tag, fname=None, old=None, new=None):
         shutil.copytree(ROOT / 'prototypes/witnessed_floor', t / 'prototypes/witnessed_floor',
                         ignore=shutil.ignore_patterns('__pycache__'))
         os.symlink(ROOT / 'research', t / 'research')
-        for other in ('engine_split', 'witness_lab', 'merkle_audit_log'):
+        shutil.copytree(ROOT / 'prototypes/witness_lab', t / 'prototypes/witness_lab',
+                        ignore=shutil.ignore_patterns('__pycache__'))
+        for other in ('engine_split', 'merkle_audit_log'):
             os.symlink(ROOT / 'prototypes' / other, t / 'prototypes' / other)
         if fname is not None:
             f = t / 'prototypes/witnessed_floor' / fname

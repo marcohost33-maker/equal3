@@ -15,7 +15,8 @@ WitnessedWriter  same answers as the candidate while witnessed; every ok reply c
 CommitLogFormat  leaf encoding re-derived independently; origin bound to the store
 Structure        no engine internals, no capability minting, no lab module in the writer path
 HttpWitnesses    witnesses as separate processes over HTTP (witness_lab/http_witness.py)
-HttpDeadline     a dripping witness is cut off at the request deadline
+HttpDeadline     a dripping witness is cut off at the request deadline: headers, body after the
+                 response took the socket (Connection: close), TLS body and handshake
 """
 from __future__ import annotations
 
@@ -743,6 +744,52 @@ class Protocol(Tmp):
         with self.assertRaises(wf.FloorConfigError):
             floor.release(held)
 
+    def test_a_cosignature_delayed_past_a_newer_round_does_not_count(self):
+        # Codex review, 2026-12-07 (P1). The lab witness took the timestamp after its COMMIT: four
+        # requests for `old` paused there while a writer process witnessed `new` and released its
+        # reply; resumed, they cosigned `old` with a time after the release wait, and a fresh
+        # process rolled back to `old` collected those recordings as four fresh confirmations.
+        # Now each witness signs under its write lock, so `new` waits for the four signatures.
+        arrived, go = threading.Semaphore(0), threading.Event()
+
+        def clock():
+            if threading.current_thread().name.startswith('delayed '):
+                arrived.release()
+                go.wait(10)
+            return self.clock.now
+        self.ws = {name: make_witness(self.dir / ('delayed-%s.sqlite' % name), 'witness.example/' + name,
+                                      self.origin, self.signer.verifier, clock) for name in self.NAMES}
+        self.transports = {name: LocalTransport(w) for name, w in self.ws.items()}
+        old, new = synthetic_log(1), synthetic_log(2)
+        request, delayed = wf.build_request(0, [], self.signed(old)), {}
+        threads = [threading.Thread(name='delayed ' + name, daemon=True, target=lambda name=name: delayed.__setitem__(
+            name, self.ws[name].add_checkpoint(request))) for name in self.NAMES]
+        for thread in threads:
+            thread.start()
+        for _ in self.NAMES:
+            self.assertTrue(arrived.acquire(timeout=5))
+        newer = {}
+
+        def witness_and_release():
+            floor = self.floor(sleep=self.clock.sleep)
+            newer['result'] = floor.witness(new)
+            newer['slept'] = floor.release(newer['result'])
+        runner = threading.Thread(target=witness_and_release, daemon=True)
+        runner.start()
+        runner.join(1.0)
+        go.set()
+        for thread in threads + [runner]:
+            thread.join(15)
+        self.assertEqual((newer['result'].code, len(newer['result'].confirmations)), (wf.WITNESSED, 4))
+        self.assertEqual(newer['slept'], 2 * SKEW + 1)
+        for name, (status, text) in delayed.items():     # the network recorded the delayed answers
+            self.assertEqual(status, 200)
+            self.net.recorded[(name, old.checkpoint().text())] = text.encode()
+            self.net.mode[name] = 'replay'
+        result = self.floor().witness(old)                # a fresh process, rolled back to `old`
+        self.assertEqual({self.outcome(result, name).status for name in self.NAMES}, {'STALE'})
+        self.assertEqual(result.code, wf.UNWITNESSED_HOLD)
+
     def test_unreachable_and_malformed_answers_give_no_confirmation(self):
         answers = {'raises': None, 'status not int': ('200', b''), 'body not bytes': (200, 'text'),
                    'oversized': (200, b'x' * (wf.MAX_RESPONSE + 1)), 'unknown status': (500, b'oops\n'),
@@ -763,13 +810,39 @@ class Protocol(Tmp):
                 self.assertEqual(self.outcome(result, 'w1').status, expected.get(label, 'REFUSED'))
                 self.assertEqual(result.code, wf.WITNESSED)
 
+    def test_no_answer_of_one_witness_aborts_the_round(self):
+        # Codex review, 2026-12-07: a 409 body of 5000 digits raised ValueError (CPython's int()
+        # limit) past the parser and aborted the round, so one faulty witness defeated f = 1.
+        # Every answer of the faulty w4, here also as its checkpoint, must end in a non-confirming
+        # outcome while the three honest witnesses carry the round.
+        bodies = [b'9' * 5000 + b'\n', b'9' * 20 + b'\n', b'%d\n' % (n.MAX_U63 + 1), b'%d\n' % n.MAX_U63, b'',
+                  b'\n', b'-1\n', b'0x1\n', b'\xff\n', b'1\n2\n', b'\xe2\x80\x94 witness.example/w4 ' + b'A' * 5000 + b'\n',
+                  self.signed(synthetic_log(1))[:-1], b'x' * (wf.MAX_RESPONSE + 1)]
+        floor = None
+        for status in (200, 409, 422, 500, '200', None):
+            for body in bodies:
+                class Faulty:
+                    def add_checkpoint(self, request, answer=(status, body)):
+                        return answer
+
+                    def checkpoint(self, origin, data=body):
+                        return 200, data
+                self.transports['w4'] = Faulty()
+                floor = self.floor()
+                with self.subTest(status=status, body=body[:24]):
+                    result = floor.witness(synthetic_log(1))
+                    self.assertIn(self.outcome(result, 'w4').status,
+                                  {'INVALID_COSIGNATURE', 'REFUSED', 'UNVERIFIED_CLAIM', 'BEHIND'})
+                    self.assertEqual((result.code, len(result.confirmations)), (wf.WITNESSED, 3))
+
     def test_request_and_409_formats(self):
         log = synthetic_log(3)
         body = wf.build_request(2, log.consistency_proof(2), self.signed(log))
         self.assertEqual(witness_mod.parse_request(body)[:2], (2, log.consistency_proof(2)))
         self.assertEqual(wf.build_request(0, [], b'N'), witness_mod.build_request(0, [], b'N'))
         for raw, value in ((b'7\n', 7), (b'0\n', 0), (b'07\n', None), (b'7', None), (b'7\n\n', None),
-                           (b'+7\n', None), (b'\xff\n', None), (b'99999999999999999999\n', None)):
+                           (b'+7\n', None), (b'\xff\n', None), (b'99999999999999999999\n', None),
+                           (b'9' * 5000 + b'\n', None), (b'%d\n' % n.MAX_U63, n.MAX_U63)):
             self.assertEqual(wf.parse_size_body(raw), value, raw)
 
 
@@ -1040,7 +1113,7 @@ class Structure(unittest.TestCase):
     def test_no_engine_internals_no_capability_minting_no_lab_imports(self):
         internal = {'_commit', '_key', '_engine', '_anchor', '_capability'}
         minting = {'CommitCapability', 'bind_writer'}
-        allowed_imports = {'__future__', 'hashlib', 'hmac', 'http.client', 'socket', 'struct', 'threading', 'time',
+        allowed_imports = {'__future__', 'hashlib', 'hmac', 'http.client', 'socket', 'ssl', 'struct', 'threading', 'time',
                            'urllib.parse', 'dataclasses', 'typing', 'merkle_log', 'note', 'eq3_commit_log',
                            'eq3_witness_floor', 'eq3_anchored_writer', 'eq3_coordinator', 'eq3_engine', 'eq3_wire'}
         for name in self.MODULES:
@@ -1136,8 +1209,10 @@ class RealClock(Clock):
 
 
 class HttpDeadline(unittest.TestCase):
-    def test_a_dripping_witness_is_cut_off_at_the_deadline(self):
-        # a faulty witness sends one byte every 0.25 s: the per-operation socket timeout never fires
+    """A faulty witness sends one byte at a time: the per-operation socket timeout never fires, so
+    only the whole-request deadline (a timer that shuts the sockets down) ends the request."""
+
+    def dripping_witness(self, head: bytes, drops: int, interval: float, tls=None) -> int:
         server = socket.socket()
         self.addCleanup(server.close)
         server.bind(('127.0.0.1', 0))
@@ -1146,25 +1221,92 @@ class HttpDeadline(unittest.TestCase):
 
         def drip():
             conn, _ = server.accept()
-            with conn:
-                try:
+            try:
+                if tls is not None:
+                    conn = tls.wrap_socket(conn, server_side=True)
+                with conn:
                     conn.recv(65536)
-                    conn.sendall(b'HTTP/1.1 200 OK\r\nContent-Length: 40\r\n\r\n')
-                    for _ in range(40):
-                        if stop.wait(0.25):
+                    conn.sendall(head)
+                    for _ in range(drops):
+                        if stop.wait(interval):
                             return
                         conn.sendall(b'x')
-                except OSError:
-                    return
+            except OSError:
+                return
         thread = threading.Thread(target=drip, daemon=True)
         thread.start()
         self.addCleanup(thread.join, 15)
         self.addCleanup(stop.set)
-        transport = wf.HttpTransport('http://127.0.0.1:%d' % server.getsockname()[1], timeout=1.0)
+        return server.getsockname()[1]
+
+    def tls_pair(self):
+        """A synthetic self-signed certificate for 127.0.0.1: server context, client context pinned to it."""
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.x509.oid import NameOID
+        import datetime
+        import ipaddress
+        import ssl
+        key = ec.derive_private_key(int.from_bytes(sha(b'eq3 floor test tls key'), 'big') % (2 ** 255), ec.SECP256R1())
+        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'synthetic test witness')])
+        ski = x509.SubjectKeyIdentifier.from_public_key(key.public_key())
+        cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+                .serial_number(1).not_valid_before(datetime.datetime(2020, 1, 1))
+                .not_valid_after(datetime.datetime(2100, 1, 1))
+                .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+                .add_extension(x509.KeyUsage(True, False, False, False, False, True, False, False, False), critical=True)
+                .add_extension(ski, critical=False)
+                .add_extension(x509.AuthorityKeyIdentifier.from_issuer_subject_key_identifier(ski), critical=False)
+                .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address('127.0.0.1'))]),
+                               critical=False)
+                .sign(key, hashes.SHA256()))
+        tmp = tempfile.TemporaryDirectory(prefix='eq3tls-')
+        self.addCleanup(tmp.cleanup)
+        cert_pem = cert.public_bytes(serialization.Encoding.PEM)
+        (Path(tmp.name) / 'cert.pem').write_bytes(cert_pem)
+        (Path(tmp.name) / 'key.pem').write_bytes(key.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+        server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        server.load_cert_chain(Path(tmp.name) / 'cert.pem', Path(tmp.name) / 'key.pem')
+        client = ssl.create_default_context(cadata=cert_pem.decode('ascii'))
+        return server, client
+
+    def assertCutOff(self, url, timeout, bound, context=None):
+        transport = wf.HttpTransport(url, timeout=timeout, context=context)
         start = time.monotonic()
         with self.assertRaises(TimeoutError):
             transport.add_checkpoint(b'old 0\n\n')
-        self.assertLess(time.monotonic() - start, 3.0)
+        self.assertLess(time.monotonic() - start, bound)
+
+    def test_a_dripping_witness_is_cut_off_at_the_deadline(self):
+        port = self.dripping_witness(b'HTTP/1.1 200 OK\r\nContent-Length: 40\r\n\r\n', 40, 0.25)
+        self.assertCutOff('http://127.0.0.1:%d' % port, 1.0, 3.0)
+
+    def test_a_dripping_body_is_cut_off_after_the_response_took_the_socket(self):
+        # Codex review, 2026-12-07: with "Connection: close" (the lab witness sends it) or a
+        # close-delimited body, http.client hands the socket to the response and clears conn.sock,
+        # so the timer found nothing to shut down: a 0.3 s deadline took 2.01 s (Codex) or 4.0 s
+        heads = {'HTTP/1.1, Connection: close': b'HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 40\r\n\r\n',
+                 'HTTP/1.0, close-delimited': b'HTTP/1.0 200 OK\r\n\r\n'}
+        for label, head in heads.items():
+            with self.subTest(response=label):
+                port = self.dripping_witness(head, 40, 0.1)
+                self.assertCutOff('http://127.0.0.1:%d' % port, 0.3, 1.5)
+
+    def test_a_dripping_body_over_tls_is_cut_off(self):
+        # the same over TLS: the timer must shut down the TLS socket (the raw one is detached by
+        # the handshake); every TLS read has its own deadline in CPython, a dripping body does not
+        server, client = self.tls_pair()
+        head = b'HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 40\r\n\r\n'
+        port = self.dripping_witness(head, 40, 0.1, tls=server)
+        self.assertCutOff('https://127.0.0.1:%d' % port, 0.5, 1.8, context=client)
+
+    def test_a_dripping_tls_handshake_is_cut_off(self):
+        # a TLS record header announcing 16 KiB, then one byte every 0.1 s. Not a regression test of
+        # this round: CPython also bounds one do_handshake() call by the socket timeout
+        port = self.dripping_witness(b'\x16\x03\x03\x40\x00', 40, 0.1)
+        self.assertCutOff('https://127.0.0.1:%d' % port, 0.3, 1.5)
 
 
 class HttpWitness:
