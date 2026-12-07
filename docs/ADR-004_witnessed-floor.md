@@ -80,7 +80,9 @@ connected to the writer. Three questions were open:
      (NR-09), and witnesses that take the timestamp atomically with their state. All three are part
      of the trust base and are stated as such. The last one is a property of each witness
      implementation that the writer cannot observe; the lab witness lacked it until 2026-12-07
-     (Codex review, below).
+     (Codex review, below). tlog-witness does not prescribe it: it follows from the statement a
+     cosignature makes under tlog-cosignature, and taking the time under the write lock is one way
+     to keep that statement true. For third-party witnesses it remains an assumption.
    - A first version used a maximum age instead (`[now − max_age, now + max_future]`). The review
      (below) showed that a rollback within `max_age` after the old checkpoint was last cosigned
      collected replayed confirmations with an honest clock.

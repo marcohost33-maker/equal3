@@ -222,9 +222,12 @@ bounds.
   other administrative domains, with their own keys and storage.
 - **Freshness depends on clocks** (NR-09) **and on the witness implementation.** The writer's clock
   must be correct, and honest witnesses' timestamps must stay within `max_skew` of it. Each witness
-  must also take its timestamp atomically with its state, as tlog-cosignature's statement requires;
-  the floor cannot tell from the outside, so this belongs to choosing and reviewing witnesses. A clock set back together with the
-  state lets recorded cosignatures count again; the replay test records this as a negative
+  must also take its timestamp atomically with its state. tlog-witness does not say how; the
+  requirement follows from what tlog-cosignature says a cosignature states (as of its time, the
+  largest consistent tree observed), and holding the write lock, as the lab witness now does, is
+  one way to keep that true. The floor cannot tell from the outside, so for third-party witnesses
+  this stays a trust assumption, to be checked when witnesses are chosen and reviewed. A clock set
+  back together with the state lets recorded cosignatures count again; the replay test records this as a negative
   result. A challenge inside the checkpoint (an extension line carrying a nonce) would remove the
   clock. C2SP says the use of extension lines is NOT RECOMMENDED, and ML-DSA-44 cosignatures do
   not sign them, so the prototype does not use one.

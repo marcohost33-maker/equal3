@@ -82,10 +82,17 @@ statement would not; the test checks the spec.
 - **Benchmark not re-run.** The changes are in the witness's lock scope and the HTTP transport;
   the benchmark uses in-process witnesses without HTTP. The 2026-12-03 numbers are not updated.
 
-## Not yet reviewed
+## Review of the fix
 
-These fixes were written in the same model family as the code. The 007acc2 cross-family round
-(order of 2026-12-03, bundle of `4bfcfa8`) is still open and should look at the new head.
+- Codex reviewed `970e942` on 2026-12-07 (13:27Z to 13:30Z): no major issues.
+- An independent cross-check in a separate local session, with its own reproductions and four own
+  regression tests (python:3.13-slim, cryptography from the hash lock), confirmed all three findings
+  on `4bfcfa8` and none on `970e942`; its tests fail when reverted to `4bfcfa8`. It also noted
+  that tlog-witness does not explicitly require the timestamp to be taken under the witness's
+  lock. Correct: the requirement follows from tlog-cosignature's statement, and for third-party
+  witnesses it is a trust assumption (README and ADR-004 now say so).
+- The 007acc2 cross-family round (order of 2026-12-03) is still open; the bundle of `970e942` is in
+  Drive.
 
 Reproduce from the repository root:
 
