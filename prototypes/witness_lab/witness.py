@@ -8,7 +8,11 @@ same-size root mismatch, 200 with timestamped Ed25519 cosignature lines.
 
 Checking the old size and recording the new checkpoint happen in one BEGIN IMMEDIATE
 transaction, so the rollback race described by the spec (a smaller checkpoint cosigned
-after a larger one) cannot occur. Rejected but validly signed requests are kept as
+after a larger one) cannot occur. The cosignature, timestamp included, is made inside that
+transaction, before COMMIT: a cosignature states that "as of the specified time, this is the
+largest consistent tree the cosigner has observed" (c2sp.org/tlog-cosignature), so no
+request may persist a larger checkpoint between the check and the timestamp. GET checkpoint
+signs under the same lock (cosigned_latest). Rejected but validly signed requests are kept as
 misbehaviour evidence (the spec allows this) - that is the raw material for fork detection.
 """
 from __future__ import annotations
@@ -55,6 +59,20 @@ class Witness:
         with closing(self._connect()) as db:
             row = db.execute('SELECT size, root, note FROM latest WHERE origin=?', (origin,)).fetchone()
         return row
+
+    def cosigned_latest(self, origin: str):
+        """The stored note of the latest checkpoint with a fresh cosignature line, or None. Read and
+        signed while holding the write lock, like add_checkpoint, so the timestamp never postdates
+        the persistence of a larger checkpoint."""
+        with closing(self._connect()) as db:
+            db.execute('BEGIN IMMEDIATE')
+            try:
+                row = db.execute('SELECT note FROM latest WHERE origin=?', (origin,)).fetchone()
+                served = None if row is None else row[0] + self.signer.signature_line(
+                    n.parse_note(row[0]).text, self.clock()).encode('utf-8')
+            finally:
+                db.execute('ROLLBACK')
+        return served
 
     def evidence(self, origin: str) -> List[tuple]:
         with closing(self._connect()) as db:
@@ -105,12 +123,15 @@ class Witness:
                 db.execute('INSERT INTO latest VALUES (?,?,?,?) ON CONFLICT(origin) DO UPDATE SET '
                            'size=excluded.size, root=excluded.root, note=excluded.note',
                            (checkpoint.origin, checkpoint.size, checkpoint.root, note_bytes))
+                # timestamp and signature under the write lock: once COMMIT lets the next request
+                # in, this cosignature exists, so it cannot carry a time after a larger checkpoint
+                cosignature = self.signer.signature_line(note.text, self.clock())
                 db.execute('COMMIT')  # persisted before the cosignature leaves the witness
             except BaseException:
                 if db.in_transaction:
                     db.execute('ROLLBACK')
                 raise
-        return 200, self.signer.signature_line(note.text, self.clock())
+        return 200, cosignature
 
     @staticmethod
     def _check(old, proof, checkpoint, stored_size, stored_root) -> Tuple[int, str]:

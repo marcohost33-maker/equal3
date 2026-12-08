@@ -81,6 +81,16 @@ class Receipt:
 
 
 @dataclass(frozen=True)
+class HistoryEntry:
+    """One authenticated receipt, as verify() checked it against the HMAC chain."""
+    request_id: bytes
+    proposal_hash: bytes
+    base_version: int
+    version: int
+    digest: bytes
+
+
+@dataclass(frozen=True)
 class ProposalFacts:
     """What an authenticated proposal does to the snapshot it was checked against."""
     store_id: str
@@ -265,8 +275,12 @@ class StateEngine:
         with closing(self._db()) as db:
             return db.execute('SELECT store_id FROM meta WHERE id=1').fetchone()[0]
 
-    def _verified_snapshot(self, *, request_id=None):
-        """Audit the whole keyed history and return head and receipt from one read transaction."""
+    def _verified_snapshot(self, *, request_id=None, history=False):
+        """Audit the whole keyed history and return head and receipt from one read transaction.
+
+        With history=True the report also carries the genesis digest and every receipt the
+        audit authenticated, in commit order, read in the same transaction as the head.
+        """
         if request_id is not None and (not isinstance(request_id, bytes) or len(request_id) != 16):
             raise StoreError('request id must be 16 bytes')
         with closing(self._db()) as db:
@@ -292,6 +306,7 @@ class StateEngine:
                                   'FROM receipts ORDER BY committed_version')
                 count = 0
                 last_digest = None
+                entries = []
                 for seq, (rid, prop_hash, base, committed, rec_digest) in enumerate(rows, 1):
                     count = seq
                     last_digest = rec_digest
@@ -306,6 +321,8 @@ class StateEngine:
                     if not tag or not isinstance(tag[0], bytes) or not hmac.compare_digest(tag[0], expected_tag):
                         raise IntegrityError('receipt chain mismatch')
                     prior = expected_tag
+                    if history:
+                        entries.append(HistoryEntry(rid, prop_hash, base, committed, rec_digest))
                 if count != version:
                     raise IntegrityError('receipt/version length differs')
                 if version and not hmac.compare_digest(last_digest, head_digest):
@@ -323,6 +340,9 @@ class StateEngine:
                     report['request'] = (None if rr is None else {
                         'request_id': request_id.hex(), 'proposal_hash': rr[0].hex(),
                         'base_version': rr[1], 'version': rr[2], 'digest_sha256': rr[3].hex()})
+                if history:
+                    report['genesis_digest'] = genesis.hex()
+                    report['history'] = tuple(entries)
                 return report, Snapshot(version, value, head_digest)
             finally:
                 db.execute('ROLLBACK')
@@ -335,6 +355,15 @@ class StateEngine:
 
     def inspect_request(self, request_id: bytes):
         return self._verified_snapshot(request_id=request_id)
+
+    def verified_history(self):
+        """Read only: the report with 'genesis_digest' and 'history' (HistoryEntry tuple) and the head.
+
+        Every entry was authenticated by the same chain audit and read in the same transaction
+        as the head, so a commit log derived from it ends exactly in the returned snapshot
+        (prototypes/witnessed_floor).
+        """
+        return self._verified_snapshot(history=True)
 
     def read(self):
         return self.read_verified()[1]

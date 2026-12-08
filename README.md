@@ -171,7 +171,21 @@ Recorded on 2026-10-26 when this repository was assembled (details in the commit
   import-closure check of ADR-003 is red on the v0.7.22 tree, as intended (legacy write API reachable
   from the writer entry point, six-module import cycle), and CI pins that state. The witness lab
   client can bound the age of witness cosignatures, which stops the replay of an old, genuinely
-  cosigned checkpoint. No research file changed; no release gate is closed.
+  cosigned checkpoint once it is older than the bound. (Correction 2026-12-03: within the bound a
+  replay still counts; the witnessed floor replaces the age bound, see ADR-004.) No research file
+  changed; no release gate is closed.
+- **2026-12-03, witnessed floor** ([prototypes/witnessed_floor](prototypes/witnessed_floor/README.md), P0-3 / NR-01, [ADR-004](docs/ADR-004_witnessed-floor.md)):
+  - The ADR-003 candidate's writer answers only while a quorum of witnesses (2q > N + f) cosigns
+    the checkpoint of its authenticated history.
+  - A joint restore of state DB, persistent anchor and local witness is accepted by the unchanged
+    candidate and held by the witnessed core, with signed evidence, also when the network replays
+    recorded cosignatures right after the acknowledgement (request-bound freshness and a release
+    wait, added after an independent review).
+  - 52 tests, 50 of 50 mutants killed
+    ([verification/2026-12-03_witnessed-floor](verification/2026-12-03_witnessed-floor/README.md),
+    Codex review fixes of 2026-12-07 in
+    [verification/2026-12-07_codex-review-pr6](verification/2026-12-07_codex-review-pr6/README.md)).
+  - Lab witnesses on one machine: no gate closed.
 - **2026-11-26, ADR-003 implementation candidate** ([prototypes/engine_split](prototypes/engine_split/README.md), P0-2):
   - The engine has no public mutator, and every commit is bound to the anchor's prepared intent.
   - The writer entry point `eq3_writer_service` has a clean import closure without a baseline:

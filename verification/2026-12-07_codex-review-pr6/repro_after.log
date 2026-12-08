@@ -1,0 +1,6 @@
+# working tree of this round (fixes applied), Python 3.13.18, cryptography 50.0.1
+C1 delayed cosignature: newer round finished while the four were paused: False; newer WITNESSED; replay of the delayed answers to a fresh process at `old`: UNWITNESSED_HOLD, ['STALE', 'STALE', 'STALE', 'STALE']
+C2 409 of 5000 digits from w4: round WITNESSED with 3 confirmations, w4 REFUSED
+C3 dripping body, HTTP/1.1, Connection: close, deadline 0.3 s: TimeoutError after 0.30 s
+C3 dripping body, HTTP/1.0, close-delimited, deadline 0.3 s: TimeoutError after 0.30 s
+C3 dripping body, HTTP/1.1, keep-alive (control), deadline 0.3 s: TimeoutError after 0.30 s

@@ -32,6 +32,7 @@ MAX_SIGNATURES = 64
 EM_DASH = '—'
 DECIMAL = re.compile(r'(0|[1-9][0-9]*)\Z')
 MAX_U63 = (1 << 63) - 1
+MAX_U63_DIGITS = len(str(MAX_U63))   # 19
 
 
 class NoteError(ValueError):
@@ -63,7 +64,9 @@ def key_id(name: str, sig_type: int, public_key: bytes) -> bytes:
 
 
 def parse_decimal(text: str) -> int:
-    if not DECIMAL.match(text) or int(text) > MAX_U63:
+    # length first: int() of more than 4300 digits raises a plain ValueError (CPython's
+    # conversion limit), and every caller expects NoteError
+    if len(text) > MAX_U63_DIGITS or not DECIMAL.match(text) or int(text) > MAX_U63:
         raise NoteError('invalid decimal %r' % text)
     return int(text)
 

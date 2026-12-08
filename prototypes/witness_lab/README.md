@@ -13,18 +13,19 @@ From the C2SP editor's copies (github.com/C2SP/C2SP @ `fea9004`, fetched 2026-10
 | File | Spec | Content |
 |---|---|---|
 | `note.py` | signed-note, tlog-checkpoint, tlog-cosignature | strict note parsing (UTF-8, no control characters, canonical base64, key-name rules); key IDs; vkeys; Ed25519 log signatures (type 0x01); timestamped Ed25519 checkpoint cosignatures (type 0x04, `cosignature/v1` + `time <t>` + checkpoint text) |
-| `witness.py` | tlog-witness `add-checkpoint` | 400 / 403 / 404 / 409 (`text/x.tlog.size` body) / 422 / 200; old-size check and persistence in one `BEGIN IMMEDIATE` transaction; rejected but validly signed requests kept as misbehaviour evidence |
+| `witness.py` | tlog-witness `add-checkpoint` | 400 / 403 / 404 / 409 (`text/x.tlog.size` body) / 422 / 200; old-size check, persistence and the cosignature (timestamp included) in one `BEGIN IMMEDIATE` transaction, the latter two since 2026-12-07; `cosigned_latest()` signs the monitoring answer under the same lock; rejected but validly signed requests kept as misbehaviour evidence |
 | `http_witness.py` | tlog-witness HTTP, RFC 9112 §6 framing | `POST /add-checkpoint`, `GET /<sha256(origin)>/checkpoint`; stdlib, 127.0.0.1 only; one Content-Length of ASCII digits, no Transfer-Encoding, size limit, complete body before the witness sees it, socket timeout; one request per connection: every response sends `Connection: close` and closes |
 | `lab_log.py` | — | log operator on the RFC 9162 tree of `../merkle_audit_log`; client policy: log signature **and** a quorum of witness cosignatures **and** consistency with the largest checkpoint accepted before; optional `Freshness`: only cosignatures with `now - max_age <= time <= now + max_future` count |
 
 ## Results
 
-`test_witness_lab.py`, 42 tests. The first 33 were run as root and non-root on Linux (locally and in
+`test_witness_lab.py`, 43 tests. The first 33 were run as root and non-root on Linux (locally and in
 CI run 40931419436 for the R12 tests) and on Windows (Python 3.14.4). The six freshness tests
 (2026-11-18) were run on Linux as root, Python 3.13.18, cryptography 50.0.1 (not the locked 46.0.4);
 CI runs them non-root with the locked version. Three more came with the Codex follow-ups of
 2026-11-19: two for the stored note leaving room for the cosignature (`f4822e7`) and one for the
-order-independent freshness check (`dafc6ec`).
+order-independent freshness check (`dafc6ec`). One came with the Codex review of the witnessed floor
+(2026-12-07, below), which also extended `test_strict_parsing`.
 
 | Scenario | Outcome |
 |---|---|
@@ -34,6 +35,8 @@ order-independent freshness check (`dafc6ec`).
 | same size with another root; non-empty proof at old size 0 | 422 |
 | same-size resubmission with extra signature lines, one forged under the witness's own key ID (Codex review) | 200; only the verified log signature is stored and served, so the monitoring note still verifies |
 | two concurrent requests from the same old size (10 rounds) | always exactly one 200 and one 409; stored size = winner |
+| a request for size 10 pauses between its check and its timestamp while a request for 20 arrives; the same with the monitoring GET pausing (Codex review, 2026-12-07) | 20 waits for the write lock; the time on 10 is at most the time on 20. Before: 20 was persisted and cosigned first, and 10 carried the later time, against tlog-cosignature ("as of the specified time, this is the largest consistent tree the cosigner has observed") |
+| decimal of 5000 digits, 20 digits, 2^63 (Codex review, 2026-12-07) | `NoteError`; before, 5000 digits raised a plain `ValueError` (CPython's int conversion limit) |
 | **joint rollback of log, local witness DB and client state** to size 10 after the external witnesses saw 20, then a fork to 15 | local witness **cosigns the fork** (NR-01 reproduced); external witnesses answer **409** (`20`); a client that requires 2 external cosignatures cannot accept the fork; the external witness still holds 20 > 10, so the rollback is visible |
 | fork extended past the witnessed size (old 20, proof from the fork) | 422, kept as evidence with a valid log signature over a conflicting root |
 | one external witness rolled back as well | that witness cosigns the fork, the other refuses; quorum 1 accepts, **quorum 2 rejects** |
@@ -48,7 +51,7 @@ order-independent freshness check (`dafc6ec`).
 | HTTP/1.0 and HTTP/1.1, 16 request paths (POST 200 / 409 / 404 / 400 / 411 / 413 / 501 / 431, GET 200 / 404 with and without body, HEAD and PUT 501, client `Connection: keep-alive`), each followed by a pipelined canary POST; real witness | exactly one response, status line in the configured version, `Connection: close`, one Content-Length equal to the body bytes; the server closes before its idle timeout; the canary never reaches the witness. Positive control: the canary alone is served. Two pipelined well-formed POSTs get one answer |
 | unparsable request line (`GARBAGE`, `HTTP/9.9`, `HTTP/x`) followed by the canary | CPython answers HTTP/0.9 style (no status line, no headers); the connection still ends and the canary never reaches the witness |
 
-**Mutation checks**, each run by hand against a copy of the code. All 17 mutants are killed:
+**Mutation checks**, each run by hand against a copy of the code. All 21 mutants are killed:
 - vkey split on every `+`;
 - `BEGIN DEFERRED` instead of `IMMEDIATE`;
 - old size accepted when smaller;
@@ -60,7 +63,11 @@ order-independent freshness check (`dafc6ec`).
 - HTTP framing (8): `int()` instead of the digit check, no length check after reading, first of
   duplicate Content-Length used, Transfer-Encoding ignored, no timeout handling, zero length
   allowed, size limit unchecked, no socket timeout;
-- error response without `Connection: close`.
+- error response without `Connection: close`;
+- 2026-12-07 (Codex review): cosignature made after `COMMIT`; monitoring GET read outside a
+  transaction; the same under `BEGIN` instead of `BEGIN IMMEDIATE` (the larger request then takes
+  its time first and commits after, so the times are inverted); decimal converted before the length
+  check. The first and the last are also mutants W46 and W47 of the witnessed floor's gate.
 
 **Connection close (review R12)**, run with `Vero/Tools/diskriminierung.py` against `fbd60d8`
 (run `DK-20261029T174506-ecb6d06547e0`): five mutants killed by
