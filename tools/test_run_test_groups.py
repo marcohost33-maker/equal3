@@ -179,7 +179,7 @@ class RunGroupTests(unittest.TestCase):
 class EvaluateTests(unittest.TestCase):
     def r(self, **kw):
         base = {'name': 'g', 'status': 'ok', 'ran': 2, 'skipped': 0, 'skipped_ids': [], 'detail': None,
-                'reported_v0722': 2}
+                'reported': 2, 'reported_in': '0.7.22'}
         base.update(kw)
         return base
 
@@ -204,7 +204,7 @@ class EvaluateTests(unittest.TestCase):
 
     def test_per_group_reported_counts(self):
         # totals can match while two groups drift in opposite directions
-        a, b = self.r(name='a', ran=3, reported_v0722=2), self.r(name='b', ran=1, reported_v0722=2)
+        a, b = self.r(name='a', ran=3, reported=2), self.r(name='b', ran=1, reported=2)
         self.assertEqual(rtg.evaluate([a, b], expect_total=4), [])
         self.assertTrue(rtg.evaluate([a, b], expect_total=4, expect_reported=True))
 
@@ -270,6 +270,9 @@ class GroupDefinitionTests(unittest.TestCase):
 
     def test_reported_total(self):
         self.assertEqual(sum(n for _, _, n in rtg.GROUPS), rtg.REPORTED_TOTAL)
+
+    def test_reported_in_names_existing_groups(self):
+        self.assertLessEqual(set(rtg.REPORTED_IN), {g[0] for g in rtg.GROUPS})
 
 
 class CiLockTests(unittest.TestCase):

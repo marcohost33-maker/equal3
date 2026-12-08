@@ -1,0 +1,4 @@
+$ python tools/runtime_import_witness.py --research-dir research --entry eq3_writer_service --deny --forbid "*_lab" --forbid eq3_provision   # full v0.7.23 tree, not the allowlist build
+loaded first-party (10): eq3_anchor_types, eq3_anchored_writer, eq3_coordinator, eq3_engine, eq3_runtime_evidence, eq3_runtime_gate, eq3_wal_gate, eq3_wire, eq3_writer_service, equal3
+PASS: 0 violation(s); a witness of one run, not a sandbox
+rc=0

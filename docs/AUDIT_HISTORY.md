@@ -5,7 +5,8 @@ where the original is German) from the report named in the last column; the repo
 unchanged in [`reports/audits/`](../reports/audits/). The 007acc2 file name is the name under which
 the same bytes were delivered to the review channel (`02_ANTWORTEN/`).
 
-All reports were produced in the same research channel as the code. Several call themselves
+All reports up to v0.7.22 were produced in the same research channel as the code; v0.7.23 was
+produced in this repository, also together with its code (ADR-005). Several call themselves
 "independent"; none of them is an external third-party security review (v0.7.8 states this
 explicitly: "a self-performed, not an independent external security audit").
 
@@ -32,6 +33,7 @@ explicitly: "a self-performed, not an independent external security audit").
 | 2026-10-25 | v0.7.20 | Release NO-GO | the epoch witness recorded only key increments, not every commit | signed commit-witness floor (version, digest, request id, fingerprints) | `AUDIT_V0720.md` / `EQUAL3_v0720_CriticalAudit_425Tests_NO_GO_2026-10-25.md` |
 | 2026-10-25 | v0.7.21 overall audit | Release NO-GO | observation expiry was checked before the CAS write lock (61 s clock jump accepted) | expiry re-checked after `BEGIN IMMEDIATE` | `AUDIT_GESAMT_V0721_2026-10-25.md` / `EQUAL3_v0721_GESAMTAUDIT_2026-10-25.md` |
 | 2026-10-25 | v0.7.22 re-audit | Research NO-GO | `_check_floor` compared version and digest but not `request_id`: a fork with the same version and value passed as `MATCH` | witness floor checked against the authenticated receipt of exactly that `request_id`; genesis requires a null id | `AUDIT_V0722.md` / `EQUAL3_v0722_CRITICAL_REAUDIT_NO_GO_2026-10-25.md` |
+| 2026-12-08 | v0.7.23 self-audit (this repository) | Research NO-GO | the v0.7.22 writer entry reaches `StateStore.apply` (commit without an anchor intent) and a 6-module import cycle; a built-in `_sqlite3` crashes the runtime inventory | engine split adopted (ADR-003 items 1, 2, 4): writer entry `eq3_writer_service` with a clean closure, commit bound to the PREPARED intent, allowlist build, classified HOLD; 462/462 | `AUDIT_V0723.md` / review bundle for 007acc2 (external review open) |
 
 ## Test-count statements per round (as reported)
 

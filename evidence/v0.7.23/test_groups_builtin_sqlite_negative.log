@@ -1,0 +1,5 @@
+equal          failed       ran=57   skipped=0   failures=0   errors=2   leftover=0       1.46s
+store          failed       ran=96   skipped=0   failures=0   errors=2   leftover=0       2.66s
+runtime        failed       ran=21   skipped=0   failures=0   errors=1   leftover=0       0.15s
+engine_split   ok           ran=32   skipped=0   failures=0   errors=0   leftover=0       1.56s
+TEST GROUPS FAIL: equal: failed; store: failed; runtime: failed

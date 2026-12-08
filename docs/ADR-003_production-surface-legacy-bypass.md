@@ -9,6 +9,10 @@
   The adversarial same-UID acceptance test passes there, including a start-up race, after a
   review of its first version found two gaps (see "OS-policy lab" below). It is not adopted in a
   research round; the gate stays open.
+  **2026-12-08:** items 1, 2 and 4 **adopted as research v0.7.23** (byte-identical modules,
+  [ADR-005](ADR-005_native-research-versions.md), [AUDIT_V0723](../reports/audits/AUDIT_V0723.md),
+  self-audit). Item 3 (the lab above) is not part of v0.7.23, and the review outside this channel is open;
+  the gate stays open.
 - Addresses: roadmap **P0-2** ("restrict the production interface to the attested writer, enforce OS
   access rights (separate UID), exclude all legacy modules from the production start path;
   adversarial bypass test") and release gate `legacy_bypass_elimination`.

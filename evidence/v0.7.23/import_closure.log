@@ -1,0 +1,14 @@
+$ python tools/check_import_closure.py --entry <entry> --forbid "*_lab" --forbid eq3_provision   # on the v0.7.23 research/ tree
+entries: anchored_writer_v0715
+closure (11): anchor_protocol, anchor_wire, anchored_writer_v0715, commit_evidence_v0716, equal3, external_epoch_witness_v0719, runtime_evidence_v0710, runtime_gate_v0711, state_store, trust_rotation_v0718, writer_service_v0714
+VIOLATION import-cycle     anchor_wire commit_evidence_v0716 external_epoch_witness_v0719 runtime_gate_v0711 trust_rotation_v0718 writer_service_v0714 (6 modules)
+VIOLATION legacy-write-api state_store (StateStore.apply)
+VIOLATION legacy-write-api state_store (StateStore.backup_verified)
+VIOLATION legacy-write-api state_store (StateStore.checkpoint)
+VIOLATION legacy-write-api state_store (StateStore.create)
+FAIL: 5 violation(s)
+rc=1
+entries: eq3_writer_service
+closure (10): eq3_anchor_types, eq3_anchored_writer, eq3_coordinator, eq3_engine, eq3_runtime_evidence, eq3_runtime_gate, eq3_wal_gate, eq3_wire, eq3_writer_service, equal3
+PASS: 0 violation(s)
+rc=0

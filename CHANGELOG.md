@@ -3,6 +3,38 @@
 All research versions keep the release decision **NO-GO**. Version history of the research itself:
 [docs/AUDIT_HISTORY.md](docs/AUDIT_HISTORY.md) and the lineage table in the [README](README.md).
 
+## [0.7.23-research] — 2026-12-08 — first native research version (NO-GO)
+
+### Added
+- Research v0.7.23 ([ADR-005](docs/ADR-005_native-research-versions.md)): the ADR-003 engine split
+  (items 1, 2 and 4) adopted into `research/`. The eleven `eq3_*.py` modules are byte-identical to
+  `prototypes/engine_split` at `63f9510`; `test_engine_split_v0723.py` (32 tests, 1 root-only),
+  `mutate_engine_split_v0723.py` (25 mutants), `DISTRIBUTION_V0723.txt` (writer build, 10 files).
+- Reports `README_V0723`, `AUDIT_V0723` (self-audit), `ROADMAP_V0723`, `RELEASE_GATES_V0723.json`
+  (NO_GO; every P0 gate open); evidence in `evidence/v0.7.23/`: adoption identity, import closure
+  of both writer entries, negative-first logs, test groups as root and as UID 65534, mutants.
+- `evidence/manifests/MANIFEST_V0723.sha256`: snapshot of the whole record, pinned in
+  `tools/verify_provenance.py` (`NATIVE_VERSIONS`).
+
+### Changed
+- `tools/verify_provenance.py`: checks native versions (pinned hash and count, every entry inside
+  the record, inherited files listed unchanged) and accepts their files as mapped; `--snapshot`
+  writes the manifest of a new version (only under `evidence/manifests/`, never over an existing
+  file). The walk over the record is fail-closed (`record_files`): symlinks, other non-regular
+  entries, unreadable directories and file names the manifest format cannot carry fail;
+  `__pycache__` may hold only `*.pyc` files that are neither unchecked-hash (PEP 552) nor tracked
+  by git. Manifest paths must be in normal form. 28 new tests (51 in total).
+- `tools/run_test_groups.py`: group `engine_split` (13 groups, 462 tests); the evidence JSON names
+  `reported` and `reported_in` instead of `reported_v0722`.
+- CI: 462 tests in all three lanes, the fifth root-only skip id in the non-root lane, the
+  v0.7.23 writer closure without a baseline in the provenance job, the mutation run of the
+  research copy.
+
+### Not changed
+- No file of v0.7.22 (checked). `prototypes/engine_split` stays as it is, with its own CI steps.
+- Release gates: all open. ADR-003 item 3 (OS policy, PR #5) and ADR-004 (witnessed floor,
+  PR #6) are not part of this version.
+
 ## [Unreleased] — repository tooling, research content unchanged
 
 ### Fixed (2026-12-07, Codex review of PR #6 at `4bfcfa8`)

@@ -19,7 +19,7 @@ python3.13 -m venv .venv && . .venv/bin/activate
 pip install -r research/REQUIREMENTS_RESEARCH_GATE.txt
 python tools/verify_provenance.py
 python -m unittest -v tools/test_verify_provenance.py
-python tools/run_test_groups.py --expect-total 430
+python tools/run_test_groups.py --expect-total 462
 ```
 
 `tools/run_test_groups.py` defines all test groups (CI uses it). Four separate-UID tests only run
@@ -31,7 +31,9 @@ as root; see `verification/2026-10-27_linux/README.md` for staging a world-reada
 
 1. **Imported files are never edited in place.** Everything under `research/`, `reports/` and
    `evidence/` that is listed in `evidence/manifests/PATH_MAPPING.tsv` is byte-identical to its
-   source; `tools/verify_provenance.py` fails otherwise. A research change becomes a new version
+   source; `tools/verify_provenance.py` fails otherwise. The same holds for every file listed by a
+   native version's manifest (v0.7.23 on, [ADR-005](docs/ADR-005_native-research-versions.md)).
+   A research change becomes a new version
    with its own manifest, evidence and audit, added next to the existing ones.
 2. **Negative first.** A fix comes with a test that fails on the unchanged code, then passes on the
    changed code — the negative-first method the audit rounds use. Record both runs.
@@ -43,7 +45,7 @@ as root; see `verification/2026-10-27_linux/README.md` for staging a world-reada
 
 - [ ] `python tools/verify_provenance.py` passes
 - [ ] `python -m unittest -v tools/test_verify_provenance.py` passes
-- [ ] `python tools/run_test_groups.py --expect-total 430` passes on Linux; skips and root/non-root are stated
+- [ ] `python tools/run_test_groups.py --expect-total 462` passes on Linux; skips and root/non-root are stated
 - [ ] new behaviour has a negative-first test
 - [ ] no imported file changed; docs updated (CHANGELOG, AUDIT_HISTORY if a round is added)
 - [ ] no secrets, personal data or absolute user paths

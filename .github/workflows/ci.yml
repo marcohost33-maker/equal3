@@ -35,7 +35,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - name: Verify imported files against PATH_MAPPING.tsv and MANIFEST_V0722.sha256
+      - name: Verify the v0.7.22 import (PATH_MAPPING.tsv, MANIFEST_V0722) and the native v0.7.23 manifest (ADR-005)
         run: python tools/verify_provenance.py
       - name: Test the provenance checker
         run: python -m unittest -v tools/test_verify_provenance.py
@@ -54,6 +54,13 @@ jobs:
         run: >
           python tools/check_import_closure.py
           --expect-baseline verification/2026-11-18_import-closure/baseline.json
+      # Research v0.7.23 adopted ADR-003 items 1, 2 and 4: its writer entry point has a clean closure
+      # on the research tree itself, without a baseline. The step above keeps the v0.7.22 entry as
+      # the red negative control. This closes no release gate (item 3, the OS policy, is open).
+      - name: Import closure of the v0.7.23 writer entry point is clean without a baseline (P0-2)
+        run: >
+          python tools/check_import_closure.py --entry eq3_writer_service
+          --forbid '*_lab' --forbid eq3_provision
       - name: Test the RFC 9162 log prototype (ADR-002)
         run: python -m unittest -v prototypes/merkle_audit_log/test_merkle_log.py
 
@@ -77,13 +84,14 @@ jobs:
       - name: Install research dependency (hash-locked, wheels only)
         run: |
           python -m pip install --require-hashes --only-binary :all: -r tools/requirements-ci.lock
-      - name: All 12 groups, per-group counts as reported, only the 4 root-only tests may skip
+      - name: All 13 groups, per-group counts as reported, only the 5 root-only tests may skip
         run: >
-          python tools/run_test_groups.py --expect-total 430 --expect-reported
+          python tools/run_test_groups.py --expect-total 462 --expect-reported
           --allow-skip test_writer_service_v0714.WriterBoundaryTests.test_untrusted_public_key_and_parent
           --allow-skip test_writer_service_v0714.WriterBoundaryTests.test_runtime_gate_called_at_startup_and_failclosed
           --allow-skip test_writer_service_v0714.WriterBoundaryTests.test_real_linux_uid_boundary_separate_client
           --allow-skip test_anchor_v079.GroupSocketIsolationTests.test_separate_uid_can_connect_but_cannot_read_anchor
+          --allow-skip test_engine_split_v0723.RootBoundary.test_real_separate_uid_client_against_the_candidate_service
           --json "$RUNNER_TEMP/test-groups-nonroot.json"
       - name: Witness lab (P0-3 prototype, needs cryptography)
         if: ${{ !cancelled() }}
@@ -118,7 +126,10 @@ jobs:
         run: |
           stage="$RUNNER_TEMP/eq3-full"
           mkdir -p "$stage"
-          cp research/*.py prototypes/engine_split/eq3_*.py "$stage/"
+          # research/ holds its own copies of the eq3_ modules since v0.7.23; this step checks
+          # the prototype, so the research tree is staged without them
+          find research -maxdepth 1 -name '*.py' ! -name 'eq3_*.py' -exec cp -t "$stage/" {} +
+          cp prototypes/engine_split/eq3_*.py "$stage/"
           python tools/check_import_closure.py --research-dir "$stage" --entry eq3_writer_service \
             --forbid '*_lab' --forbid eq3_provision --json "$RUNNER_TEMP/engine-split-closure.json"
       # Guards against test erosion: every hand mutant of the candidate must still be killed
@@ -133,6 +144,9 @@ jobs:
         env:
           EQ3_REQUIRE_SYSTEMD: "1"
         run: python -B -W error::ResourceWarning -m unittest -v prototypes/writer_os_policy/test_writer_os_policy.py
+      - name: Research v0.7.23, mutation run of the adopted engine split (every mutant must be killed)
+        if: ${{ !cancelled() }}
+        run: python research/mutate_engine_split_v0723.py "$RUNNER_TEMP/research-v0723-mutants.json"
       - name: Negative control, the WAL-reset gate holds on the runner's unpatched system SQLite
         if: ${{ !cancelled() }}
         run: python tools/check_sqlite_runtime.py --expect-gate hold --json "$RUNNER_TEMP/sqlite-runtime-system.json"
@@ -147,6 +161,7 @@ jobs:
             ${{ runner.temp }}/engine-split-closure.json
             ${{ runner.temp }}/engine-split-mutants.json
             ${{ runner.temp }}/witnessed-floor-mutants.json
+            ${{ runner.temp }}/research-v0723-mutants.json
           if-no-files-found: error
           retention-days: 90
 
@@ -172,11 +187,11 @@ jobs:
           sudo env "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" "$(command -v python)" -m venv /srv/eq3venv
           sudo env "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" /srv/eq3venv/bin/python -m pip install --require-hashes --only-binary :all: -r tools/requirements-ci.lock
           sudo chmod -R a+rX /srv/equal3 /srv/eq3venv
-      - name: All 12 groups as root, 430 tests, no skips allowed
+      - name: All 13 groups as root, 462 tests, no skips allowed
         run: >
           sudo env "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" "GITHUB_SHA=$GITHUB_SHA" "GITHUB_REF=$GITHUB_REF" "GITHUB_RUN_ID=$GITHUB_RUN_ID" "GITHUB_EVENT_NAME=$GITHUB_EVENT_NAME" "EQ3_PR_HEAD_SHA=$EQ3_PR_HEAD_SHA" PYTHONDONTWRITEBYTECODE=1
           /srv/eq3venv/bin/python /srv/equal3/tools/run_test_groups.py
-          --research-dir /srv/equal3/research --require-no-skips --expect-total 430 --expect-reported
+          --research-dir /srv/equal3/research --require-no-skips --expect-total 462 --expect-reported
           --json "$RUNNER_TEMP/test-groups-root.json"
       - name: ADR-003 candidate as root (separate-UID client against the candidate service), no skips
         if: ${{ !cancelled() }}
@@ -295,11 +310,11 @@ jobs:
           --expect-version 3.54.1 --expect-source-id "$SQLITE_SOURCE_ID"
           --expect-library "$SQLITE_LIB_DIR/libsqlite3.so.0" --expect-library-sha256 "$SQLITE_LIB_SHA256"
           --check-child-uid 65534 --json "$RUNNER_TEMP/sqlite-runtime-3.54.1.json"
-      - name: All 12 groups as root on SQLite 3.54.1, 430 tests, no skips allowed
+      - name: All 13 groups as root on SQLite 3.54.1, 462 tests, no skips allowed
         run: >
           sudo env "LD_LIBRARY_PATH=$SQLITE_LIB_DIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "GITHUB_SHA=$GITHUB_SHA" "GITHUB_REF=$GITHUB_REF" "GITHUB_RUN_ID=$GITHUB_RUN_ID" "GITHUB_EVENT_NAME=$GITHUB_EVENT_NAME" "EQ3_PR_HEAD_SHA=$EQ3_PR_HEAD_SHA" PYTHONDONTWRITEBYTECODE=1
           /srv/eq3venv/bin/python /srv/equal3/tools/run_test_groups.py
-          --research-dir /srv/equal3/research --require-no-skips --expect-total 430 --expect-reported
+          --research-dir /srv/equal3/research --require-no-skips --expect-total 462 --expect-reported
           --expect-sqlite 3.54.1 --json "$RUNNER_TEMP/test-groups-sqlite-3.54.1.json"
       - name: Keep the evidence JSON
         if: ${{ !cancelled() }}

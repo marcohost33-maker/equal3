@@ -1,0 +1,89 @@
+{
+  "version": "0.7.23-research",
+  "adopted_from": "main 63f9510 (PR #4, ADR-003 candidate, reviewed 2026-11-26/30)",
+  "rule": "the modules are copied byte for byte; later changes in prototypes/ are not part of v0.7.23",
+  "modules": [
+    {
+      "research": "research/eq3_anchor_lab.py",
+      "prototype_at_63f9510": "prototypes/engine_split/eq3_anchor_lab.py",
+      "sha256": "63c13699ed8282437350ab28bed367b6fbc4d0b4772edb81ad2d347e75a87594",
+      "prototype_sha256": "63c13699ed8282437350ab28bed367b6fbc4d0b4772edb81ad2d347e75a87594",
+      "identical": true
+    },
+    {
+      "research": "research/eq3_anchor_types.py",
+      "prototype_at_63f9510": "prototypes/engine_split/eq3_anchor_types.py",
+      "sha256": "500f7b681a1b33474f760132968a9f5ec1717f2552861d00aed3c311eebe9d9e",
+      "prototype_sha256": "500f7b681a1b33474f760132968a9f5ec1717f2552861d00aed3c311eebe9d9e",
+      "identical": true
+    },
+    {
+      "research": "research/eq3_anchored_writer.py",
+      "prototype_at_63f9510": "prototypes/engine_split/eq3_anchored_writer.py",
+      "sha256": "636701a4e0d410b87480efe00698079560751ba5d6e4c39f1c321c8e56086a68",
+      "prototype_sha256": "636701a4e0d410b87480efe00698079560751ba5d6e4c39f1c321c8e56086a68",
+      "identical": true
+    },
+    {
+      "research": "research/eq3_coordinator.py",
+      "prototype_at_63f9510": "prototypes/engine_split/eq3_coordinator.py",
+      "sha256": "6396b6bc3f22e6901a79d50547eff773f43672737caf8dd86b2d02044592464b",
+      "prototype_sha256": "6396b6bc3f22e6901a79d50547eff773f43672737caf8dd86b2d02044592464b",
+      "identical": true
+    },
+    {
+      "research": "research/eq3_engine.py",
+      "prototype_at_63f9510": "prototypes/engine_split/eq3_engine.py",
+      "sha256": "d4cd0081e89a4c2c99296f0c574941c93c8ec3d245d29b2ec3a5e0af6ae30a41",
+      "prototype_sha256": "d4cd0081e89a4c2c99296f0c574941c93c8ec3d245d29b2ec3a5e0af6ae30a41",
+      "identical": true
+    },
+    {
+      "research": "research/eq3_provision.py",
+      "prototype_at_63f9510": "prototypes/engine_split/eq3_provision.py",
+      "sha256": "987fc75a204ac933fc7b9ef4c591da446bbf5d177b895c46278d05eb2c593657",
+      "prototype_sha256": "987fc75a204ac933fc7b9ef4c591da446bbf5d177b895c46278d05eb2c593657",
+      "identical": true
+    },
+    {
+      "research": "research/eq3_runtime_evidence.py",
+      "prototype_at_63f9510": "prototypes/engine_split/eq3_runtime_evidence.py",
+      "sha256": "923f0e84f52642bf80957cd052440ac33d6e212b76fb50dbd1165c95712cdf7d",
+      "prototype_sha256": "923f0e84f52642bf80957cd052440ac33d6e212b76fb50dbd1165c95712cdf7d",
+      "identical": true
+    },
+    {
+      "research": "research/eq3_runtime_gate.py",
+      "prototype_at_63f9510": "prototypes/engine_split/eq3_runtime_gate.py",
+      "sha256": "7645fcefb1d5fc6f652c0611c6f111cc09520cf448ffc03c7163215d757c41d6",
+      "prototype_sha256": "7645fcefb1d5fc6f652c0611c6f111cc09520cf448ffc03c7163215d757c41d6",
+      "identical": true
+    },
+    {
+      "research": "research/eq3_wal_gate.py",
+      "prototype_at_63f9510": "prototypes/engine_split/eq3_wal_gate.py",
+      "sha256": "467ec9c80905b575fe58f3d03e2cd9fd421b6914e47381ceeaf56b033cb609a3",
+      "prototype_sha256": "467ec9c80905b575fe58f3d03e2cd9fd421b6914e47381ceeaf56b033cb609a3",
+      "identical": true
+    },
+    {
+      "research": "research/eq3_wire.py",
+      "prototype_at_63f9510": "prototypes/engine_split/eq3_wire.py",
+      "sha256": "76c33bb063d25d28708fd78c3d0f1327e8f28d54f5d7f34e5f0bea8474bdab22",
+      "prototype_sha256": "76c33bb063d25d28708fd78c3d0f1327e8f28d54f5d7f34e5f0bea8474bdab22",
+      "identical": true
+    },
+    {
+      "research": "research/eq3_writer_service.py",
+      "prototype_at_63f9510": "prototypes/engine_split/eq3_writer_service.py",
+      "sha256": "de5908c3cc5291071277994c1a5a3a6cad6084d4ffa98644729f5c87cdb6c944",
+      "prototype_sha256": "de5908c3cc5291071277994c1a5a3a6cad6084d4ffa98644729f5c87cdb6c944",
+      "identical": true
+    }
+  ],
+  "adapted_not_copied": {
+    "research/test_engine_split_v0723.py": "prototype test with paths changed (source_diff.patch)",
+    "research/mutate_engine_split_v0723.py": "prototype mutants, applied to a copy of research/",
+    "research/DISTRIBUTION_V0723.txt": "prototype allowlist with research/ paths"
+  }
+}

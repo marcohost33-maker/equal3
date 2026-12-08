@@ -1,0 +1,158 @@
+diff --git a/prototypes/engine_split/test_engine_split.py b/research/test_engine_split_v0723.py
+index aa660ae..47b57eb 100644
+--- a/prototypes/engine_split/test_engine_split.py
++++ b/research/test_engine_split_v0723.py
+@@ -1,14 +1,20 @@
+-"""Tests of the ADR-003 candidate (prototype, NOT a research version). Release: NO-GO.
++"""Tests of the ADR-003 engine split, adopted as research v0.7.23. Release: NO-GO.
+ 
+-Run from the repository root:  python -m unittest -v prototypes/engine_split/test_engine_split.py
+-Needs Linux (AF_UNIX, SO_PEERCRED), Python >= 3.10; the research tree is imported unchanged as
+-the reference. Keys are synthetic test material.
++The eq3_*.py modules of this version are byte-identical to prototypes/engine_split at main
++63f9510 (evidence/v0.7.23/adoption_identity.json). This file is the prototype's test with the
++paths changed: the modules, the legacy reference and the allowlist live in research/ now.
+ 
+-LegacyBypass      negative first: what v0.7.22 allows, and that the candidate refuses it
++Run in research/ (as tools/run_test_groups.py does, group engine_split):
++    python -B -W error::ResourceWarning -m unittest -v test_engine_split_v0723
++Needs Linux (AF_UNIX, SO_PEERCRED), Python >= 3.10, and the repository's tools/ directory next to
++research/ (Distribution runs tools/check_import_closure.py and tools/runtime_import_witness.py).
++Keys are synthetic test material.
++
++LegacyBypass      negative first: what v0.7.22 allows, and that v0.7.23 refuses it
+ EngineSurface     no public engine method writes; the key is not an attribute
+-Differential      the candidate answers like research v0.7.15 and leaves byte-identical tables
++Differential      the engine split answers like v0.7.15 and leaves byte-identical tables
+ Faults            anchor prepare / SQLite commit interruptions give the same HOLD states
+-Compatibility     databases move between research StateStore and the engine in both directions
++Compatibility     databases move between StateStore and the engine in both directions
+ Distribution      allowlist build: closure clean without baseline, legacy/lab not importable
+ Service           serve() HOLDs without an anchor; the RPC handler reaches the anchored core
+ """
+@@ -30,14 +36,13 @@ import threading
+ import unittest
+ 
+ HERE = Path(__file__).resolve().parent
+-ROOT = HERE.parent.parent
+-RESEARCH = ROOT / 'research'
++RESEARCH = HERE
++ROOT = HERE.parent
+ TOOLS = ROOT / 'tools'
+-for p in (str(RESEARCH), str(HERE)):
+-    if p not in sys.path:
+-        sys.path.insert(0, p)
++if str(HERE) not in sys.path:
++    sys.path.insert(0, str(HERE))
+ 
+-import anchor_protocol as r_anchor  # noqa: E402  research reference, unchanged
++import anchor_protocol as r_anchor  # noqa: E402  legacy reference (v0.7.22 files, unchanged)
+ import anchored_writer_v0715 as r_writer  # noqa: E402
+ import state_store as r_store  # noqa: E402
+ 
+@@ -554,7 +559,7 @@ class Distribution(Tmp):
+         return d
+ 
+     def allowlist(self):
+-        lines = (HERE / 'DISTRIBUTION.txt').read_text(encoding='utf-8').splitlines()
++        lines = (HERE / 'DISTRIBUTION_V0723.txt').read_text(encoding='utf-8').splitlines()
+         return [l.strip() for l in lines if l.strip() and not l.startswith('#')]
+ 
+     def tool(self, name, *argv):
+@@ -576,8 +581,8 @@ class Distribution(Tmp):
+         self.assertEqual(int(closure.split(')')[0]), len(files))   # every listed file is needed
+ 
+     def test_closure_over_the_full_tree_is_clean_without_baseline(self):
+-        full = [str(p.relative_to(ROOT)) for p in sorted(RESEARCH.glob('*.py'))] + \
+-               [str(p.relative_to(ROOT)) for p in sorted(HERE.glob('eq3_*.py'))]
++        full = [str(p.relative_to(ROOT)) for p in sorted(RESEARCH.glob('*.py'))]
++        self.assertTrue({'eq3_writer_service.py', 'anchored_writer_v0715.py'} <= {Path(f).name for f in full})
+         staged = self.stage(full, 'full')
+         forbid = ('--forbid', '*_lab', '--forbid', 'eq3_provision')
+         candidate = self.tool('check_import_closure.py', '--research-dir', str(staged),
+diff --git a/prototypes/engine_split/mutate_engine_split.py b/research/mutate_engine_split_v0723.py
+old mode 100644
+new mode 100755
+index ab77522..d079b6f
+--- a/prototypes/engine_split/mutate_engine_split.py
++++ b/research/mutate_engine_split_v0723.py
+@@ -1,14 +1,16 @@
+ #!/usr/bin/env python3
+-"""Hand mutants of the ADR-003 candidate; each must make test_engine_split.py fail.
++"""Hand mutants of research v0.7.23 (engine split); each must make test_engine_split_v0723 fail.
+ 
+-Usage (from the repository root): python prototypes/engine_split/mutate_engine_split.py [OUT.json]
+-Each mutant is applied to a temporary copy of this directory (research/ and tools/ are linked,
+-unchanged); the test module runs there and must exit non-zero. Exit 0 here means every mutant
+-outside EQUIVALENT was killed. Stdlib only, POSIX (symlinks).
++Usage (from the repository root): python research/mutate_engine_split_v0723.py [OUT.json]
++The 25 mutants are those of prototypes/engine_split/mutate_engine_split.py at main 63f9510,
++applied to the same, byte-identical modules. Each mutant is applied to a temporary copy of
++research/ (tools/ is linked, unchanged); the test module runs there, as tools/run_test_groups.py
++runs it, and must exit non-zero. Exit 0 here means every mutant outside EQUIVALENT was killed.
++Stdlib only, POSIX (symlinks).
+ """
+ import json, os, shutil, subprocess, sys, tempfile
+ from pathlib import Path
+-ROOT = Path(__file__).resolve().parents[2]
++ROOT = Path(__file__).resolve().parents[1]
+ EQUIVALENT = set()
+ M = [
+  ('M01 no pending-intent check', 'eq3_engine.py', "        if pending is None:\n            raise AnchorHold('no prepared", "        if False:\n            raise AnchorHold('no prepared"),
+@@ -41,16 +43,14 @@ results = []
+ for name, fname, old, new in M:
+     with tempfile.TemporaryDirectory(prefix='eq3mut-') as t:
+         t = Path(t)
+-        (t / 'prototypes').mkdir()
+-        shutil.copytree(ROOT / 'prototypes/engine_split', t / 'prototypes/engine_split',
+-                        ignore=shutil.ignore_patterns('__pycache__'))
+-        os.symlink(ROOT / 'research', t / 'research'); os.symlink(ROOT / 'tools', t / 'tools')
+-        f = t / 'prototypes/engine_split' / fname
++        shutil.copytree(ROOT / 'research', t / 'research', ignore=shutil.ignore_patterns('__pycache__'))
++        os.symlink(ROOT / 'tools', t / 'tools')
++        f = t / 'research' / fname
+         src = f.read_text()
+         assert src.count(old) == 1, (name, src.count(old))
+         f.write_text(src.replace(old, new))
+-        r = subprocess.run([sys.executable, '-B', '-m', 'unittest', 'prototypes/engine_split/test_engine_split.py'],
+-                           cwd=t, capture_output=True, text=True, timeout=600)
++        r = subprocess.run([sys.executable, '-B', '-m', 'unittest', 'test_engine_split_v0723'],
++                           cwd=t / 'research', capture_output=True, text=True, timeout=600)
+         failed = [l.split('(')[0].replace('FAIL: ', '').replace('ERROR: ', '').strip()
+                   for l in r.stderr.splitlines() if l.startswith(('FAIL:', 'ERROR:'))]
+         results.append({'mutant': name, 'killed': r.returncode != 0, 'failing_tests': failed})
+diff --git a/prototypes/engine_split/DISTRIBUTION.txt b/research/DISTRIBUTION_V0723.txt
+index d37bd0f..45c1861 100644
+--- a/prototypes/engine_split/DISTRIBUTION.txt
++++ b/research/DISTRIBUTION_V0723.txt
+@@ -1,17 +1,18 @@
+-# Writer distribution allowlist of the ADR-003 candidate (decision item 3).
++# Writer distribution allowlist of research v0.7.23 (ADR-003 decision items 1, 2 and 4).
+ # One repository path per line. A build copies exactly these files into one flat directory;
+-# test_engine_split.Distribution checks that the entry point imports from it, that the
++# test_engine_split_v0723.Distribution checks that the entry point imports from it, that the
+ # import closure of eq3_writer_service is clean without a baseline, and that no legacy,
+ # lab or provisioning module can be imported from it.
+ # Not listed on purpose: eq3_anchor_lab.py (volatile test double), eq3_provision.py (genesis
+-# creation, an administrative step), every research/ module except the codec equal3.py below.
+-prototypes/engine_split/eq3_writer_service.py
+-prototypes/engine_split/eq3_anchored_writer.py
+-prototypes/engine_split/eq3_coordinator.py
+-prototypes/engine_split/eq3_engine.py
+-prototypes/engine_split/eq3_anchor_types.py
+-prototypes/engine_split/eq3_runtime_gate.py
+-prototypes/engine_split/eq3_wal_gate.py
+-prototypes/engine_split/eq3_wire.py
+-prototypes/engine_split/eq3_runtime_evidence.py
++# creation, an administrative step), and every other research module (the legacy tree up to
++# v0.7.22 stays in research/ for its own tests, but it is not part of this build).
++research/eq3_writer_service.py
++research/eq3_anchored_writer.py
++research/eq3_coordinator.py
++research/eq3_engine.py
++research/eq3_anchor_types.py
++research/eq3_runtime_gate.py
++research/eq3_wal_gate.py
++research/eq3_wire.py
++research/eq3_runtime_evidence.py
+ research/equal3.py
