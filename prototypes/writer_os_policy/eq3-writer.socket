@@ -1,0 +1,18 @@
+# Equal3 writer socket (research prototype, release NO-GO). systemd binds it as root below /run,
+# which only root can write, and passes the listening descriptor to eq3-writer.service. A process
+# with the writer's UID can therefore not rename, replace or unlink it to answer clients in the
+# writer's name; the writer checks owner, group, mode and the directory chain before serving.
+
+[Unit]
+Description=Equal3 writer socket (research prototype, release NO-GO)
+
+[Socket]
+ListenStream=/run/eq3-writer.sock
+SocketUser=root
+SocketGroup=eq3-clients
+SocketMode=0660
+RemoveOnStop=yes
+Accept=no
+
+[Install]
+WantedBy=sockets.target

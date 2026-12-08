@@ -35,6 +35,7 @@ M = [
  ('M18 proposal hash not compared', 'eq3_engine.py', "pending.proposal_hash != digest(proposal).hex() or ", ""),
  ('M24 built-in _sqlite3 not classified', 'eq3_runtime_evidence.py', "    extension_file=getattr(_sqlite3,'__file__',None)", "    extension_file=_sqlite3.__file__"),
  ('M25 coordinator ignores the anchor intent when diagnosing commit', 'eq3_coordinator.py', "                safe_equal(receipt['proposal_hash'], p.proposal_hash)):", "                True):"),
+ ('M26 refused activated socket stays open', 'eq3_writer_service.py', "    except BaseException:\n        inherited.close()\n        raise\n    return inherited\n", "    except BaseException:\n        raise\n    return inherited\n"),
  ('M17 writer core trusts unbound capability', 'eq3_anchored_writer.py', "        except AnchorHold as exc:\n            raise WriterError('commit capability", "        except ZeroDivisionError as exc:\n            raise WriterError('commit capability"),
 ]
 results = []

@@ -88,9 +88,24 @@ research record; that decision does not change the NO-GO status and does not cre
     - The cost per SET equals v0.7.15 (9 full-history verifications).
     - The binding to the anchor is caller discipline inside the process, not a boundary.
     - Evidence: [verification/2026-11-26_engine-split](../verification/2026-11-26_engine-split/README.md).
-    - Still open: OS policy for the writer UID (item 3, adversarial same-UID test), adoption in a
-      research round with an external audit, and an independent anchor (P0-3). The gate
-      `legacy_bypass_elimination` stays open.
+    - Still open: adoption in a research round with an external audit, and an independent anchor
+      (P0-3). The gate `legacy_bypass_elimination` stays open.
+  - 2026-12-03: OS-policy lab for ADR-003 item 3,
+    [`prototypes/writer_os_policy`](../prototypes/writer_os_policy/README.md).
+    - A process with the writer's exact UID, GID and groups brings the legacy API.
+    - Research fixture: it commits without an anchor intent.
+    - Hardened (`0700` root boundary + private mount namespace, writer non-dumpable from `execve`
+      via an execute-only interpreter, root-bound activated socket, `no_new_privs`): every route
+      is refused, also by an adversary that races the writer's start; the client path works.
+    - A read-only review of the first version (same channel) found a start-up window and a
+      replaceable socket. Both are reproduced as tests and closed.
+    - Ablation: each of the four measures is needed.
+    - The systemd units run in the CI root lane with the same result, with Yama 1 and 0.
+    - Signals stay open (availability). Root, the kernel and code inside the writer process are
+      out of scope.
+    - Evidence: [verification/2026-12-03_writer-os-policy](../verification/2026-12-03_writer-os-policy/README.md).
+    - The gate stays open. Missing: a research round with an external audit, and an operated
+      deployment.
 - P0-5 and P0-6 are unchanged and open.
 
 ## Release gates (RELEASE_GATES_V0722.json)
