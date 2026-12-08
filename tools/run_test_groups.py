@@ -49,7 +49,9 @@ import tempfile
 import time
 from pathlib import Path
 
-# (name, modules, count reported by the v0.7.22 audit / v0.7.21 run for anchor_wire)
+# (name, modules, reported count). The first 12 groups carry the counts reported by the v0.7.22
+# audit (anchor_wire: the v0.7.21 run); engine_split is new in v0.7.23 and carries the count of
+# reports/readmes/README_V0723.md. REPORTED_IN names the version whose report gives the count.
 GROUPS = (
     ('witness', ('test_commit_request_binding_v0722', 'test_external_commit_witness_v0720',
                  'test_commit_floor_expiry_v0721'), 29),
@@ -66,8 +68,10 @@ GROUPS = (
     ('epoch_witness', ('test_external_epoch_witness_v0719',), 26),
     ('anchor_base', ('test_anchor_protocol', 'test_anchor_v077', 'test_anchor_v078', 'test_anchor_v079'), 63),
     ('anchor_wire', ('test_anchor_wire',), 28),
+    ('engine_split', ('test_engine_split_v0723',), 32),
 )
-REPORTED_TOTAL = 430
+REPORTED_IN = {'engine_split': '0.7.23'}   # every other group: '0.7.22'
+REPORTED_TOTAL = 462
 DEFAULT_TIMEOUT = 300.0
 TAIL_CHARS = 4000
 POLL_S = 0.05
@@ -292,10 +296,10 @@ def evaluate(results, *, require_no_skips: bool = False, allow_skips=(), expect_
         if total != expect_total:
             problems.append('ran %d tests, expected %d' % (total, expect_total))
     if expect_reported:
-        drift = ['%s %s/%s' % (r['name'], r['ran'], r['reported_v0722']) for r in results
-                 if r['ran'] != r['reported_v0722']]
+        drift = ['%s %s/%s' % (r['name'], r['ran'], r['reported']) for r in results
+                 if r['ran'] != r['reported']]
         if drift:
-            problems.append('per-group counts differ from the v0.7.22 report (ran/reported): ' + ', '.join(drift))
+            problems.append('per-group counts differ from the reported counts (ran/reported): ' + ', '.join(drift))
     return problems
 
 
@@ -313,7 +317,7 @@ def main(argv=None) -> int:
                        help='test id (module.Class.test) allowed to skip; any other skip fails')
     ap.add_argument('--expect-total', type=int)
     ap.add_argument('--expect-reported', action='store_true',
-                    help='every group must run exactly the count reported for v0.7.22')
+                    help='every group must run exactly its reported count (v0.7.22 report; engine_split: v0.7.23)')
     ap.add_argument('--expect-sqlite', metavar='VERSION',
                     help='the interpreter must load this SQLite version (guards against a silent fallback)')
     args = ap.parse_args(argv)
@@ -344,7 +348,7 @@ def main(argv=None) -> int:
     if not problems:
         for name, modules, reported in selected:
             r = run_group(name, modules, research_dir, args.timeout, args.python)
-            r['reported_v0722'] = reported
+            r['reported'], r['reported_in'] = reported, REPORTED_IN.get(name, '0.7.22')
             results.append(r)
             print('%-14s %-12s ran=%-4s skipped=%-3s failures=%-3s errors=%-3s leftover=%-4s %7.2fs' % (
                 name, r['status'], r['ran'], r['skipped'], r['failures'], r['errors'],

@@ -1,0 +1,120 @@
+{
+  "tool": "tools/run_test_groups.py",
+  "environment": {
+    "python": "3.13.18",
+    "sqlite": "3.53.1",
+    "sqlite_source_id": "2026-05-05 10:34:17 c88b22011a54b4f6fbd149e9f8e4de77658ce58143a1af0e3785e4e6475127e9",
+    "sqlite_library": null,
+    "cryptography": "50.0.1",
+    "euid": 0,
+    "platform": "Linux-6.18.44-fc-v1362-x86_64-with-glibc2.39",
+    "tmpdir": "/tmp/e3",
+    "executable": "/usr/local/bin/python3",
+    "ld_library_path": null,
+    "commit": "63f9510e26837c0594772cf61718e03fb0f3e050",
+    "ci": null
+  },
+  "timeout_s": 300.0,
+  "require_no_skips": false,
+  "allow_skips": [],
+  "expect_total": null,
+  "expect_reported": false,
+  "expect_sqlite": null,
+  "total_ran": 206,
+  "total_skipped": 0,
+  "passed": false,
+  "problems": [
+    "equal: failed",
+    "store: failed",
+    "runtime: failed"
+  ],
+  "groups": [
+    {
+      "name": "equal",
+      "modules": [
+        "test_equal3",
+        "test_extensions",
+        "test_fault_lab",
+        "test_guarded_store",
+        "test_release_preflight_v078",
+        "test_v0713_rollback"
+      ],
+      "returncode": 1,
+      "duration_s": 1.457,
+      "status": "failed",
+      "ran": 57,
+      "failures": 0,
+      "errors": 2,
+      "skipped": 0,
+      "skipped_ids": [],
+      "leftover_processes": 0,
+      "detail": null,
+      "output_tail": ".GuardedStoreTests.test_unanchored_raw_writer_blocked) ... ok\ntest_verify_rejects_replaced_key_binding (test_guarded_store.GuardedStoreTests.test_verify_rejects_replaced_key_binding) ... ok\ntest_effective_runtime_reported_not_hardcoded (test_release_preflight_v078.PreflightTests.test_effective_runtime_reported_not_hardcoded) ... ERROR\ntest_full_release_stays_hold (test_release_preflight_v078.PreflightTests.test_full_release_stays_hold) ... ERROR\ntest_cli_create_and_status_delete_mode (test_v0713_rollback.RollbackCLIIntegrationTests.test_cli_create_and_status_delete_mode) ... ok\ntest_backup_restores_rollback_journal_policy (test_v0713_rollback.RollbackJournalTests.test_backup_restores_rollback_journal_policy) ... ok\ntest_bad_policy_rejected (test_v0713_rollback.RollbackJournalTests.test_bad_policy_rejected) ... ok\ntest_child_process_abort_after_begin_recovers (test_v0713_rollback.RollbackJournalTests.test_child_process_abort_after_begin_recovers) ... ok\ntest_create_read_apply_receipt_reopen (test_v0713_rollback.RollbackJournalTests.test_create_read_apply_receipt_reopen) ... ok\ntest_header_delete_and_extra_sync (test_v0713_rollback.RollbackJournalTests.test_header_delete_and_extra_sync) ... ok\ntest_precommit_exception_rolls_back (test_v0713_rollback.RollbackJournalTests.test_precommit_exception_rolls_back) ... ok\ntest_refuse_rollback_database_symlink (test_v0713_rollback.RollbackJournalTests.test_refuse_rollback_database_symlink) ... ok\ntest_refuse_stale_wal_sidecars (test_v0713_rollback.RollbackJournalTests.test_refuse_stale_wal_sidecars) ... ok\ntest_rollback_database_rejected_when_caller_expects_wal (test_v0713_rollback.RollbackJournalTests.test_rollback_database_rejected_when_caller_expects_wal) ... ok\ntest_wal_checkpoint_forbidden (test_v0713_rollback.RollbackJournalTests.test_wal_checkpoint_forbidden) ... ok\ntest_wal_database_rejected_before_sqlite_connect (test_v0713_rollback.RollbackJournalTests.test_wal_database_rejected_before_sqlite_connect) ... ok\ntest_abort_after_commit_reports_unknown_but_receipt_is_authentic (test_v0713_rollback.RollbackMultiProcessTests.test_abort_after_commit_reports_unknown_but_receipt_is_authentic) ... ok\ntest_missing_rollback_store_not_created_by_open (test_v0713_rollback.RollbackMultiProcessTests.test_missing_rollback_store_not_created_by_open) ... ok\ntest_separate_readers_and_two_concurrent_writers_preserve_cas (test_v0713_rollback.RollbackMultiProcessTests.test_separate_readers_and_two_concurrent_writers_preserve_cas) ... ok\n\n======================================================================\nERROR: test_effective_runtime_reported_not_hardcoded (test_release_preflight_v078.PreflightTests.test_effective_runtime_reported_not_hardcoded)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"<repo>/research/test_release_preflight_v078.py\", line 16, in test_effective_runtime_reported_not_hardcoded\n    info=assess()\n  File \"<repo>/research/release_preflight_v078.py\", line 30, in assess\n    binary=Path(_sqlite3.__file__).resolve()\n                ^^^^^^^^^^^^^^^^^\nAttributeError: module '_sqlite3' has no attribute '__file__'. Did you mean: '__name__'?\n\n======================================================================\nERROR: test_full_release_stays_hold (test_release_preflight_v078.PreflightTests.test_full_release_stays_hold)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"<repo>/research/test_release_preflight_v078.py\", line 9, in test_full_release_stays_hold\n    info=assess()\n  File \"<repo>/research/release_preflight_v078.py\", line 30, in assess\n    binary=Path(_sqlite3.__file__).resolve()\n                ^^^^^^^^^^^^^^^^^\nAttributeError: module '_sqlite3' has no attribute '__file__'. Did you mean: '__name__'?\n\n----------------------------------------------------------------------\nRan 57 tests in 1.361s\n\nFAILED (errors=2)\n",
+      "reported": 57,
+      "reported_in": "0.7.22"
+    },
+    {
+      "name": "store",
+      "modules": [
+        "test_store",
+        "test_v07",
+        "test_v071",
+        "test_v0710_security",
+        "test_v0712_integrity",
+        "test_v074_hardening",
+        "test_witness"
+      ],
+      "returncode": 1,
+      "duration_s": 2.663,
+      "status": "failed",
+      "ran": 96,
+      "failures": 0,
+      "errors": 2,
+      "skipped": 0,
+      "skipped_ids": [],
+      "leftover_processes": 0,
+      "detail": null,
+      "output_tail": "ses_corrupt_chain_tail (test_v074_hardening.Version074Tests.test_raw_apply_refuses_corrupt_chain_tail) ... ok\ntest_raw_write_ahead_blocks_guarded_read (test_v074_hardening.Version074Tests.test_raw_write_ahead_blocks_guarded_read) ... ok\ntest_read_witness_rejects_symlink_without_guard_facade (test_v074_hardening.Version074Tests.test_read_witness_rejects_symlink_without_guard_facade) ... ok\ntest_structural_legacy_receipt_corruption_is_detected (test_v074_hardening.Version074Tests.test_structural_legacy_receipt_corruption_is_detected) ... ok\ntest_tampered_chain_tag_is_detected (test_v074_hardening.Version074Tests.test_tampered_chain_tag_is_detected) ... ok\ntest_tampered_old_digest_valid_length_is_detected (test_v074_hardening.Version074Tests.test_tampered_old_digest_valid_length_is_detected) ... ok\ntest_tampered_old_receipt_32_byte_hash_is_detected (test_v074_hardening.Version074Tests.test_tampered_old_receipt_32_byte_hash_is_detected) ... ok\ntest_verified_read_db_and_witness_uses_one_version (test_v074_hardening.Version074Tests.test_verified_read_db_and_witness_uses_one_version) ... ok\ntest_witness_lock_rejects_symlink (test_v074_hardening.Version074Tests.test_witness_lock_rejects_symlink) ... ok\ntest_witness_lock_rejects_weak_mode (test_v074_hardening.Version074Tests.test_witness_lock_rejects_weak_mode) ... ok\ntest_advance_accepts_match (test_witness.WitnessTests.test_advance_accepts_match) ... ok\ntest_ahead_detected (test_witness.WitnessTests.test_ahead_detected) ... ok\ntest_corrupted_tag_detected (test_witness.WitnessTests.test_corrupted_tag_detected) ... ok\ntest_duplicate_creation_rejected (test_witness.WitnessTests.test_duplicate_creation_rejected) ... ok\ntest_init_match (test_witness.WitnessTests.test_init_match) ... ok\ntest_joint_rollback_not_detected_expected_limitation (test_witness.WitnessTests.test_joint_rollback_not_detected_expected_limitation) ... ok\ntest_noncanonical_json_rejected (test_witness.WitnessTests.test_noncanonical_json_rejected) ... ok\ntest_rollback_restored_backup_detected (test_witness.WitnessTests.test_rollback_restored_backup_detected) ... ok\ntest_version_equal_digest_conflict (test_witness.WitnessTests.test_version_equal_digest_conflict) ... ok\ntest_wrong_key_rejected (test_witness.WitnessTests.test_wrong_key_rejected) ... ok\ntest_wrong_store_detected (test_witness.WitnessTests.test_wrong_store_detected) ... ok\n\n======================================================================\nERROR: test_unattested_library_no_runtime_release (test_v0710_security.RuntimeEvidenceTests.test_unattested_library_no_runtime_release)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"<repo>/research/test_v0710_security.py\", line 88, in test_unattested_library_no_runtime_release\n    self.assertEqual(evidence.runtime_inventory()['release_verdict'],'NO_GO')\n                     ~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"<repo>/research/runtime_evidence_v0710.py\", line 51, in runtime_inventory\n    extension=Path(_sqlite3.__file__)\n                   ^^^^^^^^^^^^^^^^^\nAttributeError: module '_sqlite3' has no attribute '__file__'. Did you mean: '__name__'?\n\n======================================================================\nERROR: test_wrong_library_pin_rejected (test_v0710_security.RuntimeEvidenceTests.test_wrong_library_pin_rejected)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"<repo>/research/test_v0710_security.py\", line 92, in test_wrong_library_pin_rejected\n    inv=evidence.runtime_inventory()\n  File \"<repo>/research/runtime_evidence_v0710.py\", line 51, in runtime_inventory\n    extension=Path(_sqlite3.__file__)\n                   ^^^^^^^^^^^^^^^^^\nAttributeError: module '_sqlite3' has no attribute '__file__'. Did you mean: '__name__'?\n\n----------------------------------------------------------------------\nRan 96 tests in 2.526s\n\nFAILED (errors=2)\n",
+      "reported": 96,
+      "reported_in": "0.7.22"
+    },
+    {
+      "name": "runtime",
+      "modules": [
+        "test_runtime_gate_v0711",
+        "test_sqlite_build_v0711"
+      ],
+      "returncode": 1,
+      "duration_s": 0.154,
+      "status": "failed",
+      "ran": 21,
+      "failures": 0,
+      "errors": 1,
+      "skipped": 0,
+      "skipped_ids": [],
+      "leftover_processes": 0,
+      "detail": null,
+      "output_tail": "test_caller_generated_matching_unsigned_dictionary_never_approves (test_runtime_gate_v0711.DeprecatedUnsignedApprovalTests.test_caller_generated_matching_unsigned_dictionary_never_approves) ... ok\ntest_current_host_must_hold_even_if_doc_claims_patched (test_runtime_gate_v0711.SignedRuntimeTests.test_current_host_must_hold_even_if_doc_claims_patched) ... ERROR\ntest_rejects_bad_key_lengths_and_oversized_policy (test_runtime_gate_v0711.SignedRuntimeTests.test_rejects_bad_key_lengths_and_oversized_policy) ... ok\ntest_rejects_byte_tamper (test_runtime_gate_v0711.SignedRuntimeTests.test_rejects_byte_tamper) ... ok\ntest_rejects_cross_deployment_approval (test_runtime_gate_v0711.SignedRuntimeTests.test_rejects_cross_deployment_approval) ... ok\ntest_rejects_duplicate_json_keys_even_when_signed (test_runtime_gate_v0711.SignedRuntimeTests.test_rejects_duplicate_json_keys_even_when_signed) ... ok\ntest_rejects_expired_or_not_yet_valid (test_runtime_gate_v0711.SignedRuntimeTests.test_rejects_expired_or_not_yet_valid) ... ok\ntest_rejects_extra_or_missing_fields (test_runtime_gate_v0711.SignedRuntimeTests.test_rejects_extra_or_missing_fields) ... ok\ntest_rejects_fake_library_digest (test_runtime_gate_v0711.SignedRuntimeTests.test_rejects_fake_library_digest) ... ok\ntest_rejects_old_or_withdrawn_runtime (test_runtime_gate_v0711.SignedRuntimeTests.test_rejects_old_or_withdrawn_runtime) ... ok\ntest_rejects_unstable_mapped_file (test_runtime_gate_v0711.SignedRuntimeTests.test_rejects_unstable_mapped_file) ... ok\ntest_rejects_wrong_signer (test_runtime_gate_v0711.SignedRuntimeTests.test_rejects_wrong_signer) ... ok\ntest_valid_signed_mock_runtime_does_not_promote_release (test_runtime_gate_v0711.SignedRuntimeTests.test_valid_signed_mock_runtime_does_not_promote_release) ... ok\ntest_absent_official_zip_fails_closed (test_sqlite_build_v0711.OfflineBuildSafetyTests.test_absent_official_zip_fails_closed) ... ok\ntest_fake_zip_with_expected_entries_fails_sha3 (test_sqlite_build_v0711.OfflineBuildSafetyTests.test_fake_zip_with_expected_entries_fails_sha3) ... ok\ntest_path_symlink_zip_rejected (test_sqlite_build_v0711.OfflineBuildSafetyTests.test_path_symlink_zip_rejected) ... ok\ntest_reject_nonempty_output_dir_before_compilation (test_sqlite_build_v0711.OfflineBuildSafetyTests.test_reject_nonempty_output_dir_before_compilation) ... ok\ntest_wrong_filename_fails_closed (test_sqlite_build_v0711.OfflineBuildSafetyTests.test_wrong_filename_fails_closed) ... ok\ntest_command_missing_files_returns_hold (test_sqlite_build_v0711.RuntimeCLIFileTests.test_command_missing_files_returns_hold) ... ok\ntest_oversized_file_rejected (test_sqlite_build_v0711.RuntimeCLIFileTests.test_oversized_file_rejected) ... ok\ntest_symlinked_policy_is_rejected (test_sqlite_build_v0711.RuntimeCLIFileTests.test_symlinked_policy_is_rejected) ... ok\n\n======================================================================\nERROR: test_current_host_must_hold_even_if_doc_claims_patched (test_runtime_gate_v0711.SignedRuntimeTests.test_current_host_must_hold_even_if_doc_claims_patched)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"<repo>/research/test_runtime_gate_v0711.py\", line 98, in test_current_host_must_hold_even_if_doc_claims_patched\n    gate.verify_signed_runtime_policy(b,s,self.public,deployment_id='test-svc-A',now=NOW)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<repo>/research/runtime_gate_v0711.py\", line 102, in verify_signed_runtime_policy\n    facts = runtime_inventory()\n  File \"<repo>/research/runtime_evidence_v0710.py\", line 51, in runtime_inventory\n    extension=Path(_sqlite3.__file__)\n                   ^^^^^^^^^^^^^^^^^\nAttributeError: module '_sqlite3' has no attribute '__file__'. Did you mean: '__name__'?\n\n----------------------------------------------------------------------\nRan 21 tests in 0.011s\n\nFAILED (errors=1)\n",
+      "reported": 21,
+      "reported_in": "0.7.22"
+    },
+    {
+      "name": "engine_split",
+      "modules": [
+        "test_engine_split_v0723"
+      ],
+      "returncode": 0,
+      "duration_s": 1.558,
+      "status": "ok",
+      "ran": 32,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "skipped_ids": [],
+      "leftover_processes": 0,
+      "detail": null,
+      "reported": 32,
+      "reported_in": "0.7.23"
+    }
+  ]
+}

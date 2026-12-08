@@ -1,0 +1,27 @@
+{
+  "version": "0.7.23-research",
+  "date": "2026-12-08",
+  "research_only": true,
+  "produced": "native (ADR-005)",
+  "negative_first": [
+    "v0.7.22 entry anchored_writer_v0715: import closure 5 violations (legacy write API via state_store, 6-module cycle); StateStore.apply commits without an anchor intent (test_engine_split_v0723.LegacyBypass asserts it first)",
+    "v0.7.22 runtime_evidence_v0710 on a built-in _sqlite3: AttributeError, 5 errors in groups equal/store/runtime"
+  ],
+  "fixed": [
+    "v0.7.23 entry eq3_writer_service: 10 modules, 0 violations, no baseline; commit refused without the bound PREPARED intent",
+    "v0.7.23 eq3_runtime_evidence: classified HOLD (RuntimeEvidenceError) on a built-in _sqlite3"
+  ],
+  "full_suite": {
+    "root": "462/462, 0 skipped",
+    "uid_65534": "462 run, 5 root-only skipped",
+    "groups": 13
+  },
+  "mutants": "25 of 25 killed",
+  "environment": {
+    "kernel": "Linux 6.18",
+    "python": "3.13.18",
+    "sqlite": "3.45.1 (system, dynamic) for the regression; 3.53.1 built-in for the negative run and the mutants",
+    "cryptography": "46.0.4 (tools/requirements-ci.lock) for the regression; 50.0.1 for the mutants"
+  },
+  "production_release": "NO-GO"
+}

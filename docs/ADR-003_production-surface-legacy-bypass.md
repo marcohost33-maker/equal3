@@ -5,6 +5,9 @@
   **2026-11-26:** an implementation candidate of items 1, 2 and 4 exists as a prototype next to the
   research tree, [`prototypes/engine_split`](../prototypes/engine_split/README.md). Its writer closure
   passes the import-closure check without a baseline. Item 3 (OS policy) is not implemented.
+  **2026-12-08:** items 1, 2 and 4 **adopted as research v0.7.23** (byte-identical modules,
+  [ADR-005](ADR-005_native-research-versions.md), [AUDIT_V0723](../reports/audits/AUDIT_V0723.md),
+  self-audit). Item 3 and the review outside this channel are open; the gate stays open.
 - Addresses: roadmap **P0-2** ("restrict the production interface to the attested writer, enforce OS
   access rights (separate UID), exclude all legacy modules from the production start path;
   adversarial bypass test") and release gate `legacy_bypass_elimination`.

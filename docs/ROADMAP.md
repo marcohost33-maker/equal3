@@ -1,10 +1,11 @@
-# Roadmap and release gates (state of v0.7.22)
+# Roadmap and release gates (state of v0.7.23)
 
 Source: [`reports/roadmaps/ROADMAP_V0722.md`](../reports/roadmaps/ROADMAP_V0722.md),
 [`reports/release-gates/RELEASE_GATES_V0722.json`](../reports/release-gates/RELEASE_GATES_V0722.json)
 and the exit criteria G0–G6 of
 [`reports/audits/AUDIT_GESAMT_V0721_2026-10-25.md`](../reports/audits/AUDIT_GESAMT_V0721_2026-10-25.md)
-§9. Translated from German; the originals are authoritative.
+§9. Translated from German; the originals are authoritative. v0.7.23 (written in English in this
+repository): [`reports/roadmaps/ROADMAP_V0723.md`](../reports/roadmaps/ROADMAP_V0723.md).
 
 The v0.7.22 roadmap ends with: *"Status: NO-GO. Keine Produktion und kein GitHub-Push."*
 ("No production and no GitHub push.") The owner later decided to publish the material as a
@@ -91,9 +92,20 @@ research record; that decision does not change the NO-GO status and does not cre
     - Still open: OS policy for the writer UID (item 3, adversarial same-UID test), adoption in a
       research round with an external audit, and an independent anchor (P0-3). The gate
       `legacy_bypass_elimination` stays open.
+  - 2026-12-08: **adopted as research v0.7.23** ([ADR-005](ADR-005_native-research-versions.md),
+    [README_V0723](../reports/readmes/README_V0723.md), [AUDIT_V0723](../reports/audits/AUDIT_V0723.md)).
+    - The eleven `eq3_*.py` modules are part of `research/`, byte-identical to the prototype at
+      `63f9510`; the writer entry point `eq3_writer_service` passes the import-closure check on
+      the research tree without a baseline, and CI runs that check on every push.
+    - 13 groups, 462/462 as root without skips; 25 of 25 mutants killed on the research copy.
+    - Still open: item 3 (OS policy, PR #5), an independent anchor, and the review outside this
+      channel (the v0.7.23 audit is a self-audit). The gate stays open.
 - P0-5 and P0-6 are unchanged and open.
 
 ## Release gates (RELEASE_GATES_V0722.json)
+
+v0.7.23 keeps every open gate below: [`RELEASE_GATES_V0723.json`](../reports/release-gates/RELEASE_GATES_V0723.json)
+(462 tests in 13 groups, the writer entry closure clean, `legacy_bypass_elimination` open with a note).
 
 | Field | Value |
 |---|---|

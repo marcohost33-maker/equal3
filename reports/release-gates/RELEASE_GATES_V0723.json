@@ -1,0 +1,33 @@
+{
+  "version": "0.7.23-research",
+  "release": "NO_GO",
+  "date": "2026-12-08",
+  "produced": "native (in this repository, docs/ADR-005); self-audit only, external review open",
+  "writer_entry_import_closure": "PASS: eq3_writer_service, 10 modules, 0 violations, no baseline",
+  "legacy_entry_import_closure": "FAIL as recorded: anchored_writer_v0715, 5 violations (negative control)",
+  "writer_distribution_allowlist": "PASS: DISTRIBUTION_V0723.txt, 10 files, legacy/lab/provisioning not importable",
+  "full_regression": "PASS: 13 groups, 462/462 as root without skips; 462 as UID 65534 with 5 root-only skips",
+  "mutation_run": "PASS: 25 of 25 hand mutants killed",
+  "p0_open": [
+    "independent_monotone_witness",
+    "legacy_bypass_elimination",
+    "patched_sqlite_runtime",
+    "independent_observer_and_recovery",
+    "kms_keys_encryption",
+    "hardware_vfs_powerloss",
+    "privacy_regulatory_review",
+    "independent_security_review"
+  ],
+  "p0_notes": {
+    "legacy_bypass_elimination": "items 1, 2 and 4 of ADR-003 adopted; item 3 (OS policy for the writer UID, adversarial same-UID test) not adopted; legacy tree still in research/ (excluded from the writer build only)"
+  },
+  "evidence": [
+    "evidence/v0.7.23/test_evidence.json",
+    "evidence/v0.7.23/adoption_identity.json",
+    "evidence/v0.7.23/import_closure.log",
+    "evidence/v0.7.23/negative_first_legacy_bypass_and_distribution.log",
+    "evidence/v0.7.23/test_groups_root.json",
+    "evidence/v0.7.23/test_groups_uid65534.json",
+    "evidence/v0.7.23/mutants.json"
+  ]
+}

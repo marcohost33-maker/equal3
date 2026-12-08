@@ -1,7 +1,9 @@
 # Reports (historical, unchanged)
 
 Per-round documents as delivered, in their original language (German or English). They are kept
-byte-identical; later knowledge is added in [`../docs/`](../docs/), never here.
+byte-identical; later knowledge is added in [`../docs/`](../docs/), never here. Since v0.7.23 a
+round can also be written in this repository (ADR-005); its reports are added here as new files
+and are frozen by that version's manifest.
 
 | Folder | Content |
 |---|---|

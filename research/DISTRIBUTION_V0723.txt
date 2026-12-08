@@ -1,0 +1,18 @@
+# Writer distribution allowlist of research v0.7.23 (ADR-003 decision items 1, 2 and 4).
+# One repository path per line. A build copies exactly these files into one flat directory;
+# test_engine_split_v0723.Distribution checks that the entry point imports from it, that the
+# import closure of eq3_writer_service is clean without a baseline, and that no legacy,
+# lab or provisioning module can be imported from it.
+# Not listed on purpose: eq3_anchor_lab.py (volatile test double), eq3_provision.py (genesis
+# creation, an administrative step), and every other research module (the legacy tree up to
+# v0.7.22 stays in research/ for its own tests, but it is not part of this build).
+research/eq3_writer_service.py
+research/eq3_anchored_writer.py
+research/eq3_coordinator.py
+research/eq3_engine.py
+research/eq3_anchor_types.py
+research/eq3_runtime_gate.py
+research/eq3_wal_gate.py
+research/eq3_wire.py
+research/eq3_runtime_evidence.py
+research/equal3.py

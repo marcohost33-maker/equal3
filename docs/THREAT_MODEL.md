@@ -39,6 +39,15 @@ cross-service TOCTOU. Neither Merkle consistency proofs nor independent reviewer
 implemented." (`AUDIT_V0722.md`, translated.) The bundle README adds: no protection against
 same-key forgery, time/source compromise, or bypass through legacy API/imports.
 
+## v0.7.23 (2026-12-08, self-audit)
+
+NR-02 stays open, narrowed: the v0.7.23 writer entry point `eq3_writer_service` does not reach the
+legacy API (import closure clean, no baseline), its commit is bound to the anchor's PREPARED
+intent, and a build from `research/DISTRIBUTION_V0723.txt` cannot import legacy modules. The
+legacy modules stay in the research tree, and without an OS policy for the writer UID (ADR-003
+item 3) other code running as that UID can still use them. NR-01, NR-05 and the rest are
+unchanged (`reports/audits/AUDIT_V0723.md`).
+
 ## Earlier register (2026-10-17, historical)
 
 The first overall audit (`EQUAL3_GESAMTAUDIT_2026-10-17.md`) listed EQ-P0-01 plaintext

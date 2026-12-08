@@ -53,7 +53,8 @@ class Fixture:
         (self.root / vp.MAPPING_REL).write_text(text, encoding='utf-8', newline='\n')
 
     def verify(self, **kw):
-        args = dict(expected_bundle=3, expected_manifest=2, manifest_sha256=h(self.manifest_bytes))
+        args = dict(expected_bundle=3, expected_manifest=2, manifest_sha256=h(self.manifest_bytes),
+                    native_versions=())
         args.update(kw)
         return vp.verify(self.root, **args)
 
@@ -71,7 +72,8 @@ class VerifyProvenanceTests(unittest.TestCase):
 
     def test_positive_control_passes(self):
         result = self.fx.verify()
-        self.assertEqual(result, {'rows': 4, 'bundle_rows': 3, 'manifest_entries': 2, 'other_rows': 1})
+        self.assertEqual(result, {'rows': 4, 'bundle_rows': 3, 'manifest_entries': 2, 'other_rows': 1,
+                                  'native': []})
 
     def test_tampered_file_fails(self):
         (self.fx.root / 'research/a.py').write_bytes(b'print(2)\n')
@@ -170,6 +172,119 @@ class VerifyProvenanceTests(unittest.TestCase):
 
     def test_cli_returns_nonzero_for_missing_root(self):
         self.assertEqual(vp.main(['--root', str(self.tmp / 'does-not-exist')]), 1)
+
+
+class NativeVersionTests(unittest.TestCase):
+    """A native version (ADR-005) on top of the imported fixture: snapshot, then one corruption."""
+
+    REL = 'evidence/manifests/MANIFEST_V9.sha256'
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.fx = Fixture(self.tmp)
+        new = self.fx.root / 'research/new_module.py'
+        new.write_bytes(b'NEW = 1\n')
+        self.write_snapshot()
+
+    def write_snapshot(self):
+        text = vp.snapshot(self.fx.root, self.REL)
+        (self.fx.root / self.REL).write_text(text, encoding='utf-8', newline='\n')
+        self.text = text
+        self.version = ('9', self.REL, h(text.encode()), text.count('\n'))
+
+    def write_manifest_text(self, text):
+        (self.fx.root / self.REL).write_text(text, encoding='utf-8', newline='\n')
+        self.version = ('9', self.REL, h(text.encode()), text.count('\n'))
+
+    def verify(self, *versions):
+        return self.fx.verify(native_versions=versions or (self.version,))
+
+    def assertFails(self, fragment, *versions):
+        with self.assertRaises(vp.ProvenanceError) as ctx:
+            self.verify(*versions)
+        self.assertIn(fragment, str(ctx.exception))
+
+    def test_positive_control_passes(self):
+        # 3 imported files + the import manifest + the new module
+        self.assertEqual(self.verify()['native'], [('9', 5)])
+        self.assertIn('research/new_module.py', self.text)
+        self.assertNotIn(self.REL, self.text)
+        self.assertNotIn(vp.MAPPING_REL, self.text)
+
+    def test_without_the_native_version_the_new_file_is_unmapped(self):
+        with self.assertRaises(vp.ProvenanceError) as ctx:
+            self.fx.verify(native_versions=())
+        self.assertIn('unmapped files', str(ctx.exception))
+
+    def test_tampered_new_file_fails(self):
+        (self.fx.root / 'research/new_module.py').write_bytes(b'NEW = 2\n')
+        self.assertFails('content differs')
+
+    def test_rewritten_native_manifest_fails_on_pinned_hash(self):
+        pinned = self.version
+        (self.fx.root / self.REL).write_text(self.text.replace('new_module', 'new_modul2'), encoding='utf-8')
+        self.assertFails('differs from the pinned value', pinned)
+
+    def test_strongest_forger_file_and_native_manifest_rewritten_fails_on_pin(self):
+        pinned = self.version
+        (self.fx.root / 'research/new_module.py').write_bytes(b'NEW = 666\n')
+        self.write_snapshot()   # the forger re-snapshots; the pinned hash in the tool is unchanged
+        self.assertFails('differs from the pinned value', pinned)
+
+    def test_dropping_an_inherited_file_fails(self):
+        lines = [l for l in self.text.splitlines(True) if not l.endswith('  reports/b.md\n')]
+        self.write_manifest_text(''.join(lines))
+        self.assertFails('does not list inherited files unchanged')
+
+    def test_changing_an_inherited_file_fails(self):
+        (self.fx.root / 'research/a.py').write_bytes(b'print(3)\n')
+        self.write_snapshot()
+        self.assertFails('content differs')   # the import mapping still holds the old hash
+
+    def test_path_outside_the_record_fails(self):
+        (self.fx.root / 'tools').mkdir()
+        (self.fx.root / 'tools/x.py').write_bytes(b'x\n')
+        self.write_manifest_text(self.text + '%s  tools/x.py\n' % h(b'x\n'))
+        self.assertFails('outside the record')
+
+    def test_listing_its_own_manifest_or_a_note_fails(self):
+        for rel in (self.REL, 'evidence/README.md'):
+            with self.subTest(rel=rel):
+                (self.fx.root / 'evidence/README.md').write_bytes(b'# notes\n')
+                self.write_manifest_text(self.text + '%s  %s\n' % ('0' * 64, rel))
+                self.assertFails('outside the record')
+
+    def test_wrong_entry_count_fails(self):
+        version = self.version[:3] + (self.version[3] + 1,)
+        self.assertFails('expected 6', version)
+
+    def test_missing_native_manifest_fails(self):
+        (self.fx.root / self.REL).unlink()
+        self.assertFails('missing native manifest', ('9', self.REL, '0' * 64, 5))
+
+    def test_file_added_after_the_version_is_unmapped(self):
+        (self.fx.root / 'research/later.py').write_bytes(b'later\n')
+        self.assertFails('unmapped files')
+
+    def test_next_version_must_list_the_previous_one(self):
+        first = self.version
+        (self.fx.root / 'research/v10.py').write_bytes(b'v10\n')
+        rel10 = 'evidence/manifests/MANIFEST_V10.sha256'
+        text = vp.snapshot(self.fx.root, rel10)
+        self.assertIn(self.REL, text)            # the earlier manifest is part of the record
+        (self.fx.root / rel10).write_text(text, encoding='utf-8', newline='\n')
+        second = ('10', rel10, h(text.encode()), text.count('\n'))
+        self.assertEqual(self.verify(first, second)['native'], [('9', 5), ('10', 7)])
+        dropped = ''.join(l for l in text.splitlines(True) if not l.endswith('new_module.py\n'))
+        (self.fx.root / rel10).write_text(dropped, encoding='utf-8', newline='\n')
+        second = ('10', rel10, h(dropped.encode()), dropped.count('\n'))
+        self.assertFails('does not list inherited files unchanged', first, second)
+
+    def test_cli_snapshot_writes_the_manifest(self):
+        rel = 'evidence/manifests/MANIFEST_V11.sha256'
+        self.assertEqual(vp.main(['--root', str(self.fx.root), '--snapshot', rel]), 0)
+        self.assertTrue((self.fx.root / rel).is_file())
 
 
 class RealRepositoryTest(unittest.TestCase):
