@@ -22,19 +22,31 @@ when no bundle exists.
    under `research/`, `reports/` and `evidence/` at the time of the version, except the repository
    notes (`evidence/README.md`, `reports/README.md`), the path mapping, `__pycache__` and the manifest
    itself. This matches the bundles, whose manifests also listed every file they carried.
-   `python tools/verify_provenance.py --snapshot <path>` writes it.
+   `python tools/verify_provenance.py --snapshot <path>` writes it; it refuses a path outside
+   `evidence/manifests/` and never overwrites an existing file. The checker enforces the same
+   location for every pinned native manifest, and the manifest must be a regular file that is not
+   already part of the record.
 2. **Pinned in the checker.** `tools/verify_provenance.py` carries, per native version, the manifest
    path, its SHA-256 and the number of entries (`NATIVE_VERSIONS`, oldest first). A row is never
-   edited once the version is published; a correction is a new version.
+   edited once the version is published; a correction is a new version. This is a rule for
+   reviewers, not something the checker can see: whoever edits the pin and the files together
+   passes the check (see Consequences, *Same channel*).
 3. **Inheritance is checked.** Each native version must list every file of the versions before it
    (the v0.7.22 import, earlier native versions and their manifests) with an unchanged hash.
    Dropping or changing an inherited file fails the check. Imported files stay byte-identical,
    so rule 1 still holds for them.
 4. **New files are new names.** A native version adds files; it never edits an inherited one.
    Changed behaviour gets a new module (as the research rounds did: `anchored_writer_v0715.py`
-   next to `writer_service_v0714.py`). Every file in the record that is neither mapped nor listed
-   by a native manifest fails the check, so a later edit or a planted file is caught.
-5. **Every native version carries the same reports as a bundle did:** `reports/readmes/README_V07xx.md`,
+   next to `writer_service_v0714.py`). A later edit of a listed file fails on its hash; a file in
+   the record that is neither mapped, listed by a native manifest nor one of the repository notes
+   fails as unmapped. The walk over the record skips nothing silently: a symlink (to a file or a
+   directory), any other non-regular entry, a directory that cannot be read and a file name the
+   manifest format cannot carry fail. `__pycache__` may hold only `*.pyc` files that are neither
+   unchecked-hash (PEP 552, loaded without the source) nor tracked by git. Manifest paths must be
+   in normal form, so one file cannot be listed under two spellings.
+5. **Every native version carries the same reports as a bundle did** (a rule for reviewers; the
+   checker verifies only that the files listed are unchanged, not that these exist):
+   `reports/readmes/README_V07xx.md`,
    `reports/audits/AUDIT_V07xx.md`, `reports/roadmaps/ROADMAP_V07xx.md`,
    `reports/release-gates/RELEASE_GATES_V07xx.json` and `evidence/v0.7.xx/`. The audit says who wrote
    it. An audit written in the same channel as the code is a self-audit and says so; it does not

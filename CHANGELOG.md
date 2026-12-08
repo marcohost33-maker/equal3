@@ -19,7 +19,11 @@ All research versions keep the release decision **NO-GO**. Version history of th
 ### Changed
 - `tools/verify_provenance.py`: checks native versions (pinned hash and count, every entry inside
   the record, inherited files listed unchanged) and accepts their files as mapped; `--snapshot`
-  writes the manifest of a new version. 14 new tests.
+  writes the manifest of a new version (only under `evidence/manifests/`, never over an existing
+  file). The walk over the record is fail-closed (`record_files`): symlinks, other non-regular
+  entries, unreadable directories and file names the manifest format cannot carry fail;
+  `__pycache__` may hold only `*.pyc` files that are neither unchecked-hash (PEP 552) nor tracked
+  by git. Manifest paths must be in normal form. 28 new tests (51 in total).
 - `tools/run_test_groups.py`: group `engine_split` (13 groups, 462 tests); the evidence JSON names
   `reported` and `reported_in` instead of `reported_v0722`.
 - CI: 462 tests in all three lanes, the fifth root-only skip id in the non-root lane, the

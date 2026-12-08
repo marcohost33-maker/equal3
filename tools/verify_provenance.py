@@ -18,10 +18,15 @@ What it checks (fail-closed, exit 1 on any deviation):
      file of the versions before it (the v0.7.22 import and earlier native
      versions, manifests included) with the same hash, so a version cannot drop or
      change an inherited file without failing here.
+     A native manifest must be a regular file under evidence/manifests/ that is
+     not already part of the record; its paths must be in normal form.
   6. The imported directories (research/, reports/, evidence/) contain no file
      that is neither mapped nor listed by a native manifest, except the explicitly
-     allowed repository notes below and __pycache__ directories (bytecode is never
-     part of a version).
+     allowed repository notes below. The walk is fail-closed (record_files): a
+     symlink, any other non-regular entry, an unreadable directory or a file name
+     the manifest format cannot carry fails. __pycache__ directories (bytecode is
+     never part of a version) may hold only *.pyc files that are neither
+     unchecked-hash (PEP 552) nor tracked by git.
 
 What it does NOT prove: authenticity. The manifests are unsigned SHA-256 lists
 produced by the same research process (finding NR-08 in the audits); a native
@@ -36,7 +41,11 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import re
+import shutil
+import stat
+import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 
@@ -49,7 +58,7 @@ HEADER = ['source', 'original_path', 'repo_path', 'sha256']
 EXPECTED_BUNDLE_FILES = 382
 EXPECTED_MANIFEST_ENTRIES = 381
 IMPORTED_DIRS = ('research', 'reports', 'evidence')
-NATIVE_V0723_SHA256 = '0686aaeb4fdd4daa3bb875439095c948009ed2336e1803bf5790d72637d4b00a'
+NATIVE_V0723_SHA256 = 'a5fd6a2d1b423ca9016bf40bbf89d8e1b41b115612f5d1fd42cc1c16f37776f1'
 NATIVE_V0723_ENTRIES = 439
 ALLOWED_UNMAPPED = frozenset({MAPPING_REL, 'evidence/README.md', 'reports/README.md'})
 # Native research versions, oldest first: (version, manifest path, pinned SHA-256, entries).
@@ -76,9 +85,14 @@ def _sha256(path: Path) -> str:
 def _safe_rel(rel: str, what: str) -> PurePosixPath:
     if not rel or '\\' in rel or rel.startswith('/') or re.match(r'^[A-Za-z]:', rel):
         raise ProvenanceError('%s is not a relative POSIX path: %r' % (what, rel))
+    if not rel.isprintable():
+        raise ProvenanceError('%s has a file name the manifest format cannot carry: %r' % (what, rel))
     p = PurePosixPath(rel)
     if any(part in ('', '.', '..') for part in p.parts):
         raise ProvenanceError('%s contains a forbidden segment: %r' % (what, rel))
+    if str(p) != rel:
+        # 'a//b', 'a/./b' and 'a/b/' name the same file as 'a/b'; only one spelling is accepted
+        raise ProvenanceError('%s is not in normal form: %r' % (what, rel))
     return p
 
 
@@ -133,6 +147,106 @@ def _in_imported_dirs(rel: str) -> bool:
     return len(parts) > 1 and parts[0] in IMPORTED_DIRS and '__pycache__' not in parts
 
 
+def _check_pyc(path: Path, rel: str):
+    """Bytecode is local, not part of a version, but it must not be able to replace its source.
+
+    An unchecked-hash pyc (PEP 552: flags bit 0 set, bit 1 clear) is loaded without looking at
+    the source, so it would run whatever it contains next to an unchanged, verified module."""
+    with open(path, 'rb') as f:
+        header = f.read(8)
+    if len(header) == 8:
+        flags = int.from_bytes(header[4:8], 'little')
+        if flags & 1 and not flags & 2:
+            raise ProvenanceError('unchecked-hash pyc in the record (loaded without its source): %s' % rel)
+
+
+def _git_tracked_bytecode(root: Path) -> list:
+    """Paths under __pycache__ that git tracks; [] when git is missing or root is no work tree."""
+    git = shutil.which('git')
+    if git is None:
+        return []
+    base = [git, '-c', 'safe.directory=%s' % root, '-C', str(root)]
+    probe = subprocess.run(base + ['rev-parse', '--is-inside-work-tree'], capture_output=True)
+    if probe.returncode != 0:
+        if b'not a git repository' in probe.stderr:
+            return []
+        raise ProvenanceError('git cannot read the work tree: %s'
+                              % probe.stderr.decode('utf-8', 'replace').strip())
+    out = subprocess.run(base + ['ls-files', '-z', '--'] + list(IMPORTED_DIRS),
+                         capture_output=True, check=False)
+    if out.returncode != 0:
+        raise ProvenanceError('git ls-files failed: %s' % out.stderr.decode('utf-8', 'replace').strip())
+    names = [n.decode('utf-8', 'surrogateescape') for n in out.stdout.split(b'\0') if n]
+    return sorted(n for n in names if '__pycache__' in PurePosixPath(n).parts)
+
+
+def record_files(root: Path) -> list:
+    """Every regular file of the record (research/, reports/, evidence/), sorted, fail-closed.
+
+    Nothing is skipped silently: a symlink (to a file or a directory, inside or outside the
+    repository), any other non-regular entry, a directory that cannot be read and a file name the
+    manifest format cannot carry all fail. __pycache__ directories may hold only regular *.pyc
+    files, are not returned, and their bytecode must not be unchecked-hash or tracked by git."""
+    root = Path(root).resolve()
+
+    def onerror(exc):
+        raise ProvenanceError('cannot read %s: %s' % (exc.filename, exc.strerror or exc))
+
+    files = []
+    for top in IMPORTED_DIRS:
+        base = root / top
+        try:
+            st = os.lstat(base)
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            onerror(exc)
+        if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+            raise ProvenanceError('record directory is a symlink or not a directory: %s' % top)
+        for dirpath, dirnames, filenames in os.walk(base, followlinks=False, onerror=onerror):
+            here = Path(dirpath)
+            in_pycache = here.name == '__pycache__'
+            for name in sorted(dirnames + filenames):
+                path = here / name
+                rel = path.relative_to(root).as_posix()
+                if not rel.isprintable():
+                    raise ProvenanceError('file name the manifest format cannot carry: %r' % rel)
+                try:
+                    st = os.lstat(path)
+                except OSError as exc:
+                    onerror(exc)
+                if stat.S_ISLNK(st.st_mode):
+                    raise ProvenanceError('symlink in the record: %s' % rel)
+                if stat.S_ISDIR(st.st_mode):
+                    if in_pycache:
+                        raise ProvenanceError('directory inside __pycache__: %s' % rel)
+                    continue
+                if not stat.S_ISREG(st.st_mode):
+                    raise ProvenanceError('not a regular file: %s' % rel)
+                if in_pycache:
+                    if not name.endswith('.pyc'):
+                        raise ProvenanceError('file other than bytecode in __pycache__: %s' % rel)
+                    _check_pyc(path, rel)
+                    continue
+                if '__pycache__' in PurePosixPath(rel).parts:   # unreachable; kept fail-closed
+                    raise ProvenanceError('file below __pycache__: %s' % rel)
+                files.append(rel)
+    tracked = _git_tracked_bytecode(root)
+    if tracked:
+        raise ProvenanceError('bytecode under __pycache__ is tracked by git: %s' % ', '.join(tracked[:5]))
+    return sorted(files)
+
+
+def _check_manifest_rel(rel: str, version: str, known) -> None:
+    """A native manifest lives in evidence/manifests/ and is not already a file of the record."""
+    parts = _safe_rel(rel, 'native manifest path of %s' % version).parts
+    if len(parts) < 3 or parts[:2] != ('evidence', 'manifests') or not _in_imported_dirs(rel):
+        raise ProvenanceError('native manifest of %s must be under evidence/manifests/: %s' % (version, rel))
+    if rel in known or rel in ALLOWED_UNMAPPED:
+        raise ProvenanceError('native manifest path of %s is already part of the record: %s'
+                              % (version, rel))
+
+
 def verify_native(root: Path, versions, inherited: dict) -> dict:
     """Check the native manifests in order; return {path: sha256} of everything they list.
 
@@ -140,10 +254,19 @@ def verify_native(root: Path, versions, inherited: dict) -> dict:
     all of them and everything the versions before it listed (manifest files included)."""
     known = dict(inherited)
     for version, rel, pinned, expected in versions:
-        _safe_rel(rel, 'native manifest path')
+        _check_manifest_rel(rel, version, known)
         path = root / rel
-        if not path.is_file():
+        try:
+            st = os.lstat(path)
+        except FileNotFoundError:
             raise ProvenanceError('missing native manifest of %s: %s' % (version, rel))
+        try:
+            inside = path.resolve().relative_to(root) == PurePosixPath(rel)
+        except ValueError:
+            inside = False
+        if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode) or not inside:
+            raise ProvenanceError('native manifest of %s is not a regular file in the record: %s'
+                                  % (version, rel))
         if not HEX64.match(pinned) or _sha256(path) != pinned:
             raise ProvenanceError('native manifest of %s differs from the pinned value' % version)
         entries = parse_manifest(path.read_text(encoding='utf-8'))
@@ -211,14 +334,7 @@ def verify(root: Path, expected_bundle: int = EXPECTED_BUNDLE_FILES,
     inherited = {repo_path: digest for _, _, repo_path, digest in rows if _in_imported_dirs(repo_path)}
     native = verify_native(root, versions, inherited)
     covered = set(seen_targets) | set(native)
-    unmapped = []
-    for top in IMPORTED_DIRS:
-        for p in sorted((root / top).rglob('*')) if (root / top).is_dir() else []:
-            rel = p.relative_to(root).as_posix()
-            if '__pycache__' in p.relative_to(root).parts or p.is_dir():
-                continue
-            if rel not in covered and rel not in ALLOWED_UNMAPPED:
-                unmapped.append(rel)
+    unmapped = [rel for rel in record_files(root) if rel not in covered and rel not in ALLOWED_UNMAPPED]
     if unmapped:
         raise ProvenanceError('unmapped files in imported directories: %s' % ', '.join(unmapped[:5]))
     return {'rows': len(rows), 'bundle_rows': len(seen_bundle), 'manifest_entries': len(manifest),
@@ -228,18 +344,29 @@ def verify(root: Path, expected_bundle: int = EXPECTED_BUNDLE_FILES,
 
 def snapshot(root: Path, manifest_rel: str) -> str:
     """Manifest text of a native version: every file of the record except the repository notes,
-    __pycache__ and the manifest itself, sorted, in `sha256sum` format."""
+    __pycache__ and the manifest itself, sorted, in `sha256sum` format. Fails like the check does
+    on anything the record walk refuses (record_files)."""
     root = Path(root).resolve()
     lines = []
-    for top in IMPORTED_DIRS:
-        for p in sorted((root / top).rglob('*')):
-            rel = p.relative_to(root).as_posix()
-            if p.is_dir() or not _in_imported_dirs(rel) or rel in ALLOWED_UNMAPPED or rel == manifest_rel:
-                continue
-            if p.is_symlink() or not p.is_file():
-                raise ProvenanceError('not a regular file: %s' % rel)
-            lines.append('%s  %s\n' % (_sha256(p), rel))
+    for rel in record_files(root):
+        if rel in ALLOWED_UNMAPPED or rel == manifest_rel:
+            continue
+        _safe_rel(rel, 'record path')
+        lines.append('%s  %s\n' % (_sha256(root / rel), rel))
     return ''.join(sorted(lines, key=lambda l: l[66:]))
+
+
+def write_snapshot(root: Path, manifest_rel: str) -> str:
+    """Create the manifest of a new native version; never overwrite, only in evidence/manifests/."""
+    root = Path(root).resolve()
+    _check_manifest_rel(manifest_rel, 'the new version', ())
+    target = root / manifest_rel
+    if os.path.lexists(target):
+        raise ProvenanceError('refusing to overwrite an existing file: %s' % manifest_rel)
+    text = snapshot(root, manifest_rel)
+    with open(target, 'x', encoding='utf-8', newline='\n') as f:
+        f.write(text)
+    return text
 
 
 def main(argv=None) -> int:
@@ -251,9 +378,11 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     if args.snapshot:
         root = Path(args.root).resolve()
-        _safe_rel(args.snapshot, '--snapshot')
-        text = snapshot(root, args.snapshot)
-        (root / args.snapshot).write_text(text, encoding='utf-8', newline='\n')
+        try:
+            text = write_snapshot(root, args.snapshot)
+        except (ProvenanceError, OSError) as exc:
+            print('SNAPSHOT FAIL: %s' % exc)
+            return 1
         print('SNAPSHOT %s sha256 %s entries %d' % (args.snapshot, _sha256(root / args.snapshot),
                                                      text.count('\n')))
         return 0

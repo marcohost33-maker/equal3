@@ -57,6 +57,29 @@ v0.7.22 groups error there in 5 tests (`test_groups_builtin_sqlite_negative.log`
 | inherited files | every v0.7.22 file listed unchanged by `MANIFEST_V0723.sha256` (checked by `tools/verify_provenance.py`) |
 | legacy entry still red | 5 violations, equal to the recorded baseline of 2026-11-18 |
 
+## Review of the provenance checker before publication (2026-12-08)
+
+A second pass in this channel (an independent subagent given the code, not the conclusions; still
+the same channel, not the external review) attacked `tools/verify_provenance.py` as changed for
+ADR-005. Every finding was first written as a failing test (red on the reviewed code), then fixed.
+
+| finding | severity | effect on the reviewed code | now |
+|---|---|---|---|
+| symlinked directory in the record | P1 | `rglob` does not descend into it: a package planted as `research/x -> /elsewhere` was invisible | every symlink fails (`record_files`, `os.walk` without following links) |
+| any file under `__pycache__` exempt | P1 | an unchecked-hash pyc (PEP 552) runs instead of its verified source; any other file there passed too | only `*.pyc`, not unchecked-hash, not tracked by git; nothing else, no subdirectories |
+| unreadable directory | P1 | `rglob` swallows the `OSError`; its files were never looked at | fails (`cannot read`) |
+| aliased path spellings | P2 | `research//x.py` and `research/./x.py` were accepted as a second spelling of a file | only the normal form is accepted |
+| native manifest path | P2 | symlink, a path outside `evidence/manifests/` or a file already in the record were accepted | refused (regular file in `evidence/manifests/`, not part of the record) |
+| file names with line separators | P2 | `\u2028`, `\x85` or `\n` in a name broke the manifest line format | the walk and the snapshot fail on them |
+| `--snapshot` overwrote files | P2 | an existing file (a pinned manifest, a report) could be replaced | refuses an existing target and any target outside `evidence/manifests/` |
+| `REPORTED_IN` unchecked | P3 | a group name missing from `GROUPS` went unnoticed | tested |
+| wording of ADR-005 and the docstring | P3 | claimed checks for rules that only reviewers can check | corrected: items 2 and 5 are conventions, item 4 lists exactly what fails |
+
+The manifest `MANIFEST_V0723.sha256` was re-created after these fixes (the version was not yet
+published); no file of v0.7.22 and none of the adopted `eq3_*.py` modules changed. A run as
+UID 65534 on a copy owned by another user still reads the git index (`safe.directory` for the
+root only) and rejects a tracked pyc.
+
 ## Positive blind spots (looked for, not found, with the limit of the search)
 
 - The new modules do not change any v0.7.22 test result: the 12 inherited groups pass with their

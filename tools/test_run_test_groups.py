@@ -271,6 +271,9 @@ class GroupDefinitionTests(unittest.TestCase):
     def test_reported_total(self):
         self.assertEqual(sum(n for _, _, n in rtg.GROUPS), rtg.REPORTED_TOTAL)
 
+    def test_reported_in_names_existing_groups(self):
+        self.assertLessEqual(set(rtg.REPORTED_IN), {g[0] for g in rtg.GROUPS})
+
 
 class CiLockTests(unittest.TestCase):
     """tools/requirements-ci.lock must stay a valid hash lock of the imported pin."""
