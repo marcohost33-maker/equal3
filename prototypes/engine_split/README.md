@@ -37,7 +37,7 @@ Measured on 2026-11-26 (Linux, Python 3.13.18, SQLite 3.53.1; as root and as UID
 | `eq3_coordinator.py` | `anchor_protocol.CoordinatedStore`, `position_for_genesis` | same assessment codes and HOLD rules; commits through the capability |
 | `eq3_anchor_lab.py` | `anchor_protocol.MemoryCASAnchor` | volatile test double; **not** in the distribution, forbidden in the closure check |
 | `eq3_anchored_writer.py` | `anchored_writer_v0715.py` | built from `(engine, capability, anchor)`; same `dispatch` answers |
-| `eq3_wire.py` | `writer_service_v0714.py`: frame constants, reader, client | leaf; the service can import the anchored writer without a cycle |
+| `eq3_wire.py` | `writer_service_v0714.py`: frame constants, reader, client | leaf; the service can import the anchored writer without a cycle. Since 2026-12-04 (EQ3-RPC-01) the limits are total budgets on the monotonic clock instead of a timeout per recv: request header + body 4 s together, reply write 4 s as before, client connect + send + reply within one `timeout` in (0, 86400] s; a SET without a valid reply after sending raises `OutcomeUnknown`. Wire format unchanged |
 | `eq3_wal_gate.py` | `anchor_wire.sqlite_wal_reset_safe` | leaf; in the research tree this import closes the 6-module cycle |
 | `eq3_runtime_gate.py` | `runtime_gate_v0711.py` | byte-identical except two imports (pinned by a test) |
 | `eq3_runtime_evidence.py` | `runtime_evidence_v0710.py` | a built-in `_sqlite3` gives a classified HOLD instead of `AttributeError`; 11 changed lines, pinned |
@@ -48,10 +48,22 @@ Measured on 2026-11-26 (Linux, Python 3.13.18, SQLite 3.53.1; as root and as UID
 ## Tests
 
 ```sh
-python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_engine_split.py   # 33 tests (1 root-only)
+python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_engine_split.py   # 38 tests (3 root-only)
 python prototypes/engine_split/mutate_engine_split.py                                             # 25 hand mutants
 python prototypes/engine_split/bench_engine_split.py                                              # cost per SET, exploratory
+python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_wire_budget.py    # 31 tests (1 Linux-only), RPC budgets
 ```
+
+- **Wire budgets** (`test_wire_budget.py`, EQ3-RPC-01; imports only `eq3_wire`, so it also runs
+  on Windows): the seven cases of the cross-family candidate on a model clock, then own cases. A
+  slow peer that sends one byte every 0.5 s ends at the 4 s request budget on a real socketpair,
+  also when a slow header is followed by a slow body; a slow reply ends a client call at its
+  timeout; a SET that fails after sending is `OutcomeUnknown` (not a `WriterError`), a refused
+  connect is not; timeouts 0, negative, NaN, infinite and above 86400 s are refused before a
+  socket exists, 86400 is accepted; a slow but valid frame and an 8 MiB body pass.
+  `OutcomeUnknown` means: ask STATUS or repeat the SET with the same request id (the writer
+  answers a repeat from its receipt), never send the target under a new id. Not shown: a bound on
+  the time `dispatch` takes, a fair slot admission, throughput on slow hardware.
 
 - **LegacyBypass** (negative first): v0.7.22 commits without an anchor intent. The candidate
   refuses, each time before anything is written:
@@ -95,12 +107,21 @@ python prototypes/engine_split/bench_engine_split.py                            
   - The candidate `serve()` runs with a synthetic runtime approval, as the research test does.
   - A client dropped to UID 65534 gets `EXTERNAL_REVIEW_REQUIRED`, then `COMMITTED_PENDING_HOLD`.
   - UID 65533 gets no answer, and UID 65534 cannot read the key.
+- **ActivatedSocket** (added 2026-12-03 for ADR-003 item 3, see
+  [`prototypes/writer_os_policy`](../writer_os_policy/README.md)): `serve(listen_fd=...)` takes a
+  listening socket that root bound (systemd socket activation) instead of binding its own in a
+  directory the service UID owns, where a process of that UID could replace it.
+  `root_provisioned_socket` refuses a descriptor that is not a listening AF_UNIX stream socket at
+  the configured path, a socket that is not `root:<socket GID> 0660`, and a directory chain that is
+  not root-owned or is group/world-writable; it closes every refused descriptor, and `serve()`
+  closes an accepted one when start-up fails later. Two of the five tests need root.
 - **RuntimeEvidence** (negative first): the research inventory raises `AttributeError` on a
   built-in `_sqlite3`; the candidate HOLDs with `RuntimeEvidenceError`, also through the signed gate.
 - **Derivation**: the WAL gate equals the research function on 192 versions; the runtime gate is
   the research file with two imports changed; the runtime evidence differs in exactly 11 lines.
 
-Mutation run: **25 of 25 killed**. Since 2026-11-30 CI runs it in the non-root job as a gate
+Mutation run: **25 of 25 killed** (26 of 26 since 2026-12-03: M26, a refused activated socket
+stays open). Since 2026-11-30 CI runs it in the non-root job as a gate
 (about 1 min): a surviving mutant that is not recorded as equivalent fails the build, so later
 changes cannot weaken the tests without notice.
 

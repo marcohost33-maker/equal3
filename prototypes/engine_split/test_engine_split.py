@@ -11,6 +11,9 @@ Faults            anchor prepare / SQLite commit interruptions give the same HOL
 Compatibility     databases move between research StateStore and the engine in both directions
 Distribution      allowlist build: closure clean without baseline, legacy/lab not importable
 Service           serve() HOLDs without an anchor; the RPC handler reaches the anchored core
+ActivatedSocket   socket activation (ADR-003 item 3): the inherited socket must be a listening
+                  AF_UNIX socket at the configured path, root:socket-GID 0660, in a root-owned,
+                  not group/world-writable directory chain; a refused descriptor is closed
 """
 from __future__ import annotations
 
@@ -22,6 +25,7 @@ from pathlib import Path
 import shutil
 import socket
 import sqlite3
+import stat
 import struct
 import subprocess
 import sys
@@ -842,6 +846,107 @@ class Service(Tmp):
         self.assertEqual(self.exchange(core, status, writer_uid=os.geteuid())['assessment'],
                          'COMMITTED_PENDING_HOLD')
         self.assertIsNone(self.exchange(core, status, writer_uid=os.geteuid() + 1))  # other UID: no reply
+
+
+
+class ActivatedSocket(Tmp):
+    """root_provisioned_socket(): negative first; the positive case needs root (chown to 0)."""
+    GID = 4242
+
+    def listener(self, path, *, listen=True, kind=socket.SOCK_STREAM):
+        s = socket.socket(socket.AF_UNIX, kind)
+        s.bind(str(path))
+        if listen:
+            s.listen(4)
+        return s.detach()   # the descriptor now belongs to the code under test
+
+    def assertClosedOnRaise(self, fd, exc_type, message, fn, *args, **kw):
+        """assertRaises clears the traceback's frames, and garbage collection would then close a
+        leaked socket object; holding the exception keeps the frames' locals alive, so only an
+        explicit close passes."""
+        try:
+            fn(*args, **kw)
+        except exc_type as exc:
+            held = exc
+        else:
+            self.fail(f'{fn.__name__} did not raise')
+        self.assertRegex(str(held), message)
+        with self.assertRaises(OSError):   # closed on refusal, nothing leaks into the service
+            os.fstat(fd)
+        del held
+
+    def assertRefusedAndClosed(self, fd, path, message, gid=GID):
+        self.assertClosedOnRaise(fd, wire.WriterError, message, service.root_provisioned_socket, fd, path, gid)
+
+    def test_descriptor_must_be_an_inherited_socket(self):
+        for bad in (None, '3', 2, -1, True):
+            with self.assertRaisesRegex(wire.WriterError, 'descriptor required'):
+                service.root_provisioned_socket(bad, self.dir / 's', self.GID)
+        fd = os.open(self.dir, os.O_RDONLY)
+        self.addCleanup(os.close, fd)
+        with self.assertRaisesRegex(wire.WriterError, 'not a socket'):
+            service.root_provisioned_socket(fd, self.dir / 's', self.GID)
+
+    def test_socket_must_listen_on_the_configured_path(self):
+        self.assertRefusedAndClosed(self.listener(self.dir / 'a', listen=False), self.dir / 'a', 'listening')
+        self.assertRefusedAndClosed(self.listener(self.dir / 'b', listen=False, kind=socket.SOCK_DGRAM), self.dir / 'b',
+                                    'listening AF_UNIX stream')
+        self.assertRefusedAndClosed(self.listener(self.dir / 'c'), self.dir / 'other', 'configured path')
+
+    def test_socket_owned_by_the_service_uid_is_refused(self):
+        sock = self.dir / 's'
+        fd = self.listener(sock)
+        if os.geteuid() == 0:
+            os.chown(sock, 65534, self.GID)   # as a service that bound its own socket
+        os.chmod(sock, 0o660)
+        self.assertRefusedAndClosed(fd, sock, 'root-owned')
+
+    def test_root_bound_socket_in_a_root_directory_is_accepted_and_nothing_else(self):
+        if os.geteuid() != 0 or sys.platform != 'linux':
+            self.skipTest('requires Linux root (the socket and its directory must be root-owned)')
+        run = self.dir / 'run'; run.mkdir(); run.chmod(0o755)
+
+        def provisioned(name, *, mode=0o660, gid=self.GID):
+            path = run / name
+            fd = self.listener(path)
+            os.chown(path, 0, gid); os.chmod(path, mode)
+            return fd, path
+        fd, path = provisioned('ok')
+        accepted = service.root_provisioned_socket(fd, path, self.GID)
+        self.addCleanup(accepted.close)
+        self.assertEqual((accepted.fileno(), accepted.getsockname()), (fd, str(path)))
+        for name, kw, message in (('mode', {'mode': 0o666}, 'mode 0660'), ('gid', {'gid': 4343}, 'socket GID')):
+            fd, path = provisioned(name, **kw)
+            self.assertRefusedAndClosed(fd, path, message)
+        fd, path = provisioned('dir-writable')
+        run.chmod(0o775)
+        self.assertRefusedAndClosed(fd, path, 'group/world-writable')
+        run.chmod(0o755)
+        fd, path = provisioned('dir-owner')
+        os.chown(run, 65534, 0)
+        self.assertRefusedAndClosed(fd, path, 'directory chain must be root-owned')
+        os.chown(run, 0, 0)
+
+    def test_serve_closes_an_inherited_socket_it_refuses_to_start_with(self):
+        if os.geteuid() != 0 or sys.platform != 'linux':
+            self.skipTest('requires Linux root (serve() checks a root-owned socket first)')
+        self.dir.chmod(0o711)
+        priv = self.dir / 'private'; priv.mkdir(); priv.chmod(0o700)
+        db = priv / 'db.sqlite'
+        r_store.StateStore.create(db, key=KEY, initial=b'original', journal_mode='DELETE')
+        os.chmod(db, 0o600)
+        run = self.dir / 'run'; run.mkdir(); run.chmod(0o755)
+        sock = run / 's'
+        fd = self.listener(sock)
+        os.chown(sock, 0, self.GID); os.chmod(sock, 0o660)
+        engine = engine_mod.StateEngine(db, key=KEY)
+        anchor = lab.MemoryCASAnchor(c_coord.position_for_genesis(engine), reviewer_key=REVIEWER)
+        # the gate inputs do not exist: start-up fails after the socket check
+        self.assertClosedOnRaise(fd, OSError, 'missing', service.serve, sock, database_path=db,
+                                 key_file=priv / 'k', writer_uid=65534, socket_gid=self.GID,
+                                 policy_file=self.dir / 'missing', signature_file=self.dir / 'sig',
+                                 public_key_file=self.dir / 'pub', deployment_id='lab', listen_fd=fd,
+                                 _research_anchor=anchor)
 
 
 if __name__ == '__main__':

@@ -198,6 +198,20 @@ Recorded on 2026-10-26 when this repository was assembled (details in the commit
     ([verification/2026-11-26_engine-split](verification/2026-11-26_engine-split/README.md)).
   - A prototype next to the research tree: OS policy, an independent anchor and an external
     audit are open. No gate is closed.
+- **2026-12-03, OS-policy lab for the writer UID** ([prototypes/writer_os_policy](prototypes/writer_os_policy/README.md), ADR-003 item 3):
+  - A process with the writer's exact UID, GID and groups commits without an anchor intent under
+    the research fixture.
+  - Under the hardened policy every route is refused, also during the writer's start-up:
+    - a root `0700` boundary with a private mount namespace (systemd `DynamicUser=`);
+    - a writer that is non-dumpable from `execve` (execute-only interpreter copy);
+    - a socket bound by root (socket activation);
+    - `no_new_privs` (bounds a compromised writer only).
+  - Each measure is needed. The systemd units run in the CI root lane.
+  - A review of the first version found a start-up window and a replaceable socket; both are
+    reproduced as tests and closed.
+  - Signals stay open. 21 tests
+    ([verification/2026-12-03_writer-os-policy](verification/2026-12-03_writer-os-policy/README.md)).
+  - A lab: no research round, no gate closed.
 - **2026-10-27, history scaling** ([verification/2026-10-27_history-scaling](verification/2026-10-27_history-scaling/README.md)):
   at 100k entries an anchor operation takes about 0.9 s (HOLD one row above the cap) and an
   authenticated read about 1.7 s; proposal in [docs/ADR-002](docs/ADR-002_checkpointed-audit-log.md).
@@ -226,7 +240,7 @@ evidence/
   manifests/         MANIFEST_V0722.sha256, historical manifests, PATH_MAPPING.tsv
 verification/        later re-runs and measurements of the imported tree (not part of the import)
 prototypes/          design prototypes outside any research version (merkle_audit_log, witness_lab,
-                     engine_split; ADR-002/003)
+                     engine_split, writer_os_policy; ADR-002/003)
 docs/                audit history, roadmap, threat model, ADR, path mapping
 tools/               verify_provenance.py, run_test_groups.py (+ tests), requirements-ci.lock
 ```
