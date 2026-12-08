@@ -62,8 +62,9 @@ when no bundle exists.
   It detects drift and later edits, nothing more; authenticity needs a signature or an external
   copy (finding NR-08, unchanged). The review bundle placed in 007acc2 for the external review is
   such a copy, outside this repository.
-- **Stacked work waits.** Open PRs that change `prototypes/` (PR #5, PR #6) do not touch the
-  record; they become part of a later native version (v0.7.24) after they are merged.
+- **Stacked work waits.** Work that changes only `prototypes/` (the OS-policy lab of PR #5 and the
+  witnessed floor of PR #6, both merged after v0.7.23 was built) does not touch the record; it
+  becomes part of a later native version (v0.7.24).
 - The prototypes stay in `prototypes/` as the history of each decision; their tests keep running
   in CI. A native version copies what it adopts and records the byte identity at adoption time.
 

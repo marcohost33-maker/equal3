@@ -1,0 +1,63 @@
+# Equal3 writer, deployment shape of the ADR-003 item 3 OS policy.
+# Prototype, NOT operated, release decision NO-GO. No production entry point exists: the candidate
+# serve() HOLDs without an independent anchor (roadmap P0-3), so ExecStart names a placeholder.
+# The lab renders a copy of this file and of eq3-writer.socket (lab ExecStart, unique names) and
+# runs the writer from it where systemd is PID 1: prototypes/writer_os_policy/test_writer_os_policy.py.
+#
+# What the same-UID boundary rests on (the lab shows which route each one closes):
+#   DynamicUser=yes + StateDirectory=   state under /var/lib/private (root, 0700); a process of the
+#                                       same UID reaches it by path only through the writer's
+#                                       mount namespace, i.e. through /proc/<pid>/root
+#   /opt/eq3/writer/bin/python3         a root:root 0711 copy of the interpreter (with pyvenv.cfg):
+#                                       the service UID cannot read it, so the kernel starts the
+#                                       writer non-dumpable and /proc/<pid>/* stays closed from
+#                                       execve on (needs fs.suid_dumpable != 1; the writer checks)
+#   eq3-writer.socket                   root binds the socket; the writer gets only the descriptor
+# NoNewPrivileges=yes limits what code inside a compromised writer can gain; it does nothing against
+# a separate process. systemd also implies it from SystemCallFilter= and the Restrict* settings
+# below; it is stated so that the intent survives an edit of those. The rest narrows a compromised
+# writer and is not needed for the same-UID boundary.
+
+[Unit]
+Description=Equal3 writer (research prototype, release NO-GO)
+Documentation=https://github.com/marcohost33-maker/equal3/blob/main/docs/ADR-003_production-surface-legacy-bypass.md
+Requires=eq3-writer.socket
+After=eq3-writer.socket
+
+[Service]
+Type=simple
+ExecStart=/opt/eq3/writer/bin/python3 -I -B /opt/eq3/writer/eq3_writer_main.py
+DynamicUser=yes
+StateDirectory=eq3-writer
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+PrivateUsers=no
+ProtectProc=invisible
+ProcSubset=pid
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@resources
+SystemCallErrorNumber=EPERM
+IPAddressDeny=any
+DevicePolicy=closed
+KeyringMode=private

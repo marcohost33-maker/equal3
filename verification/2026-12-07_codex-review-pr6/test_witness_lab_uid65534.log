@@ -1,0 +1,48 @@
+test_age_and_future_bounds_are_inclusive (prototypes.witness_lab.test_witness_lab.CosignatureFreshness.test_age_and_future_bounds_are_inclusive) ... ok
+test_freshness_does_not_replace_the_other_checks (prototypes.witness_lab.test_witness_lab.CosignatureFreshness.test_freshness_does_not_replace_the_other_checks) ... ok
+test_freshness_policy_values_are_validated (prototypes.witness_lab.test_witness_lab.CosignatureFreshness.test_freshness_policy_values_are_validated) ... ok
+test_missing_cosignatures_are_not_reported_as_stale (prototypes.witness_lab.test_witness_lab.CosignatureFreshness.test_missing_cosignatures_are_not_reported_as_stale) ... ok
+test_only_fresh_cosignatures_count_towards_the_quorum (prototypes.witness_lab.test_witness_lab.CosignatureFreshness.test_only_fresh_cosignatures_count_towards_the_quorum) ... ok
+test_refreshed_cosignature_counts_in_any_order (prototypes.witness_lab.test_witness_lab.CosignatureFreshness.test_refreshed_cosignature_counts_in_any_order) ... ok
+test_replayed_old_checkpoint_is_rejected_by_a_rolled_back_client (prototypes.witness_lab.test_witness_lab.CosignatureFreshness.test_replayed_old_checkpoint_is_rejected_by_a_rolled_back_client) ... ok
+test_every_response_closes_the_connection (prototypes.witness_lab.test_witness_lab.HttpConnectionClose.test_every_response_closes_the_connection) ... ok
+test_malformed_request_line_is_answered_once_and_closed (prototypes.witness_lab.test_witness_lab.HttpConnectionClose.test_malformed_request_line_is_answered_once_and_closed) ... ok
+test_positive_control_the_canary_is_served_on_its_own (prototypes.witness_lab.test_witness_lab.HttpConnectionClose.test_positive_control_the_canary_is_served_on_its_own) ... ok
+test_content_length_must_be_ascii_digits (prototypes.witness_lab.test_witness_lab.HttpFraming.test_content_length_must_be_ascii_digits) ... ok
+test_duplicate_or_list_content_length_rejected (prototypes.witness_lab.test_witness_lab.HttpFraming.test_duplicate_or_list_content_length_rejected) ... ok
+test_empty_body_rejected (prototypes.witness_lab.test_witness_lab.HttpFraming.test_empty_body_rejected) ... ok
+test_http11_error_without_reading_the_body_closes_the_connection (prototypes.witness_lab.test_witness_lab.HttpFraming.test_http11_error_without_reading_the_body_closes_the_connection) ... ok
+test_http11_pipelined_well_formed_requests_get_one_answer (prototypes.witness_lab.test_witness_lab.HttpFraming.test_http11_pipelined_well_formed_requests_get_one_answer) ... ok
+test_missing_content_length_rejected (prototypes.witness_lab.test_witness_lab.HttpFraming.test_missing_content_length_rejected) ... ok
+test_oversized_body_rejected_before_reading (prototypes.witness_lab.test_witness_lab.HttpFraming.test_oversized_body_rejected_before_reading) ... ok
+test_stalled_body_times_out (prototypes.witness_lab.test_witness_lab.HttpFraming.test_stalled_body_times_out) ... ok
+test_transfer_encoding_rejected (prototypes.witness_lab.test_witness_lab.HttpFraming.test_transfer_encoding_rejected) ... ok
+test_truncated_body_never_reaches_the_witness (prototypes.witness_lab.test_witness_lab.HttpFraming.test_truncated_body_never_reaches_the_witness) ... ok
+test_well_formed_body_reaches_the_witness (prototypes.witness_lab.test_witness_lab.HttpFraming.test_well_formed_body_reaches_the_witness) ... ok
+test_separate_process_over_http (prototypes.witness_lab.test_witness_lab.HttpWitnessProcess.test_separate_process_over_http) ... ok
+test_client_that_saw_the_newer_checkpoint_rejects_the_fork (prototypes.witness_lab.test_witness_lab.JointRollbackLab.test_client_that_saw_the_newer_checkpoint_rejects_the_fork) ... ok
+test_compromised_witness_needs_quorum (prototypes.witness_lab.test_witness_lab.JointRollbackLab.test_compromised_witness_needs_quorum) ... ok
+test_fork_cannot_be_extended_past_the_witnessed_size (prototypes.witness_lab.test_witness_lab.JointRollbackLab.test_fork_cannot_be_extended_past_the_witnessed_size) ... ok
+test_joint_rollback_is_invisible_locally_and_caught_externally (prototypes.witness_lab.test_witness_lab.JointRollbackLab.test_joint_rollback_is_invisible_locally_and_caught_externally) ... ok
+test_checkpoint_spec_example_text (prototypes.witness_lab.test_witness_lab.NoteFormat.test_checkpoint_spec_example_text) ... ok
+test_cosignature_binds_timestamp_and_text (prototypes.witness_lab.test_witness_lab.NoteFormat.test_cosignature_binds_timestamp_and_text) ... ok
+test_signed_note_spec_example (prototypes.witness_lab.test_witness_lab.NoteFormat.test_signed_note_spec_example) ... ok
+test_spec_example_tampered_text_fails (prototypes.witness_lab.test_witness_lab.NoteFormat.test_spec_example_tampered_text_fails) ... ok
+test_strict_parsing (prototypes.witness_lab.test_witness_lab.NoteFormat.test_strict_parsing) ... ok
+test_unknown_keys_ignored_known_failure_rejects (prototypes.witness_lab.test_witness_lab.NoteFormat.test_unknown_keys_ignored_known_failure_rejects) ... ok
+test_vkey_roundtrip_with_plus_in_base64 (prototypes.witness_lab.test_witness_lab.NoteFormat.test_vkey_roundtrip_with_plus_in_base64) ... ok
+test_concurrent_requests_cannot_roll_back (prototypes.witness_lab.test_witness_lab.WitnessProtocol.test_concurrent_requests_cannot_roll_back) ... ok
+test_cosignature_time_is_taken_before_a_larger_checkpoint_can_be_persisted (prototypes.witness_lab.test_witness_lab.WitnessProtocol.test_cosignature_time_is_taken_before_a_larger_checkpoint_can_be_persisted) ... ok
+test_distinct_log_signatures_must_leave_one_slot (prototypes.witness_lab.test_witness_lab.WitnessProtocol.test_distinct_log_signatures_must_leave_one_slot) ... ok
+test_first_checkpoint_then_growth (prototypes.witness_lab.test_witness_lab.WitnessProtocol.test_first_checkpoint_then_growth) ... ok
+test_misbehaviour_evidence_is_kept (prototypes.witness_lab.test_witness_lab.WitnessProtocol.test_misbehaviour_evidence_is_kept) ... ok
+test_repeated_log_signature_leaves_room_for_cosignature (prototypes.witness_lab.test_witness_lab.WitnessProtocol.test_repeated_log_signature_leaves_room_for_cosignature) ... ok
+test_same_size_different_root_and_nonempty_proof_at_zero (prototypes.witness_lab.test_witness_lab.WitnessProtocol.test_same_size_different_root_and_nonempty_proof_at_zero) ... ok
+test_state_survives_restart (prototypes.witness_lab.test_witness_lab.WitnessProtocol.test_state_survives_restart) ... ok
+test_status_codes (prototypes.witness_lab.test_witness_lab.WitnessProtocol.test_status_codes) ... ok
+test_stored_note_keeps_only_verified_log_signatures (prototypes.witness_lab.test_witness_lab.WitnessProtocol.test_stored_note_keeps_only_verified_log_signatures) ... ok
+
+----------------------------------------------------------------------
+Ran 43 tests in 10.942s
+
+OK

@@ -18,7 +18,7 @@ independent threat model is itself an open gate (G6).
 
 | No. | Finding / attack | Consequence | Status (v0.7.21) |
 |---|---|---|---|
-| NR-01 | store, anchor and commit witness are rolled back together | any older valid position is accepted again | P0 open |
+| NR-01 | store, anchor and commit witness are rolled back together | any older valid position is accepted again | P0 open (2026-12-03 prototype outside the research rounds: a witnessed floor holds on it, also against replayed cosignatures, assuming correct clocks (NR-09) and witnesses that timestamp atomically with their state (tlog-cosignature; the lab witness did not until 2026-12-07), [ADR-004](ADR-004_witnessed-floor.md)) |
 | NR-02 | directly importable legacy writer/coordinator paths | witness gate can be bypassed | P0 open |
 | NR-03 | signed commit observation is only point-in-time | later DB rollback / TOCTOU possible | P0 open |
 | NR-04 | evidence that expired before the CAS | commit floor advanced after the deadline | fixed locally in v0.7.21 |
@@ -62,6 +62,13 @@ up to 8 MiB, EQ-P2-10 pixel codecs not implemented. Later rounds addressed parts
 
 - Production data, personal data, health data (all rounds: synthetic data only).
 - Root / same-UID attackers, host compromise, NFS, path TOCTOU (v0.7.3 audit G-07).
+  2026-12-03, outside the research rounds: a lab measured the same-UID case for the ADR-003
+  candidate ([prototypes/writer_os_policy](../prototypes/writer_os_policy/README.md)).
+  - Under the research fixture a same-UID process commits without an anchor intent.
+  - Under a root `0700` boundary with a private mount namespace, a writer that is non-dumpable
+    from `execve` and a root-bound socket, it cannot reach the state or impersonate the writer,
+    also when it races the writer's start; it can still signal the writer.
+  - Root and host compromise stay out of scope.
 - Physical power loss, torn sectors, untrusted SQLite files, independent external attestation
   (v0.7.3 audit NR-04).
 - Confidentiality at rest: store, WAL/journal, snapshots and backups are plaintext

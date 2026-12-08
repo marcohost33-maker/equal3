@@ -1,0 +1,15 @@
+# CI run 47210933959, job 144627978839 (root lane), head ea8a53f; copied from the job log, timestamps removed
+today                                    legacy_commit=True socket_rename=True proc_root=True fd_dir_owner=60123
+first_design                             legacy_commit=False socket_rename=True proc_root=False fd_dir_owner=0
+first_design_start_up_race               attempts=1 fd_dir_owner_at_first_sight=60123 dirfd=True legacy_commit=True
+hardened                                 legacy_commit=False socket_rename=False proc_root=False fd_dir_owner=0
+hardened_start_up_race                   attempts=3 fd_dir_owner_at_first_sight=0 dirfd=False legacy_commit=None
+ablate_boundary                          legacy_commit=True socket_rename=False proc_root=False fd_dir_owner=0
+ablate_dumpable                          legacy_commit=True socket_rename=False proc_root=True fd_dir_owner=60123
+ablate_root_socket                       legacy_commit=False socket_rename=True proc_root=False fd_dir_owner=0
+ablate_no_new_privs_compromised_exec     compromised_euid=0
+hardened_compromised_exec                compromised_euid=60123
+tripwire_no_new_privs                    started=False exit=3 state_dir=[]
+tripwire_dumpable_at_start               started=False exit=3 state_dir=[]
+systemd_negative_control                 legacy_commit=True socket_rename=False proc_root=True fd_dir_owner=61361
+systemd_hardened                         legacy_commit=False socket_rename=False proc_root=False fd_dir_owner=0
