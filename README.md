@@ -246,7 +246,7 @@ Recorded on 2026-10-26 when this repository was assembled (details in the commit
 - **2026-12-22, research v0.7.24** ([reports/readmes/README_V0724.md](reports/readmes/README_V0724.md),
   evidence in `evidence/v0.7.24/`): OS policy and witnessed floor in one writer. 16 groups, 740/740 as
   root without skips, 740 as UID 65534 with 26 root-only skips; 157 of 157 mutants killed. Two passes
-  against the first form found 15 faults, all fixed before publication
+  against the first form found 15 faults: 14 fixed before publication, one (availability) documented
   ([verification/2026-12-22_critical-recheck](verification/2026-12-22_critical-recheck/README.md)).
   Self-audit; the external review is open.
 - **2026-10-27, history scaling** ([verification/2026-10-27_history-scaling](verification/2026-10-27_history-scaling/README.md)):
