@@ -343,7 +343,7 @@ jobs:
       - name: Stage world-readable tree and venv
         run: |
           sudo install -d -m 0755 /srv/equal3
-          sudo cp -r research /srv/equal3/
+          sudo cp -r research tools /srv/equal3/
           sudo env "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" "$(command -v python)" -m venv /srv/eq3venv
           sudo env "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" /srv/eq3venv/bin/python -m pip install --require-hashes --only-binary :all: -r tools/requirements-ci.lock
           sudo chmod -R a+rX /srv/equal3 /srv/eq3venv
