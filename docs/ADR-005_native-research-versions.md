@@ -1,6 +1,6 @@
 # ADR-005: Research versions produced in this repository (native versions), starting with v0.7.23
 
-- Status: **accepted for v0.7.23** (2026-12-08). Release decision unchanged: **NO-GO**.
+- Status: **accepted for v0.7.23** (2026-12-08), applied to v0.7.24 (2026-12-22). Release decision unchanged: **NO-GO**.
 - Context: CONTRIBUTING rule 1 ("imported files are never edited in place; a research change becomes
   a new version with its own manifest, evidence and audit, added next to the existing ones"),
   ADR-002/003/004 (each defers adoption to such a round), [ADR-001](ADR-001_research-publication-without-release.md).

@@ -16,12 +16,25 @@ budgets on the monotonic clock, independent of how the peer fragments the bytes:
   - a SET whose frame may have reached the writer and that got no valid reply raises
     OutcomeUnknown, never an error that reads as "refused" or "not committed".
 The wire format is unchanged; read_exact without a deadline behaves as before.
+
+Second change (finding EQ3-R7-01, cross-family review 2026-12-08): the client checked only that a
+reply is a JSON object with a boolean `ok`. check_reply() now holds it to the writer's contract:
+  - a SET success names this request id, SHA-256 of this target, a version >= 1 and
+    already_committed, and nothing else; a STATUS success names version, digest and size;
+  - a SET HOLD names this request id. The service answers an unbound {'ok': false, 'error': 'HOLD'}
+    for any exception, also for one raised after the commit, so for a SET it is OutcomeUnknown;
+  - replies are strict ASCII JSON without constants, floats or duplicate keys.
+A bound HOLD is not proof that nothing was committed (EXTERNAL_REVIEW_REQUIRED says the opposite).
+These checks bind a reply to the request; they do not authenticate the writer. That is the
+socket's job (root-provisioned path, peer UID), and a writer that lies consistently passes.
 """
 from __future__ import annotations
 
 from contextlib import closing
+import hashlib
 import json
 import math
+import re
 import socket
 import struct
 import time
@@ -37,7 +50,12 @@ MAX_REQUEST = MAX_STORED_STATE
 ZERO_REQUEST = bytes(16)
 REQUEST_BUDGET = 4          # seconds for header + body of one request, in total (was: per recv)
 REPLY_BUDGET = 4            # seconds for writing the reply (unchanged value)
+DEFAULT_CLIENT_TIMEOUT = 30  # seconds
 MAX_CLIENT_TIMEOUT = 86400  # seconds; a larger, infinite or NaN client timeout is refused
+MAX_VERSION = (1 << 63) - 1  # versions are SQLite integers
+HEX_DIGEST = re.compile(r'[0-9a-f]{64}')
+STATUS_RECEIPT = frozenset(('ok', 'version', 'digest', 'bytes'))
+SET_RECEIPT = frozenset(('ok', 'version', 'digest', 'request_id', 'already_committed'))
 
 
 class WriterError(ValueError):
@@ -47,29 +65,35 @@ class WriterError(ValueError):
 class OutcomeUnknown(TimeoutError):
     """A SET frame may have reached the writer, but no complete valid reply came back.
 
-    The write may or may not be committed; this is never a refusal. Recover by asking STATUS
-    or by sending the same target again under the SAME request_id (the writer answers a repeat
-    from the receipt and does not commit twice), never under a new request id. client_request
+    The write may or may not be committed, or may still be waiting in the writer and commit later;
+    this is never a refusal. Recover by sending the same target again under the SAME request_id (the
+    writer answers a repeat from the receipt and does not commit twice), never under a new request
+    id. STATUS does not settle it: an old version may only mean "not yet". client_request
     does not retry by itself. A TimeoutError, so callers that caught the old per-recv timeout
     still catch it; deliberately not a WriterError, which callers may read as a refusal."""
 
     def __init__(self, request_id: bytes):
-        super().__init__('SET outcome unknown: ask STATUS or repeat with the same request_id')
+        super().__init__('SET outcome unknown: repeat with the same request_id')
         self.request_id = request_id
+
+
+def _check_deadline(deadline):
+    """Seconds left until the monotonic deadline; TimeoutError if there are none."""
+    remaining = deadline - time.monotonic()
+    if not remaining > 0:
+        raise TimeoutError('I/O budget exhausted')
+    return remaining
 
 
 def _arm(sock, deadline):
     """Give the next socket operation only the time left until the monotonic deadline."""
-    remaining = deadline - time.monotonic()
-    if not remaining > 0:
-        raise TimeoutError('I/O budget exhausted')
-    sock.settimeout(remaining)
+    sock.settimeout(_check_deadline(deadline))
 
 
 def read_exact(sock: socket.socket, count: int, *, deadline=None) -> bytes:
     """Exactly `count` bytes. With `deadline` (a time.monotonic() value) the whole read ends by
-    then, however the peer fragments the bytes; without it each recv only has the socket's own
-    timeout, as before."""
+    then, however the peer fragments the bytes, or raises TimeoutError, also when the last recv
+    returned late; without it each recv only has the socket's own timeout, as before."""
     if deadline is not None and (type(deadline) not in (int, float) or not math.isfinite(deadline)):
         raise WriterError('deadline must be a finite time.monotonic() value')
     result = bytearray()
@@ -80,6 +104,8 @@ def read_exact(sock: socket.socket, count: int, *, deadline=None) -> bytes:
         if not part:
             raise WriterError('incomplete frame')
         result.extend(part)
+    if deadline is not None:
+        _check_deadline(deadline)
     return bytes(result)
 
 
@@ -108,30 +134,96 @@ def read_request(sock):
         sock.settimeout(REPLY_BUDGET)
 
 
+def _unique(pairs):
+    d = {}
+    for k, v in pairs:
+        if k in d:
+            raise WriterError('duplicate JSON response')
+        d[k] = v
+    return d
+
+
+def _not_in_protocol(literal):
+    raise WriterError('JSON response with a constant or a float')
+
+
 def _read_reply(s, deadline):
     size = struct.unpack('>I', read_exact(s, 4, deadline=deadline))[0]
     if size < 2 or size > MAX_REPLY:
         raise WriterError('invalid reply length')
-
-    def unique(pairs):
-        d = {}
-        for k, v in pairs:
-            if k in d:
-                raise WriterError('duplicate JSON response')
-            d[k] = v
-        return d
-    data = json.loads(read_exact(s, size, deadline=deadline), object_pairs_hook=unique)
+    raw = read_exact(s, size, deadline=deadline)
+    try:
+        # decoded here, because json.loads(bytes) would also accept UTF-8, UTF-16 and UTF-32
+        data = json.loads(raw.decode('ascii'), object_pairs_hook=_unique,
+                          parse_constant=_not_in_protocol, parse_float=_not_in_protocol)
+    except WriterError:
+        raise
+    except (ValueError, RecursionError) as exc:
+        raise WriterError('reply is not strict JSON') from exc
     if type(data) is not dict or type(data.get('ok')) is not bool:
         raise WriterError('invalid reply schema')
     return data
 
 
-def client_request(socket_path, *, op, request_id=ZERO_REQUEST, target=b'', timeout=5):
+def _is_version(value, minimum=0):
+    return type(value) is int and minimum <= value <= MAX_VERSION
+
+
+def _is_digest(value):
+    return type(value) is str and HEX_DIGEST.fullmatch(value) is not None
+
+
+def _check_success(data, op, request_id, target):
+    if op == SET:
+        if (data.keys() != SET_RECEIPT or data['request_id'] != request_id.hex()
+                or data['digest'] != hashlib.sha256(target).hexdigest()
+                or data['already_committed'] is not True or not _is_version(data['version'], 1)):
+            raise WriterError('SET success is no receipt for this request and target')
+    elif (data.keys() != STATUS_RECEIPT or not _is_version(data['version']) or not _is_digest(data['digest'])
+            or type(data['bytes']) is not int or not 0 <= data['bytes'] <= MAX_REQUEST):
+        raise WriterError('invalid STATUS receipt')
+
+
+def _check_hold(data, op, request_id):
+    """The reasons are closed, the assessment codes and further fields are not: a wrapping core
+    (the witnessed writer) adds its own, and a HOLD never grants anything."""
+    reason = data.get('error')
+    if reason not in ('HOLD', 'EXTERNAL_REVIEW_REQUIRED') or 'already_committed' in data:
+        raise WriterError('invalid HOLD reason')
+    if op == SET and 'request_id' not in data:
+        raise WriterError('SET HOLD is not bound to this request')
+    if data.get('request_id', request_id.hex()) != request_id.hex():
+        raise WriterError('HOLD names another request')
+    if op == STATUS and data == {'ok': False, 'error': 'HOLD'}:
+        return                      # the service's answer to an exception; a STATUS changes nothing
+    code = data.get('assessment')
+    if type(code) is not str or not code or not _is_version(data.get('anchored_version')):
+        raise WriterError('invalid HOLD metadata')
+    if reason == 'EXTERNAL_REVIEW_REQUIRED' and (op != SET or code != 'COMMITTED_PENDING_HOLD'):
+        raise WriterError('invalid pending-review reply')
+
+
+def check_reply(data, op, request_id, target):
+    """Return `data` if it is a reply to exactly this request (EQ3-R7-01), else raise WriterError."""
+    if data['ok']:
+        _check_success(data, op, request_id, target)
+    else:
+        _check_hold(data, op, request_id)
+    return data
+
+
+def client_request(socket_path, *, op, request_id=ZERO_REQUEST, target=b'', timeout=DEFAULT_CLIENT_TIMEOUT):
     """One call; connect, send and the whole reply end within `timeout` seconds (monotonic).
 
     For SET, every failure from the moment the frame is handed to the socket raises
     OutcomeUnknown (the writer may have committed). Any other exception means the frame was
-    not completely sent, so the writer cannot have read it."""
+    not completely sent, so the writer cannot have read it. A returned dict has passed
+    check_reply(). OutcomeUnknown can repeat: a request id already bound to another target is
+    answered with an unbound HOLD every time, so retry a bounded number of times, then stop and have
+    it reviewed.
+
+    The default timeout leaves room for a witnessed writer: queue, floor round and release wait
+    (2 * max_skew + 1 seconds) all happen before the reply. Pass more for a larger max_skew."""
     if type(request_id) is not bytes or len(request_id) != 16:
         raise WriterError('bad request_id')
     if op not in (SET, STATUS) or type(target) is not bytes or len(target) > MAX_REQUEST:
@@ -150,7 +242,9 @@ def client_request(socket_path, *, op, request_id=ZERO_REQUEST, target=b'', time
         _arm(s, deadline)
         try:
             s.sendall(frame)
-            return _read_reply(s, deadline)
+            reply = check_reply(_read_reply(s, deadline), op, request_id, target)
+            _check_deadline(deadline)       # an answer that is checked too late is no answer
+            return reply
         except Exception as exc:
             if op == SET:
                 raise OutcomeUnknown(request_id) from exc

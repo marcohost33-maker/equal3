@@ -19,6 +19,7 @@ It prints "LISTENING <port> <witness vkey>" once ready.
 from __future__ import annotations
 
 import argparse
+import os
 import hashlib
 import re
 import sys
@@ -122,14 +123,18 @@ def main(argv=None) -> int:
     ap.add_argument('--name', required=True)
     ap.add_argument('--witness-key-file', required=True, help='32-byte raw Ed25519 private key')
     ap.add_argument('--log-vkey', action='append', required=True)
+    ap.add_argument('--init', action='store_true',
+                    help='set up a new, empty state; refused when --db exists. Without it the state must exist')
     args = ap.parse_args(argv)
+    if args.init and os.path.lexists(args.db):
+        ap.error('--init: %s exists already' % args.db)
     key = Ed25519PrivateKey.from_private_bytes(Path(args.witness_key_file).read_bytes())
     signer = n.Signer(args.name, n.TYPE_COSIGNATURE_V1, key)
     trusted = {}
     for vkey in args.log_vkey:
         v = n.Verifier.from_vkey(vkey)
         trusted.setdefault(v.name, []).append(v)
-    witness = Witness(args.db, signer, trusted)
+    witness = Witness(args.db, signer, trusted, create=args.init)
     server = ThreadingHTTPServer(('127.0.0.1', args.port), make_handler(witness))
     print('LISTENING %d %s' % (server.server_address[1], signer.verifier.vkey()), flush=True)
     try:

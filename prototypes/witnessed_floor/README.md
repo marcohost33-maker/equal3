@@ -89,8 +89,8 @@ one lagging witness would reach q.
 | `eq3_witness_floor.py` | `WitnessFloor` (client of tlog-witness), `quorum_is_safe`, `HttpTransport` |
 | `eq3_witnessed_writer.py` | `WitnessedWriterCore`: floor gate, reply and base binding |
 | `floor_lab.py` | test doubles: in-process transport with the routes of `http_witness.py`, an adversarial network (block, record and replay, hooks), a settable clock whose `sleep()` advances it; never in the writer path |
-| `test_witnessed_floor.py` | 52 tests, below |
-| `mutate_witnessed_floor.py` | 50 hand mutants (five of them in the lab witness and note parser the tests use); the unmutated copy must pass first |
+| `test_witnessed_floor.py` | 86 tests, below |
+| `mutate_witnessed_floor.py` | 76 hand mutants (five of them in the lab witness and note parser the tests use); the unmutated copy must pass first |
 | `bench_witnessed_floor.py` | exploratory cost per STATUS and per SET cycle |
 
 `prototypes/engine_split/eq3_engine.py` gained one read-only method, `verified_history()`; the
@@ -99,8 +99,8 @@ candidate's tests pin it in the reviewed public surface (33 tests, 25 of 25 muta
 ## Tests
 
 ```sh
-python -B -W error::ResourceWarning -m unittest -v prototypes/witnessed_floor/test_witnessed_floor.py   # 52 tests
-python prototypes/witnessed_floor/mutate_witnessed_floor.py                                             # 50 hand mutants
+python -B -W error::ResourceWarning -m unittest -v prototypes/witnessed_floor/test_witnessed_floor.py   # 86 tests
+python prototypes/witnessed_floor/mutate_witnessed_floor.py                                             # 76 hand mutants
 python prototypes/witnessed_floor/bench_witnessed_floor.py                                              # exploratory
 ```
 
@@ -184,7 +184,22 @@ python prototypes/witnessed_floor/bench_witnessed_floor.py                      
   HTTP/1.0 body; 0.3 s), in a TLS body behind a synthetic self-signed certificate (0.5 s), and in
   the TLS handshake (CPython bounds one handshake call by itself as well).
 
-**Mutation run: 50 of 50 killed**:
+- **HttpBudget** (EQ3-R7-02, 14 cases red on `ed31806`): the request deadline is absolute.
+  - A reply that ends after it is dropped, also when the timer thread fires late or not at all.
+  - A name lookup that hangs is cut off; it runs in one daemon thread that is not started again
+    while it hangs. `getaddrinfo` has no timeout of its own.
+  - Several addresses share the remaining time (`create_connection` applies its timeout to each).
+  - Zero, negative, NaN, infinite, boolean and oversized timeouts are refused at construction.
+- **UnixRelay**, **RelayedWitnesses**: `HttpTransport(unix_socket=...)` sends the same requests
+  through a local relay. No name lookup, no TCP connect; the TLS check stays end to end (the relay
+  sees no plaintext, and a relay to the wrong host fails the certificate check); all HttpDeadline
+  cases and the rollback evidence over HTTP run again through the relay. The relay under the real
+  writer unit is tested in [`writer_os_policy`](../writer_os_policy/README.md).
+
+The lab checks every reply of every core with the client's own `check_reply`, so the floor cannot
+send a form that the client refuses.
+
+**Mutation run: 76 of 76 killed** (61 up to 2026-12-22, W62 to W76 from the recheck of that day):
 - quorum bound, duplicates, co-located witnesses;
 - evidence rules, cosignature verification and key-ID matching;
 - the request-bound freshness window, including the first design's maximum age (W34);
@@ -192,6 +207,8 @@ python prototypes/witnessed_floor/bench_witnessed_floor.py                      
 - from the Codex review: the lab witness signing after its COMMIT (W46), the decimal converted
   before its length check (W47), sockets not held (W48), the TLS socket not held (W49), the
   deadline cutting only the connection's socket, i.e. the design of `4bfcfa8` (W50);
+- from the R7 review: timeout validation, the absolute deadline, name lookup, address share, error
+  type (W51 to W58); the relay (W59 to W61);
 - catch-up proof, 409 parsing, origin and store binding;
 - reply and base binding, including "exactly one leaf" (W33);
 - MATCH-only witnessing, leaf encoding, history checks.
@@ -212,8 +229,27 @@ acknowledged SET.
 
 The O(n) part is the log derivation from the full history (P1, ADR-002). The witnesses are asked
 one after the other, so over a network the round trip time adds up N times; the HTTP deadline
-bounds a round at N × timeout, plus name resolution and TCP connect, which only the socket timeout
-bounds.
+bounds a round at N × timeout (name lookup and connect included since 2026-12-22; up to three
+requests per witness when it lags or disagrees).
+
+**Client timeout.** `client_request` waits 5 s by default. A SET that is acknowledged on a new
+checkpoint waits for the witness round plus the release wait, 2 · `max_skew` + 1 s = 5 s with the
+default skew. With the default timeout such a SET ends as `OutcomeUnknown`, although it committed.
+The client's timeout must exceed the release wait plus the worst witness round.
+
+## Recheck of 2026-12-22
+
+Two read-only passes of the same channel against the merged state of this prototype; details, scripts and
+logs in [verification/2026-12-22_critical-recheck](../../verification/2026-12-22_critical-recheck/README.md).
+
+- The release wait counted wall-clock time only. A clock stepping forward ended it early. Now the wall and
+  the monotonic clock must both show it; a step back is `CLOCK_STEP_HOLD`.
+- Witnesses are asked in parallel, one worker each. The round ends `grace` seconds after the quorum, at
+  the latest after `round_timeout`. A silent witness no longer delays every client.
+- Signed evidence of a larger log or a fork is kept until the restart, with a note in the reply.
+- A log whose head is not the anchor's position is held and not sent to the witnesses
+  (`UNANCHORED_LOG_HOLD`). A failed round is answered without asking the core. A request that waits
+  longer than `QUEUE_BUDGET` gets `BUSY_HOLD`.
 
 ## Not shown (scope)
 
@@ -255,6 +291,10 @@ bounds.
     as `BEHIND` and give `UNWITNESSED_HOLD` instead of `WITNESSED_ROLLBACK_HOLD`. This costs
     diagnosis, not safety.
 - **Ed25519 cosignatures only.** C2SP recommends ML-DSA-44 (`subtree/v1`) for new deployments.
+- **The writer's OS policy cuts the network.** `eq3-writer.service` (ADR-003 item 3) has
+  `PrivateNetwork=yes` and AF_UNIX only. A floor with TCP transports under it would hold forever
+  (`UNWITNESSED_HOLD`). Use `unix_socket=` with the relay units `eq3-witness@.socket/.service`. The
+  relay is untrusted; it can withhold and replay like the network.
 - **Not wired into the service.** `eq3_writer_service.serve()` still builds the candidate's core;
   the witnessed core is a drop-in with the same `dispatch()`. Keys are synthetic.
 - **No new research version.** Adopting this needs a research round with its own manifest,

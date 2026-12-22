@@ -17,6 +17,9 @@ Structure        no engine internals, no capability minting, no lab module in th
 HttpWitnesses    witnesses as separate processes over HTTP (witness_lab/http_witness.py)
 HttpDeadline     a dripping witness is cut off at the request deadline: headers, body after the
                  response took the socket (Connection: close), TLS body and handshake
+HttpBudget       EQ3-R7-02: the deadline also holds when the timer fires late, while a name lookup
+                 hangs and over several addresses; the timeout itself is validated
+UnixRelay        a writer without network reaches its witnesses through a local AF_UNIX relay
 """
 from __future__ import annotations
 
@@ -24,11 +27,13 @@ import ast
 from contextlib import closing
 import hashlib
 import hmac
+import json
 import os
 from pathlib import Path
 import shutil
 import socket
 import sqlite3
+import ssl
 import struct
 import subprocess
 import sys
@@ -36,6 +41,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -59,7 +65,7 @@ import eq3_anchored_writer as c_writer  # noqa: E402
 import eq3_coordinator as c_coord  # noqa: E402
 import eq3_engine as engine_mod  # noqa: E402
 import eq3_provision as provision  # noqa: E402
-from eq3_wire import SET, STATUS, ZERO_REQUEST, WriterError  # noqa: E402
+from eq3_wire import SET, STATUS, ZERO_REQUEST, WriterError, check_reply  # noqa: E402
 
 import eq3_commit_log as clog  # noqa: E402
 import eq3_witness_floor as wf  # noqa: E402
@@ -96,7 +102,7 @@ def tables(path):
 
 def make_witness(path, name, origin, log_verifier, clock):
     signer = n.Signer(name, n.TYPE_COSIGNATURE_V1, ed25519(name))
-    return witness_mod.Witness(path, signer, {origin: [log_verifier]}, clock=clock)
+    return witness_mod.Witness(path, signer, {origin: [log_verifier]}, clock=clock, create=True)
 
 
 GENESIS_DIGEST = sha(b'synthetic genesis')
@@ -192,7 +198,7 @@ class Lab(Tmp):
         kw.setdefault('faults', 1)
         kw.setdefault('max_skew', SKEW)
         return wf.WitnessFloor(self.host.log_signer, self.endpoints(), co_located=('local.example/w0',),
-                               clock=self.clock, sleep=self.clock.sleep, **kw)
+                               clock=self.clock, sleep=self.clock.sleep, monotonic=self.clock, **kw)
 
     def open(self, *, witnessed=True, host=None):
         host = host or self.host
@@ -201,7 +207,18 @@ class Lab(Tmp):
             core = ww.WitnessedWriterCore(engine, cap, anchor, self.floor())
         else:
             core = c_writer.AnchoredWriterCore(engine, cap, anchor)
+        core.dispatch = self.as_the_client_sees_it(core.dispatch)
         return core, (engine, cap, anchor)
+
+    @staticmethod
+    def as_the_client_sees_it(dispatch):
+        """Every reply of every core in this module, HOLDs with floor codes included, must pass the
+        client's receipt check (EQ3-R7-01) after a JSON round trip."""
+        def checked(op, request_id, body):
+            reply = dispatch(op, request_id, body)
+            check_reply(json.loads(json.dumps(reply)), op, request_id, body)
+            return reply
+        return checked
 
     def commit(self, core, parts, k, value, *, retry=True):
         reply = core.dispatch(SET, rid(k), value)
@@ -255,11 +272,13 @@ class JointRollback(Lab):
         self.host.restore()
         before = self.host.state()
         core, _ = self.open()
+        first = None
         for op, k, body in ((STATUS, None, b''), (SET, 9, b'written on the rolled-back base')):
             reply = core.dispatch(op, ZERO_REQUEST if k is None else rid(k), body)
             self.assertEqual((reply['ok'], reply['assessment']), (False, wf.ROLLBACK_HOLD), reply)
+            first = first or core.last_floor
         self.assertEqual(self.host.state(), before)          # nothing written, no intent prepared
-        outcomes = {o.name: o for o in core.last_floor.outcomes}
+        outcomes = {o.name: o for o in first.outcomes}
         self.assertEqual(outcomes['local.example/w0'].status, 'CONFIRMED')   # NR-01 at the local witness
         for name in self.EXTERNAL:
             outcome = outcomes['remote.example/' + name]
@@ -526,6 +545,7 @@ class Protocol(Tmp):
         eps = [wf.WitnessEndpoint(self.ws[name].signer.verifier, self.net.wrap(name, self.transports[name]))
                for name in self.NAMES]
         kw.setdefault('max_skew', SKEW)
+        kw.setdefault('monotonic', self.clock)
         return wf.WitnessFloor(self.signer, eps, quorum=3, faults=1, clock=self.clock, **kw)
 
     def outcome(self, result, name):
@@ -744,6 +764,139 @@ class Protocol(Tmp):
         with self.assertRaises(wf.FloorConfigError):
             floor.release(held)
 
+    def test_fork_evidence_shown_once_is_remembered(self):
+        self.floor().witness(synthetic_log(4, b'other'))
+        for name in ('w2', 'w3', 'w4'):                          # only w1 remembers the other history
+            self.ws[name] = make_witness(self.dir / (name + '-new.sqlite'), 'witness.example/' + name, self.origin,
+                                         self.signer.verifier, self.clock)
+            self.transports[name] = LocalTransport(self.ws[name])
+        floor, log = self.floor(), synthetic_log(5)
+        self.assertEqual(floor.witness(log).code, wf.FORK_HOLD)
+        self.net.mode['w1'] = 'block'
+        again = floor.witness(log)
+        self.assertEqual((again.code, again.outcomes[0].name), (wf.FORK_HOLD, wf.PROCESS))
+        # positive control: without the memory the three others are a quorum
+        self.assertEqual(self.floor().witness(log).code, wf.WITNESSED)
+
+    def hanging(self, name):
+        """The transport of one witness waits for the returned event before it answers."""
+        inner, go = self.transports[name], threading.Event()
+        asked = []
+
+        class Hanging:
+            def add_checkpoint(self, body):
+                asked.append(threading.current_thread())
+                go.wait(30)
+                return inner.add_checkpoint(body)
+
+            def checkpoint(self, origin):
+                return inner.checkpoint(origin)
+        self.transports[name] = Hanging()
+
+        def finish():                              # before the directory below the witness goes away
+            go.set()
+            for thread in asked:
+                thread.join(10)
+        self.addCleanup(finish)
+        return go, asked
+
+    def test_f_silent_witnesses_cost_the_grace_and_not_the_timeout(self):
+        go, asked = self.hanging('w1')
+        floor = self.floor(round_timeout=20, grace=0.05)
+        for version in (1, 2, 3):
+            begin = time.monotonic()
+            result = floor.witness(synthetic_log(version))
+            self.assertLess(time.monotonic() - begin, 10)
+            self.assertEqual((result.code, len(result.confirmations)), (wf.WITNESSED, 3))
+            self.assertEqual((result.outcomes[0].name, result.outcomes[0].status), ('witness.example/w1', 'NO_ANSWER'))
+        self.assertEqual(len(asked), 1)            # one worker, not one thread per round
+        go.set()
+        asked[0].join(10)
+        self.assertFalse(asked[0].is_alive())
+        self.assertEqual(floor.witness(synthetic_log(3)).outcomes[0].status, 'CONFIRMED')    # it is back
+
+    def test_without_a_quorum_the_round_ends_at_its_timeout(self):
+        self.hanging('w1')
+        self.hanging('w2')
+        begin = time.monotonic()
+        result = self.floor(round_timeout=0.3, grace=0).witness(synthetic_log(1))
+        took = time.monotonic() - begin
+        self.assertTrue(0.3 <= took < 10, took)
+        self.assertEqual((result.code, len(result.confirmations)), (wf.UNWITNESSED_HOLD, 2))
+
+    def test_evidence_that_comes_after_the_round_is_kept(self):
+        self.ws['w1'].add_checkpoint(self.request(synthetic_log(4)))
+        go, asked = self.hanging('w1')
+        floor = self.floor(round_timeout=20, grace=0.01)
+        self.assertEqual(floor.witness(synthetic_log(2)).code, wf.WITNESSED)
+        go.set()
+        asked[0].join(10)
+        held = floor.witness(synthetic_log(2))
+        self.assertEqual((held.code, held.outcomes[0].name, held.outcomes[0].size), (wf.ROLLBACK_HOLD, wf.PROCESS, 5))
+        self.assertEqual(floor.witness(synthetic_log(4)).code, wf.WITNESSED)      # the log that has size 5 is fine
+
+    def test_all_witnesses_are_asked_at_the_same_time(self):
+        together = threading.Barrier(4, timeout=10)           # breaks when they are asked in turn
+        self.net.hook = lambda name: together.wait()
+        self.assertEqual(self.floor(round_timeout=20).witness(synthetic_log(1)).code, wf.WITNESSED)
+
+    def test_round_limits_are_checked(self):
+        for kw in ({'round_timeout': 0}, {'round_timeout': float('nan')}, {'round_timeout': float('inf')},
+                   {'round_timeout': '3'}, {'round_timeout': True}, {'grace': -1}, {'grace': float('nan')}, {'grace': None}):
+            with self.subTest(**kw), self.assertRaises(wf.FloorConfigError):
+                self.floor(**kw)
+
+    def request(self, log):
+        text = log.checkpoint().text()
+        return wf.build_request(0, [], text + b'\n' + self.signer.signature_line(text).encode())
+
+    def test_the_release_wait_survives_a_step_of_the_wall_clock(self):
+        """NTP moves the wall clock forward during the wait and back later: the reply must not leave
+        early, or recordings made before it are fresh again once the clock is right."""
+        elapsed = Clock(0)
+        jumped = []
+
+        def sleep(seconds):
+            elapsed.sleep(seconds)
+            self.clock.sleep(seconds)
+            if not jumped:
+                jumped.append(1)
+                self.clock.sleep(3600)
+        floor = self.floor(sleep=lambda s: sleep(min(s, 1)), monotonic=elapsed)
+        floor.release(floor.witness(synthetic_log(3)))
+        self.assertGreaterEqual(elapsed(), 2 * SKEW + 1)
+
+    def test_a_wall_clock_set_back_a_little_lengthens_the_wait(self):
+        elapsed = Clock(0)
+        slept = []
+
+        def sleep(seconds):
+            slept.append(seconds)
+            elapsed.advance(seconds)
+            self.clock.advance(seconds - 2 if len(slept) == 1 else seconds)
+        floor = self.floor(sleep=sleep, monotonic=elapsed)
+        result = floor.witness(synthetic_log(3))
+        floor.release(result)
+        self.assertEqual(self.clock(), floor.release_at(result))
+        self.assertEqual(slept, [2 * SKEW + 1, 2])
+
+    def test_a_wall_clock_set_back_during_the_wait_holds_instead_of_waiting_for_hours(self):
+        elapsed = Clock(0)
+        slept = []
+
+        def sleep(seconds):
+            slept.append(seconds)
+            elapsed.sleep(seconds)
+            self.clock.advance(seconds - 3600 if len(slept) == 1 else seconds)
+        floor = self.floor(sleep=sleep, monotonic=elapsed)
+        with self.assertRaises(wf.ClockStepped):
+            floor.release(floor.witness(synthetic_log(3)))
+        self.assertLessEqual(sum(slept), 2 * SKEW + 1)
+        # the next round starts from the clock as it is now, and its reply waits in full
+        before = elapsed()
+        floor.release(floor.witness(synthetic_log(3)))
+        self.assertGreaterEqual(elapsed() - before, 2 * SKEW + 1)
+
     def test_a_cosignature_delayed_past_a_newer_round_does_not_count(self):
         # Codex review, 2026-12-07 (P1). The lab witness took the timestamp after its COMMIT: four
         # requests for `old` paused there while a writer process witnessed `new` and released its
@@ -847,6 +1000,111 @@ class Protocol(Tmp):
 
 
 class WitnessedWriter(Lab):
+    def test_evidence_shown_once_outlives_its_witness_going_silent(self):
+        """v2 is finalized but only w1 and the local witness see it. After the rollback w1 shows the
+        larger log once; then it is silenced. q honest-looking answers must not count any more."""
+        core, parts = self.open()
+        self.commit(core, parts, 1, b'first')
+        self.host.backup()
+        self.clock.advance(60)
+        self.assertEqual(core.dispatch(SET, rid(2), b'second')['error'], 'EXTERNAL_REVIEW_REQUIRED')
+        self.assertEqual(finalize(*parts), 'MATCH')
+        self.net.mode.update(w2='block', w3='block')
+        self.assertEqual(core.dispatch(STATUS, ZERO_REQUEST, b'')['assessment'], wf.UNWITNESSED_HOLD)
+        self.host.restore()
+        self.clock.advance(60)
+        self.net.mode.clear()
+        core, parts = self.open()
+        self.assertEqual(core.dispatch(STATUS, ZERO_REQUEST, b'')['assessment'], wf.ROLLBACK_HOLD)
+        self.net.mode['w1'] = 'block'
+        before = self.host.state()
+        for op, k, body in ((STATUS, None, b''), (SET, 7, b'fork')):
+            reply = core.dispatch(op, ZERO_REQUEST if k is None else rid(k), body)
+            self.assertEqual((reply['ok'], reply['assessment']), (False, wf.ROLLBACK_HOLD), reply)
+        self.assertEqual(self.host.state(), before)
+        held = core.last_floor.outcomes[0]
+        self.assertEqual((held.name, held.status, held.size), (wf.PROCESS, 'LARGER', 3))
+        n.verify_note(n.parse_note(held.evidence), [self.host.log_signer.verifier])    # and it still has the proof
+
+    def test_no_commit_without_a_floor_round_when_a_review_ends_in_between(self):
+        core, parts = self.open()
+        self.commit(core, parts, 1, b'first')
+        self.assertEqual(core.dispatch(SET, rid(2), b'second')['error'], 'EXTERNAL_REVIEW_REQUIRED')
+        for name in self.witnesses:
+            self.net.mode[name] = 'block'
+        diagnose = core._diagnosis.diagnose
+
+        def then_review():
+            found = diagnose()
+            if found.code != 'MATCH':
+                finalize(*parts)
+            return found
+        with patch.object(core._diagnosis, 'diagnose', then_review):
+            reply = core.dispatch(SET, rid(3), b'third')
+        self.assertEqual((reply['assessment'], reply['request_id']), ('COMMITTED_PENDING_HOLD', rid(3).hex()))
+        self.assertEqual(parts[0].read().version, 2)
+
+    def test_a_commit_that_no_review_has_seen_is_not_shown_to_witnesses(self):
+        core, parts = self.open()
+        self.commit(core, parts, 1, b'first')
+        other = c_writer.AnchoredWriterCore(*self.host.parts())
+        diagnose, once = core._diagnosis.diagnose, [1]
+
+        def then_commit():
+            found = diagnose()
+            if once:
+                once.pop()
+                self.assertEqual(other.dispatch(SET, rid(5), b'x')['error'], 'EXTERNAL_REVIEW_REQUIRED')
+            return found
+        with patch.object(core._diagnosis, 'diagnose', then_commit):
+            reply = core.dispatch(STATUS, ZERO_REQUEST, b'')
+        self.assertEqual(reply['assessment'], 'UNANCHORED_LOG_HOLD', reply)
+        self.assertEqual({w.latest(self.host.origin)[0] for w in self.witnesses.values()}, {2})
+
+    def test_a_request_waits_only_so_long_for_the_ones_before_it(self):
+        core, parts = self.open()
+        self.commit(core, parts, 1, b'first')
+        entered, go = threading.Event(), threading.Event()
+
+        def slow(name):
+            entered.set()
+            go.wait(20)
+        self.net.hook = slow
+        core._floor._round_timeout = 20
+        first = threading.Thread(target=core.dispatch, args=(STATUS, ZERO_REQUEST, b''))
+        first.start()
+        try:
+            self.assertTrue(entered.wait(10))
+            with patch.object(ww, 'QUEUE_BUDGET', 0.05):
+                status = core.dispatch(STATUS, ZERO_REQUEST, b'')
+                reply = core.dispatch(SET, rid(2), b'second')
+        finally:
+            go.set()
+            first.join()
+        self.net.hook = None
+        self.assertEqual(status, {'ok': False, 'error': 'HOLD', 'assessment': 'BUSY_HOLD', 'anchored_version': 1})
+        self.assertEqual((reply['assessment'], reply['request_id']), ('BUSY_HOLD', rid(2).hex()))
+        self.assertEqual(parts[0].read().version, 1)                          # it changed nothing
+        self.assertTrue(core.dispatch(STATUS, ZERO_REQUEST, b'')['ok'])       # and the lock is free again
+
+    def test_a_reply_during_a_clock_step_is_held_and_the_next_one_waits_in_full(self):
+        core, parts = self.open()
+        floor, elapsed = core._floor, self.clock.now
+        real_sleep, steps = floor._sleep, []
+
+        def sleep(seconds):
+            steps.append(seconds)
+            real_sleep(seconds)
+            if len(steps) == 1:
+                self.clock.advance(-3600)
+        monotonic = lambda: elapsed + sum(steps)            # noqa: E731  never goes back
+        with patch.object(floor, '_sleep', sleep), patch.object(floor, '_monotonic', monotonic):
+            held = core.dispatch(STATUS, ZERO_REQUEST, b'')
+            self.assertEqual((held['ok'], held['error'], held['assessment']), (False, 'HOLD', 'CLOCK_STEP_HOLD'), held)
+            self.clock.advance(3600)                        # the clock is right again
+            self.assertEqual(core.dispatch(STATUS, ZERO_REQUEST, b'')['ok'], True)
+        self.assertEqual(steps, [2 * SKEW + 1] * 2)
+
     def test_answers_equal_the_candidate_while_witnessed(self):
         genesis = self.dir / 'genesis.sqlite'
         provision.create_store(genesis, key=KEY, initial=GENESIS)
@@ -1113,7 +1371,7 @@ class Structure(unittest.TestCase):
     def test_no_engine_internals_no_capability_minting_no_lab_imports(self):
         internal = {'_commit', '_key', '_engine', '_anchor', '_capability'}
         minting = {'CommitCapability', 'bind_writer'}
-        allowed_imports = {'__future__', 'hashlib', 'hmac', 'http.client', 'socket', 'ssl', 'struct', 'threading', 'time',
+        allowed_imports = {'__future__', 'hashlib', 'hmac', 'http.client', 'queue', 'socket', 'ssl', 'struct', 'threading', 'time',
                            'urllib.parse', 'dataclasses', 'typing', 'merkle_log', 'note', 'eq3_commit_log',
                            'eq3_witness_floor', 'eq3_anchored_writer', 'eq3_coordinator', 'eq3_engine', 'eq3_wire'}
         for name in self.MODULES:
@@ -1142,7 +1400,7 @@ class HttpWitnesses(Lab):
             os.chmod(keyfile, 0o600)
             proc = subprocess.Popen([sys.executable, str(ROOT / 'prototypes/witness_lab/http_witness.py'),
                                      '--db', str(self.remote / (name + '-http.sqlite')), '--port', '0',
-                                     '--name', 'http.example/' + name, '--witness-key-file', str(keyfile),
+                                     '--init', '--name', 'http.example/' + name, '--witness-key-file', str(keyfile),
                                      '--log-vkey', self.host.log_signer.verifier.vkey()],
                                     stdout=subprocess.PIPE, text=True, cwd=str(ROOT / 'prototypes/witness_lab'))
             self.procs.append(proc)
@@ -1208,9 +1466,8 @@ class RealClock(Clock):
         self.slept += seconds
 
 
-class HttpDeadline(unittest.TestCase):
-    """A faulty witness sends one byte at a time: the per-operation socket timeout never fires, so
-    only the whole-request deadline (a timer that shuts the sockets down) ends the request."""
+class DrippingWitness:
+    """Mixin: a faulty witness that sends its body one byte at a time."""
 
     def dripping_witness(self, head: bytes, drops: int, interval: float, tls=None) -> int:
         server = socket.socket()
@@ -1231,6 +1488,11 @@ class HttpDeadline(unittest.TestCase):
                         if stop.wait(interval):
                             return
                         conn.sendall(b'x')
+                    # wait for the client to close: closing first with request bytes unread would
+                    # reset the connection and could destroy the last drops
+                    conn.settimeout(5)
+                    while conn.recv(65536):
+                        pass
             except OSError:
                 return
         thread = threading.Thread(target=drip, daemon=True)
@@ -1238,6 +1500,11 @@ class HttpDeadline(unittest.TestCase):
         self.addCleanup(thread.join, 15)
         self.addCleanup(stop.set)
         return server.getsockname()[1]
+
+
+class HttpDeadline(DrippingWitness, unittest.TestCase):
+    """The per-operation socket timeout never fires against a dripping witness, so only the
+    whole-request deadline (a timer that shuts the sockets down) ends the request."""
 
     def tls_pair(self):
         """A synthetic self-signed certificate for 127.0.0.1: server context, client context pinned to it."""
@@ -1247,7 +1514,6 @@ class HttpDeadline(unittest.TestCase):
         from cryptography.x509.oid import NameOID
         import datetime
         import ipaddress
-        import ssl
         key = ec.derive_private_key(int.from_bytes(sha(b'eq3 floor test tls key'), 'big') % (2 ** 255), ec.SECP256R1())
         name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'synthetic test witness')])
         ski = x509.SubjectKeyIdentifier.from_public_key(key.public_key())
@@ -1272,8 +1538,11 @@ class HttpDeadline(unittest.TestCase):
         client = ssl.create_default_context(cadata=cert_pem.decode('ascii'))
         return server, client
 
+    def transport(self, url, **kw):
+        return wf.HttpTransport(url, **kw)
+
     def assertCutOff(self, url, timeout, bound, context=None):
-        transport = wf.HttpTransport(url, timeout=timeout, context=context)
+        transport = self.transport(url, timeout=timeout, context=context)
         start = time.monotonic()
         with self.assertRaises(TimeoutError):
             transport.add_checkpoint(b'old 0\n\n')
@@ -1294,6 +1563,11 @@ class HttpDeadline(unittest.TestCase):
                 port = self.dripping_witness(head, 40, 0.1)
                 self.assertCutOff('http://127.0.0.1:%d' % port, 0.3, 1.5)
 
+    def test_a_cut_off_status_line_is_reported_as_the_deadline(self):
+        # http.client sees a truncated status line and would raise BadStatusLine
+        port = self.dripping_witness(b'HTTP/1.1 ', 40, 0.1)
+        self.assertCutOff('http://127.0.0.1:%d' % port, 0.3, 1.5)
+
     def test_a_dripping_body_over_tls_is_cut_off(self):
         # the same over TLS: the timer must shut down the TLS socket (the raw one is detached by
         # the handshake); every TLS read has its own deadline in CPython, a dripping body does not
@@ -1307,6 +1581,272 @@ class HttpDeadline(unittest.TestCase):
         # this round: CPython also bounds one do_handshake() call by the socket timeout
         port = self.dripping_witness(b'\x16\x03\x03\x40\x00', 40, 0.1)
         self.assertCutOff('https://127.0.0.1:%d' % port, 0.3, 1.5)
+
+
+class Relay:
+    """Forwards one AF_UNIX listener to one TCP port, like systemd-socket-proxyd. Records what it
+    could read of the client's bytes."""
+
+    def __init__(self, path, port):
+        self.path, self.port, self.seen, self.connections = str(path), port, b'', 0
+        self.listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.listener.bind(self.path)
+        self.listener.listen(8)
+        self.thread = threading.Thread(target=self._accept, daemon=True)
+        self.thread.start()
+
+    def _accept(self):
+        while True:
+            try:
+                conn, _ = self.listener.accept()
+            except OSError:
+                return
+            self.connections += 1
+            up = socket.create_connection(('127.0.0.1', self.port), 10)
+            pumps = [threading.Thread(target=self._pump, args=a, daemon=True)
+                     for a in ((conn, up, True), (up, conn, False))]
+            for t in pumps:
+                t.start()
+            for t in pumps:
+                t.join(20)
+            conn.close(); up.close()
+
+    def _pump(self, source, sink, record):
+        try:
+            while data := source.recv(65536):
+                if record:
+                    self.seen += data
+                sink.sendall(data)
+        except OSError:
+            pass
+        try:
+            sink.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+
+    def close(self):
+        try:
+            self.listener.shutdown(socket.SHUT_RDWR)      # wakes accept()
+        except OSError:
+            pass
+        self.listener.close()
+        self.thread.join(25)
+
+
+class UnixRelay(HttpDeadline):
+    """The OS policy (ADR-003 item 3) leaves the writer AF_UNIX only: PrivateNetwork=yes. The floor
+    then needs a relay. HttpDeadline's tests run again, now with every byte through the relay."""
+
+    def relay(self, port):
+        tmp = tempfile.TemporaryDirectory(prefix='eq3relay-')
+        self.addCleanup(tmp.cleanup)
+        relay = Relay(Path(tmp.name) / 'w.sock', port)
+        self.addCleanup(relay.close)
+        return relay
+
+    def dripping_witness(self, *args, **kw):
+        port = super().dripping_witness(*args, **kw)
+        self.current = self.relay(port)
+        return port
+
+    def transport(self, url, **kw):
+        return wf.HttpTransport(url, unix_socket=self.current.path, **kw)
+
+    HEAD = b'HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 5\r\n\r\n'
+
+    def test_neither_a_lookup_nor_a_tcp_connection(self):
+        self.dripping_witness(self.HEAD, 5, 0.01)
+        transport = self.transport('http://witness.invalid/log', timeout=5)
+        refuse = AssertionError('the transport used the network')
+        with patch.object(transport, '_addresses', side_effect=refuse):    # every TCP path starts there
+            self.assertEqual(transport.add_checkpoint(b'old 0\n\n'), (200, b'xxxxx'))
+        self.assertIn(b'POST /log/add-checkpoint HTTP/1.1\r\nHost: witness.invalid\r\n', self.current.seen)
+
+    def test_tls_stays_end_to_end(self):
+        server, client = self.tls_pair()
+        self.dripping_witness(self.HEAD, 5, 0.01, tls=server)
+        transport = self.transport('https://127.0.0.1', timeout=5, context=client)
+        self.assertEqual(transport.add_checkpoint(b'old 0\n\n'), (200, b'xxxxx'))
+        self.assertNotIn(b'add-checkpoint', self.current.seen)
+        self.assertIn(b'\x16\x03', self.current.seen[:2])          # a TLS handshake record
+
+    def test_a_relay_to_the_wrong_host_fails_the_certificate_check(self):
+        server, client = self.tls_pair()                            # the certificate names 127.0.0.1
+        self.dripping_witness(self.HEAD, 5, 0.01, tls=server)
+        with self.assertRaises(ssl.SSLCertVerificationError):
+            self.transport('https://witness.invalid', timeout=5, context=client).add_checkpoint(b'old 0\n\n')
+
+    def test_a_relay_that_accepts_nothing_is_cut_off(self):
+        tmp = tempfile.TemporaryDirectory(prefix='eq3relay-')
+        self.addCleanup(tmp.cleanup)
+        path = str(Path(tmp.name) / 'w.sock')
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.addCleanup(listener.close)
+        listener.bind(path)
+        listener.listen(0)
+        filler = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)      # fills the backlog
+        self.addCleanup(filler.close)
+        filler.connect(path)
+        done = []
+
+        def ask():
+            try:
+                done.append(wf.HttpTransport('http://witness.invalid', timeout=0.3, unix_socket=path).checkpoint('o'))
+            except OSError as exc:      # TimeoutError, or EAGAIN from the non-blocking connect
+                done.append(exc)
+        thread = threading.Thread(target=ask, daemon=True)
+        thread.start()
+        thread.join(3)
+        self.assertFalse(thread.is_alive(), 'connect() to the relay is not bounded')
+        self.assertIsInstance(done[0], OSError)
+
+    def test_no_relay_no_answer(self):
+        with tempfile.TemporaryDirectory(prefix='eq3relay-') as tmp:
+            with self.assertRaises(FileNotFoundError):
+                wf.HttpTransport('http://witness.invalid', unix_socket=tmp + '/w.sock').checkpoint('origin')
+
+    def test_relay_paths(self):
+        for bad in ('relative.sock', '', b'/run/w.sock', Path('/run/w.sock'), '/run/w\x00', '/' + 'x' * 107):
+            with self.subTest(path=bad):
+                with self.assertRaises(wf.FloorConfigError):
+                    wf.HttpTransport('http://witness.invalid', unix_socket=bad)
+        wf.HttpTransport('http://witness.invalid', unix_socket='/' + 'x' * 106)
+
+
+class RelayedWitnesses(HttpWitnesses):
+    """HttpWitnesses again, with both HTTP witnesses behind a relay."""
+
+    def endpoints(self):
+        out = []
+        for endpoint in super().endpoints():
+            inner = endpoint.transport
+            witness = self.witnesses[endpoint.verifier.name.rsplit('/', 1)[1].replace('w0', 'local')]
+            if isinstance(witness, HttpWitness):
+                if not hasattr(witness, 'relay'):
+                    witness.relay = Relay(self.remote / ('r%d.sock' % witness.port), witness.port)
+                    self.addCleanup(witness.relay.close)
+                inner = wf.HttpTransport('http://witness.invalid', unix_socket=witness.relay.path)
+            out.append(wf.WitnessEndpoint(endpoint.verifier, inner))
+        return out
+
+    def test_rollback_hold_with_evidence_fetched_over_http(self):
+        super().test_rollback_hold_with_evidence_fetched_over_http()
+        for name in ('w2', 'w3'):
+            self.assertGreater(self.witnesses[name].relay.connections, 2)
+
+    test_http_transport_rejects_other_urls = None
+
+
+class HttpBudget(DrippingWitness, unittest.TestCase):
+    """EQ3-R7-02 (cross-family review R7, 2026-12-08). The timer is a second thread: nothing
+    guarantees when it runs. And a lookup or a connect loop has no socket it could shut down."""
+
+    HEAD = b'HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 5\r\n\r\n'
+
+    class NeverFires:
+        """threading.Timer whose callback is delayed past the end of the request."""
+
+        def __init__(self, interval, function):
+            pass
+
+        def start(self):
+            pass
+
+        def cancel(self):
+            pass
+
+    def ask(self, url, timeout):
+        """(answer or exception, seconds)"""
+        start = time.monotonic()
+        try:
+            got = wf.HttpTransport(url, timeout=timeout).add_checkpoint(b'old 0\n\n')
+        except Exception as exc:  # noqa: BLE001
+            got = exc
+        return got, time.monotonic() - start
+
+    def test_the_timeout_is_a_number_of_seconds(self):
+        for bad in (0, 0.0, -1, True, None, '1', float('nan'), float('inf'), 86400.5, 10 ** 400):
+            with self.subTest(timeout=bad):
+                with self.assertRaises(wf.FloorConfigError):
+                    wf.HttpTransport('http://127.0.0.1:1', timeout=bad)
+        for good in (0.001, 5, 86400):
+            wf.HttpTransport('http://127.0.0.1:1', timeout=good)
+
+    def test_a_late_reply_is_dropped_when_the_timer_does_not_fire(self):
+        port = self.dripping_witness(self.HEAD, 5, 0.12)      # complete after 0.6 s, no gap over 0.3 s
+        with patch.object(wf.threading, 'Timer', self.NeverFires):
+            got, _ = self.ask('http://127.0.0.1:%d' % port, 0.3)
+        self.assertIsInstance(got, TimeoutError, repr(got))
+
+    def test_a_reply_within_the_budget_is_returned_without_the_timer(self):
+        port = self.dripping_witness(self.HEAD, 5, 0.01)
+        with patch.object(wf.threading, 'Timer', self.NeverFires):
+            got, _ = self.ask('http://127.0.0.1:%d' % port, 5)
+        self.assertEqual(got, (200, b'xxxxx'))
+
+    def test_a_hanging_name_lookup_ends_at_the_budget(self):
+        release, calls, real = threading.Event(), [], socket.getaddrinfo
+        self.addCleanup(release.set)
+
+        def hanging(host, *args, **kw):
+            if host != 'witness.invalid' or kw.get('flags'):
+                return real(host, *args, **kw)
+            calls.append(host)
+            release.wait(3)
+            raise socket.gaierror(socket.EAI_AGAIN, 'model: resolver gave up')
+        with patch.object(socket, 'getaddrinfo', hanging):
+            transport = wf.HttpTransport('http://witness.invalid', timeout=0.3)
+            for _ in range(3):          # a hanging lookup is not started again and again
+                start = time.monotonic()
+                with self.assertRaises(TimeoutError):
+                    transport.checkpoint('origin')
+                self.assertLess(time.monotonic() - start, 1.5)
+            self.assertEqual(len(calls), 1)
+            release.set()
+            transport._lookup.join(5)
+            with self.assertRaises(socket.gaierror):     # the next request asks again
+                transport.checkpoint('origin')
+            self.assertEqual(len(calls), 2)
+
+    def addresses(self, *found):
+        real = socket.getaddrinfo
+
+        def fake(host, *args, **kw):
+            if host != 'witness.invalid':
+                return real(host, *args, **kw)
+            if kw.get('flags'):
+                raise socket.gaierror(socket.EAI_NONAME, 'not numeric')
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', a) for a in found]
+
+        connect = socket.socket.connect
+
+        def silent(sock, address):
+            if not address[0].startswith('192.0.2.'):
+                return connect(sock, address)
+            time.sleep(sock.gettimeout())             # TEST-NET-1: no answer to the SYN
+            raise TimeoutError('timed out')
+        patches = patch.object(socket, 'getaddrinfo', fake), patch.object(socket.socket, 'connect', silent, create=True)
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_several_silent_addresses_share_one_budget(self):
+        self.addresses(*(('192.0.2.%d' % i, 80) for i in range(1, 6)))
+        got, elapsed = self.ask('http://witness.invalid', 0.4)
+        self.assertIsInstance(got, TimeoutError, repr(got))
+        self.assertLess(elapsed, 1.2)                 # five times 0.4 s before the fix
+
+    def test_a_silent_first_address_leaves_time_for_the_next(self):
+        port = self.dripping_witness(self.HEAD, 5, 0.01)
+        self.addresses(('192.0.2.1', port), ('127.0.0.1', port))
+        got, _ = self.ask('http://witness.invalid:%d' % port, 2)
+        self.assertEqual(got, (200, b'xxxxx'))
+
+    def test_an_unreachable_witness_reports_the_connection_error(self):
+        with socket.socket() as unused:
+            unused.bind(('127.0.0.1', 0))
+            got, _ = self.ask('http://127.0.0.1:%d' % unused.getsockname()[1], 5)
+        self.assertIsInstance(got, ConnectionRefusedError, repr(got))
 
 
 class HttpWitness:

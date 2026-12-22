@@ -1,0 +1,2150 @@
+--- renamed/writer_service_v0724.py
++++ research/writer_service_v0724.py
+@@ -1,5 +1,17 @@
+ """Research v0.7.24, adopted from prototypes/engine_split/eq3_writer_service.py (ADR-005, evidence/v0.7.24/adoption.json).
+-Release decision: NO-GO. The text below is the prototype's docstring.
++Release decision: NO-GO.
++
++v0.7.24 joins what v0.7.23 and the prototypes had side by side:
++- serve() first checks the OS policy of its own process (os_hardening_v0724.harden_process, ADR-003
++  item 3): not root, no capabilities, not dumpable since execve, no_new_privs;
++- the listening socket must come from root (socket activation). The service no longer binds a
++  socket itself: a process of the same UID could replace it and answer in the writer's name;
++- replies come from WitnessedWriterCore (ADR-004): without a witness floor serve() HOLDs, and no
++  success leaves unless a quorum of witnesses holds the checkpoint that covers it. The core behind
++  it is the AnchoredWriterCore of the text below. The policy leaves the process no network; the
++  floor's transports use local relay sockets (HttpTransport unix_socket=).
++
++The text below is the prototype's docstring.
+ 
+ ADR-003 candidate (prototype): Linux writer service, entry point of the writer distribution.
+ 
+@@ -25,9 +37,10 @@
+ import sys
+ import threading
+ 
+-from anchored_writer_v0724 import AnchoredWriterCore
+ from state_engine_v0724 import bind_writer
+ from eq3_runtime_gate import verify_signed_runtime_policy
++from os_hardening_v0724 import harden_process
++from witnessed_writer_v0724 import WitnessedWriterCore
+ from writer_wire_v0724 import WriterError, json_reply, read_request
+ 
+ 
+@@ -102,15 +115,13 @@
+         os.close(fd)
+ 
+ 
+-def private_parent(p, *, group_gid=None):
++def private_parent(p):
+     p = Path(p).absolute()
+     s = os.lstat(p)
+     if not stat.S_ISDIR(s.st_mode) or s.st_uid != os.geteuid():
+         raise WriterError('directory not privately owned by service UID')
+-    if stat.S_IMODE(s.st_mode) != (0o700 if group_gid is None else 0o710):
++    if stat.S_IMODE(s.st_mode) != 0o700:
+         raise WriterError('directory permissions fail closed')
+-    if group_gid is not None and s.st_gid != group_gid:
+-        raise WriterError('socket directory group mismatch')
+ 
+ 
+ def _root_controlled_directory(p):
+@@ -203,18 +214,27 @@
+             self._slots.release()
+ 
+ 
+-def serve(socket_path, *, database_path, key_file, writer_uid, socket_gid,
+-          policy_file, signature_file, public_key_file, deployment_id, listen_fd=None,
+-          _research_anchor=None, _research_stop_event=None):
+-    """Production-shaped entry point. HOLDs: no independent anchor exists (P0-3).
+-
+-    listen_fd: an inherited listening socket bound by root at socket_path (socket activation),
+-    checked by root_provisioned_socket. Without it the service binds the socket itself in a
+-    directory it owns, which a process of the same UID can replace."""
++def serve(socket_path, *, listen_fd, **kw):
++    """Production-shaped entry point. HOLDs: no independent anchor and no operated witnesses exist
++    (P0-3), and the runtime gate needs a signed policy (P0-4).
++
++    listen_fd: the listening socket that root bound at socket_path and passed in (a systemd .socket
++    unit). See _serve for the other arguments."""
++    harden_process()     # before any file is opened; HardeningError when the launch policy is missing
++    _serve(socket_path, listen_fd=listen_fd, **kw)
++
++
++def _serve(socket_path, *, listen_fd, database_path, key_file, writer_uid, socket_gid,
++           policy_file, signature_file, public_key_file, deployment_id,
++           _research_anchor=None, _research_floor=None, _research_stop_event=None):
++    """serve() without the check of the process's own OS policy. Only tests and the lab's ablation
++    runs call it directly: they run in a process that is root or lacks one measure on purpose."""
+     if sys.platform != 'linux' or not hasattr(socket, 'SO_PEERCRED'):
+         raise WriterError('Linux peer credentials required')
+     if _research_anchor is None:
+         raise WriterError('P0 independent anchor and commit attestation missing; HOLD')
++    if _research_floor is None:
++        raise WriterError('P0 witness floor missing; HOLD')
+     if type(writer_uid) is not int or writer_uid <= 0 or writer_uid == os.geteuid():
+         raise WriterError('writer UID must be distinct non-root UID')
+     if type(socket_gid) is not int or socket_gid < 0:
+@@ -225,13 +245,7 @@
+     if (not stat.S_ISREG(dbstat.st_mode) or dbstat.st_uid != os.geteuid() or
+             stat.S_IMODE(dbstat.st_mode) != 0o600):
+         raise WriterError('database file must be private service-owned file')
+-    inherited = None
+-    if listen_fd is None:
+-        private_parent(sock.parent, group_gid=socket_gid)
+-        if os.path.lexists(sock):
+-            raise WriterError('socket path exists; never unlink unknown socket')
+-    else:
+-        inherited = root_provisioned_socket(listen_fd, sock, socket_gid)
++    inherited = root_provisioned_socket(listen_fd, sock, socket_gid)
+     try:
+         policy = bounded_file(policy_file, 16384, name='runtime policy')
+         signature = bounded_file(signature_file, 64, name='policy signature')
+@@ -241,36 +255,17 @@
+             raise WriterError('signed runtime gate did not pass')
+         key = private_file(key_file, name='StateStore key')
+         engine, capability = bind_writer(db, key=key, anchor=_research_anchor)
+-        core = AnchoredWriterCore(engine, capability, _research_anchor)
+-        if inherited is None:
+-            old = os.umask(0o077)
+-            try:
+-                server = Server(str(sock), Handler)
+-            finally:
+-                os.umask(old)
+-        else:
+-            server = Server(str(sock), Handler, bind_and_activate=False)
+-            server.socket.close()
+-            server.socket = inherited
+-            server.server_activate()
++        core = WitnessedWriterCore(engine, capability, _research_anchor, _research_floor)
++        server = Server(str(sock), Handler, bind_and_activate=False)
++        server.socket.close()
++        server.socket = inherited
++        server.server_activate()
+     except BaseException:
+-        if inherited is not None:
+-            inherited.close()
++        inherited.close()
+         raise
+-    with server:
+-        try:
+-            if inherited is None:
+-                os.chown(sock, -1, socket_gid)
+-                os.chmod(sock, 0o660)
+-                s = os.lstat(sock)
+-                if (not stat.S_ISSOCK(s.st_mode) or s.st_uid != os.geteuid() or
+-                        s.st_gid != socket_gid or stat.S_IMODE(s.st_mode) != 0o660):
+-                    raise WriterError('socket ACL mismatch')
+-            server.core = core; server.writer_uid = writer_uid
+-            if _research_stop_event is not None:
+-                threading.Thread(target=lambda: (_research_stop_event.wait(), server.shutdown()),
+-                                 daemon=True).start()
+-            server.serve_forever(poll_interval=0.1)
+-        finally:
+-            if inherited is None and sock.is_socket():
+-                os.unlink(sock)   # the activated socket belongs to root and stays
++    with server:      # closes the descriptor; the socket path belongs to root and stays
++        server.core = core; server.writer_uid = writer_uid
++        if _research_stop_event is not None:
++            threading.Thread(target=lambda: (_research_stop_event.wait(), server.shutdown()),
++                             daemon=True).start()
++        server.serve_forever(poll_interval=0.1)
+--- renamed/witness_lab_v0724.py
++++ research/witness_lab_v0724.py
+@@ -29,8 +29,7 @@
+ 
+ import tlog_note_v0724 as n
+ 
+-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'merkle_audit_log'))
+-import merkle_log_v0724 as merkle_log  # noqa: E402
++import merkle_log_v0724 as merkle_log
+ 
+ MAX_PROOF_LINES = 63
+ EMPTY_ROOT = merkle_log.mth([])
+--- renamed/log_lab_v0724.py
++++ research/log_lab_v0724.py
+@@ -23,13 +23,11 @@
+ 
+ import sys
+ from dataclasses import dataclass
+-from pathlib import Path
+ from typing import Dict, List, Sequence
+ 
+ import tlog_note_v0724 as n
+ 
+-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'merkle_audit_log'))
+-import merkle_log_v0724 as merkle_log  # noqa: E402
++import merkle_log_v0724 as merkle_log
+ 
+ 
+ class LabLog:
+--- renamed/floor_lab_v0724.py
++++ research/floor_lab_v0724.py
+@@ -10,10 +10,15 @@
+                 recorded 200 answers (keyed by checkpoint text, because a cosignature does not
+                 cover the old size of the request), and it can run a hook while a witness is
+                 being asked (to swap files during a floor round).
++Relay           a local AF_UNIX listener that forwards the byte stream to one TCP port, like
++                systemd-socket-proxyd; in the prototype it is part of the test.
+ Clock           one settable clock for the floor and every witness; sleep() advances it, so the
+                 floor's release wait costs no real time in tests.
+ """
+ from __future__ import annotations
++
++import socket
++import threading
+ 
+ import tlog_note_v0724 as n
+ import witness_lab_v0724 as witness_mod
+@@ -90,3 +95,53 @@
+                 return transport.checkpoint(origin)
+ 
+         return Wrapped()
++
++
++class Relay:
++    """Forwards one AF_UNIX listener to one TCP port, like systemd-socket-proxyd. Records what it
++    could read of the client's bytes."""
++
++    def __init__(self, path, port):
++        self.path, self.port, self.seen, self.connections = str(path), port, b'', 0
++        self.listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
++        self.listener.bind(self.path)
++        self.listener.listen(8)
++        self.thread = threading.Thread(target=self._accept, daemon=True)
++        self.thread.start()
++
++    def _accept(self):
++        while True:
++            try:
++                conn, _ = self.listener.accept()
++            except OSError:
++                return
++            self.connections += 1
++            up = socket.create_connection(('127.0.0.1', self.port), 10)
++            pumps = [threading.Thread(target=self._pump, args=a, daemon=True)
++                     for a in ((conn, up, True), (up, conn, False))]
++            for t in pumps:
++                t.start()
++            for t in pumps:
++                t.join(20)
++            conn.close(); up.close()
++
++    def _pump(self, source, sink, record):
++        try:
++            while data := source.recv(65536):
++                if record:
++                    self.seen += data
++                sink.sendall(data)
++        except OSError:
++            pass
++        try:
++            sink.shutdown(socket.SHUT_WR)
++        except OSError:
++            pass
++
++    def close(self):
++        try:
++            self.listener.shutdown(socket.SHUT_RDWR)      # wakes accept()
++        except OSError:
++            pass
++        self.listener.close()
++        self.thread.join(25)
+--- renamed/launch_lab_v0724.py
++++ research/launch_lab_v0724.py
+@@ -1,5 +1,18 @@
+ """Research v0.7.24, adopted from prototypes/writer_os_policy/eq3_launch_lab.py (ADR-005, evidence/v0.7.24/adoption.json).
+-Release decision: NO-GO. The text below is the prototype's docstring.
++Release decision: NO-GO. A lab on one host, run as root; not an operated deployment.
++
++v0.7.24 runs the whole writer at once instead of its parts: the OS policy (ADR-003 item 3), the
++engine split (items 1, 2, 4) and the witnessed floor (ADR-004), each in its own process or UID.
++  private_network  the writer runs in an empty network namespace (systemd: PrivateNetwork=yes). It
++                   reaches its four witnesses only through root-bound relay sockets.
++  provisioning     Lab.provision() creates store, persistent research anchor, keys and the log key
++                   before the start and enrols the log key with the witnesses.
++  v0723            the negative control: the writer service of v0.7.23 in the fixture of its own tests
++                   (no floor, no hardening, its own socket).
++systemd_lab_v0724.py runs the same writer from the unit files of this version. Of the points below, root_socket=False exists
++only with v0723: the v0.7.24 service does not bind a socket itself.
++
++The text below is the prototype's docstring.
+ 
+ ADR-003 item 3 lab: start the writer under an OS policy and attack it as the same UID.
+ 
+@@ -34,6 +47,9 @@
+ 
+ import ctypes
+ from dataclasses import dataclass
++import hashlib
++import hmac
++from http.server import ThreadingHTTPServer
+ import json
+ import os
+ from pathlib import Path
+@@ -43,14 +59,24 @@
+ import socket
+ import subprocess
+ import sys
++import threading
+ import time
+ 
++import cryptography
++from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
++
++import anchor_protocol
++import anchor_wire
++import commit_coordinator_v0724
++import commit_log_v0724
++import eq3_provision
++import floor_lab_v0724
++import http_witness_lab_v0724
++import state_engine_v0724
++import tlog_note_v0724 as n
++import witness_lab_v0724
++
+ HERE = Path(__file__).resolve().parent
+-ROOT = HERE.parent.parent
+-ENGINE_SPLIT = ROOT / 'prototypes' / 'engine_split'
+-RESEARCH = ROOT / 'research'
+-UNIT_TEMPLATE = HERE / 'eq3-writer.service'
+-SOCKET_TEMPLATE = HERE / 'eq3-writer.socket'
+ READY_PREFIX = 'EQ3-READY '
+ WRITER_MARKER = 'writer_main_lab_v0724.py'
+ 
+@@ -61,22 +87,32 @@
+ READ_MODE_PROBES = ('proc_fd_list', 'proc_root_db_open_rw', 'proc_environ_read')
+ ATTACH_MODE_PROBES = ('ptrace_seize', 'pidfd_getfd', 'proc_mem_open')
+ SOCKET_PROBES = ('socket_rename', 'socket_dir_bind')
+-# systemd's DynamicUser= range (systemd.exec(5), "DynamicUser=")
+-DYNAMIC_UID_MIN, DYNAMIC_UID_MAX = 61184, 65519
+ 
+ MS_BIND = 4096
+ MS_REC = 16384
+ MS_PRIVATE = 1 << 18
+ PR_SET_NO_NEW_PRIVS = 38
+ 
+-# files the writer process needs (candidate service + codec + hardening + lab composition root)
+-WRITER_FILES = sorted(ENGINE_SPLIT.glob('eq3_*.py')) + [RESEARCH / 'equal3.py',
+-                                                        HERE / 'os_hardening_v0724.py',
+-                                                        HERE / 'writer_main_lab_v0724.py']
++def _distribution():
++    lines = (HERE / 'DISTRIBUTION_V0724.txt').read_text(encoding='utf-8').splitlines()
++    return [HERE / Path(l.strip()).name for l in lines if l.strip() and not l.startswith('#')]
++
++
++# files the writer process needs: the writer build, the lab's composition root, and the persistent
++# research anchor with its imports (v0.7.22; no independent anchor exists, P0-3)
++WRITER_FILES = _distribution() + [HERE / f for f in (
++    'writer_main_lab_v0724.py', 'anchor_protocol.py', 'anchor_wire.py', 'commit_evidence_v0716.py',
++    'external_epoch_witness_v0719.py', 'runtime_evidence_v0710.py', 'runtime_gate_v0711.py', 'state_store.py',
++    'trust_rotation_v0718.py', 'writer_service_v0714.py')]
++V0723_FILES = [HERE / f for f in (
++    'eq3_anchored_writer.py', 'eq3_coordinator.py', 'eq3_engine.py', 'eq3_wire.py', 'eq3_writer_service.py')]
+ # the adversary's own toolkit: the research legacy API, the codec and the wire client
+-ADVERSARY_FILES = [RESEARCH / 'state_store.py', RESEARCH / 'equal3.py',
+-                   ENGINE_SPLIT / 'writer_wire_v0724.py', ENGINE_SPLIT / 'state_engine_v0724.py',
+-                   ENGINE_SPLIT / 'eq3_anchor_types.py', HERE / 'adversary_lab_v0724.py']
++ADVERSARY_FILES = [HERE / f for f in ('state_store.py', 'equal3.py', 'writer_wire_v0724.py', 'state_engine_v0724.py',
++                                      'eq3_anchor_types.py', 'adversary_lab_v0724.py')]
++LAB_GENESIS = b'genesis state ' * 8
++WITNESSES, QUORUM, FAULTS = ('w1', 'w2', 'w3', 'w4'), 3, 1
++MAX_SKEW = 1            # seconds; the release wait of an acknowledged checkpoint is 2 * MAX_SKEW + 1
++CLIENT_TIMEOUT = 30     # longer than the release wait plus a witness round
+ 
+ 
+ @dataclass(frozen=True)
+@@ -85,34 +121,32 @@
+     no_new_privs: bool = True
+     dumpable: str = 'exec'          # 'exec' | 'prctl' | 'off'
+     root_socket: bool = True
++    private_network: bool = True
++    v0723: bool = False
+ 
+     def __post_init__(self):
+         if self.dumpable not in ('exec', 'prctl', 'off'):
+             raise ValueError(self.dumpable)
++        if self.root_socket is self.v0723:
++            raise ValueError('the service of v0.7.24 needs the root socket; the v0.7.23 control binds its own')
+ 
+     @classmethod
+     def hardened(cls):
+-        return cls(True, True, 'exec', True)
++        return cls()
+ 
+     @classmethod
+-    def first_design(cls):
+-        """The policy of PR #5's first commit: non-dumpable only after the writer's own prctl,
+-        socket in a directory the service owns."""
+-        return cls(True, True, 'prctl', False)
+-
+-    @classmethod
+-    def today(cls):
+-        """The research fixture of ADR-003 'Context': separate UID, private 0700 state directory
+-        owned by that UID at a host path, socket in a directory it owns, no no_new_privs,
+-        default dumpable."""
+-        return cls(False, False, 'off', False)
++    def v0723_fixture(cls):
++        """The v0.7.23 service as its own tests run it: separate UID, private 0700 state directory
++        owned by that UID at a host path, socket in a directory it owns, no no_new_privs, default
++        dumpable, the host's network, no witnesses."""
++        return cls(False, False, 'off', False, False, True)
+ 
+     def writer_args(self):
+-        args = []
++        args = ['--lab-v0723'] if self.v0723 else []
+         if self.dumpable == 'off':
+             args.append('--lab-ablate-dumpable')
+         elif self.dumpable == 'prctl':
+-            args.append('--lab-allow-dumpable-start')
++            args.append('--lab-ablate-entry-check')
+         if not self.no_new_privs:
+             args.append('--lab-ablate-nnp-check')
+         return args
+@@ -168,6 +202,11 @@
+     (target_dir / 'pyvenv.cfg').write_text(f'home = {real.parent}\ninclude-system-site-packages = false\n'
+                                            f'version = {platform.python_version()}\n')
+     os.chmod(target_dir / 'pyvenv.cfg', 0o644)
++    # The writer build needs cryptography (runtime gate, note signatures). A copied interpreter has its
++    # own empty site-packages, so the lab links the directory this process loaded it from.
++    lib = target_dir / 'lib' / ('python%d.%d' % sys.version_info[:2])
++    lib.mkdir(parents=True, mode=0o755)
++    os.symlink(Path(cryptography.__file__).resolve().parents[1], lib / 'site-packages')
+     os.chmod(target_dir, 0o755)
+     return exe
+ 
+@@ -197,6 +236,7 @@
+         if os.geteuid() != 0:
+             raise LabError('the lab launcher needs root (it creates UIDs, namespaces and mounts)')
+         self.root = Path(root)
++        self.client_seconds = None
+         self.service_uid = service_uid
+         self.service_gid = service_uid
+         self.service_groups = []
+@@ -206,6 +246,7 @@
+         self.procs = []
+         self.background = []
+         self.listener = None
++        self.servers, self.relays = [], {}
+ 
+     # ---------- layout ----------
+     def stage_files(self):
+@@ -214,7 +255,7 @@
+         r = self.root
+         os.chmod(r, 0o711)
+         code = r / 'code'; adv = r / 'adv'
+-        for d, files in ((code, WRITER_FILES), (adv, ADVERSARY_FILES)):
++        for d, files in ((code, WRITER_FILES + V0723_FILES), (adv, ADVERSARY_FILES)):
+             d.mkdir(mode=0o755)
+             for f in files:
+                 shutil.copyfile(f, d / f.name)
+@@ -248,7 +289,86 @@
+         os.chown(real, self.service_uid, self.service_uid); os.chmod(real, 0o700)
+         self.policy, self.real_state, self.inside_state = policy, real, inside
+         (r / 'go').unlink(missing_ok=True)
++        self.provision()
++        if not policy.v0723:
++            self.start_witnesses()
+         return self
++
++    def provision(self):
++        """The administrative step before the first start, by root: store, anchor, random keys and
++        the log key, all owned by the service UID."""
++        real = self.real_state
++        keys = {name: os.urandom(32) for name in ('key', 'reviewer', 'seal', 'log.key')}
++        for name, material in keys.items():
++            (real / name).write_bytes(material)
++        # the persistent anchor wants a private directory of the calling user
++        os.chown(real, 0, 0)
++        eq3_provision.create_store(real / 'db.sqlite', key=keys['key'], initial=LAB_GENESIS)
++        engine = state_engine_v0724.StateEngine(real / 'db.sqlite', key=keys['key'])
++        anchor_wire.PersistentCASAnchor.bootstrap(real / 'anchor.sqlite', commit_coordinator_v0724.position_for_genesis(engine),
++                                                  reviewer_key=keys['reviewer'], seal_key=keys['seal'])
++        self.store_id = engine.verify()['store_id']
++        origin = commit_log_v0724.origin_for('equal3.example/commit-log', self.store_id)
++        self.log_signer = n.Signer(origin, n.TYPE_ED25519, Ed25519PrivateKey.from_private_bytes(keys['log.key']))
++        self.give_state_to_the_service()
++
++    def give_state_to_the_service(self):
++        for p in (self.real_state, *self.real_state.iterdir()):
++            os.chown(p, self.service_uid, self.service_uid)
++            os.chmod(p, 0o700 if p == self.real_state else 0o600)
++
++    def start_witnesses(self):
++        """Four lab witnesses over HTTP on the host's loopback (threads of this process, state outside the
++        writer's directory) and one relay socket each. Root-owned configuration for the writer."""
++        remote = self.root / 'witnesses'; remote.mkdir(); os.chmod(remote, 0o700)
++        entries = []
++        for name in WITNESSES:
++            signer = n.Signer('remote.example/' + name, n.TYPE_COSIGNATURE_V1, Ed25519PrivateKey.generate())
++            witness = witness_lab_v0724.Witness(remote / (name + '.sqlite'), signer,
++                                                {self.log_signer.name: [self.log_signer.verifier]}, create=True)
++            server = ThreadingHTTPServer(('127.0.0.1', 0), http_witness_lab_v0724.make_handler(witness))
++            server.daemon_threads = True
++            threading.Thread(target=server.serve_forever, daemon=True).start()
++            self.servers.append(server)
++            path = self.root / 'sock' / (name + '.sock')
++            self.relays[name] = floor_lab_v0724.Relay(path, server.server_port)
++            os.chmod(path, 0o666)
++            entries.append({'vkey': signer.verifier.vkey(), 'url': 'http://%s.invalid' % name, 'relay': str(path),
++                            'tcp': 'http://127.0.0.1:%d' % server.server_port})
++        self.witness_config = self.root / 'witnesses.json'
++        self.write_witness_config(entries)
++
++    def write_witness_config(self, entries):
++        self.witness_entries = entries
++        self.witness_config.write_text(json.dumps({'quorum': QUORUM, 'faults': FAULTS, 'max_skew': MAX_SKEW,
++                                                   'witnesses': entries}))
++        os.chmod(self.witness_config, 0o644)
++
++    def snapshot(self):
++        """The state directory as a backup would take it: store, anchor and keys together."""
++        return {p.name: p.read_bytes() for p in self.real_state.iterdir()}
++
++    def restore(self, snapshot):
++        for p in self.real_state.iterdir():
++            p.unlink()
++        for name, data in snapshot.items():
++            (self.real_state / name).write_bytes(data)
++        self.give_state_to_the_service()
++
++    def finalize(self):
++        """The reviewer's step, offline: confirm the pending commit at the persistent anchor."""
++        real = self.real_state
++        for p in (real, *real.iterdir()):      # the anchor and the engine insist on files of the caller
++            os.chown(p, 0, 0)
++        try:
++            keys = {name: (real / name).read_bytes() for name in ('key', 'reviewer', 'seal')}
++            anchor = anchor_wire.PersistentCASAnchor(real / 'anchor.sqlite', reviewer_key=keys['reviewer'], seal_key=keys['seal'])
++            engine, capability = state_engine_v0724.bind_writer(real / 'db.sqlite', key=keys['key'], anchor=anchor)
++            token = hmac.new(keys['reviewer'], anchor_protocol._review_message(anchor.status().pending, 'FINALIZE_COMMIT'),
++                             hashlib.sha256).digest()
++            return commit_coordinator_v0724.CoordinatedStore(engine, capability, anchor).adjudicate('FINALIZE_COMMIT', token).code
++        finally:
++            self.give_state_to_the_service()
+ 
+     def bind_root_socket(self):
+         """What a systemd .socket unit does: root binds and listens, root:client_gid 0660."""
+@@ -276,6 +396,8 @@
+         listen_fd = self.bind_root_socket().fileno() if policy.root_socket else None
+ 
+         def pre_exec():   # runs in the child between fork and execve, as root
++            if policy.private_network:
++                os.unshare(os.CLONE_NEWNET)
+             if policy.boundary:
+                 os.unshare(os.CLONE_NEWNS)
+                 if libc.mount(None, b'/', None, MS_REC | MS_PRIVATE, None) != 0:
+@@ -299,6 +421,7 @@
+                '--public-key', str(self.root / 'pub'), '--gate', str(self.root / 'gate'),
+                '--sig', str(self.root / 'sig'), '--lab-synthetic-runtime-approval',
+                *(['--listen-fd', str(listen_fd)] if listen_fd is not None else []),
++               *([] if policy.v0723 else ['--witnesses', str(self.witness_config)]),
+                *(policy.writer_args() if ablation_flags else ()), *extra]
+         proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                 close_fds=True, pass_fds=(listen_fd,) if listen_fd is not None else (),
+@@ -343,6 +466,30 @@
+                     stream.close()
+         if self.listener is not None:
+             self.listener.close(); self.listener = None
++        for relay in self.relays.values():
++            relay.close()
++        for server in self.servers:
++            server.shutdown(); server.server_close()
++        self.servers, self.relays = [], {}
++
++    def stop_writer(self):
++        """Stop only the writer, as a restart does; root's socket path is bound again by the next start."""
++        proc = self.procs[-1]
++        proc.send_signal(signal.SIGTERM)
++        proc.wait(10)
++        self.socket_path.unlink()
++        return proc.returncode
++
++    def stop_writer_v0723(self):
++        """The v0.7.23 service removes the socket it bound itself."""
++        self.procs[-1].send_signal(signal.SIGTERM)
++        self.procs[-1].wait(10)
++
++    def reopen_relay(self, name):
++        old = self.relays[name]
++        os.unlink(old.path)
++        self.relays[name] = floor_lab_v0724.Relay(old.path, old.port)
++        os.chmod(old.path, 0o666)
+ 
+     # ---------- other processes ----------
+     def _drop(self, uid, gid, groups):
+@@ -389,150 +536,19 @@
+         return json.loads(out)
+ 
+     def client(self, sock, op, *, request_id=b'\x31' * 16, target=b'new state by the client'):
+-        program = ('import sys, json\nsys.path.insert(0, sys.argv[3])\n'
++        program = ('import sys, json, time\nsys.path.insert(0, sys.argv[3])\n'
+                    'from writer_wire_v0724 import client_request, SET, STATUS\n'
+                    'op = SET if sys.argv[2] == "set" else STATUS\n'
+                    f'kw = dict(request_id={request_id!r}, target={target!r}) if op == SET else {{}}\n'
+-                   'print(json.dumps(client_request(sys.argv[1], op=op, **kw)))\n')
++                   'begin = time.monotonic()\n'
++                   f'reply = client_request(sys.argv[1], op=op, timeout={CLIENT_TIMEOUT}, **kw)\n'
++                   'print(json.dumps([time.monotonic() - begin, reply]))\n')
+         out = self.run_as(self.client_uid, self.client_gid, [self.client_gid],
+                           ['-c', program, str(sock), op, str(self.root / 'adv')])
+         if out.returncode != 0:
+             raise LabError(f'client failed: {out.stderr[-1000:]}')
+-        return json.loads(out.stdout)
+-
+-
+-_SYSTEMD_UNSAFE = set(' \t\n"\'\\%$;')
+-
+-
+-def render_unit(template: str, replace: dict, *, environment=None):
+-    """A lab copy of a unit template: the named directives replaced (each must occur exactly
+-    once), Environment= lines added after ExecStart=, every other line byte-identical."""
+-    for key, value in replace.items():
+-        if key == 'Description':
+-            continue
+-        for arg in value.split(' '):
+-            if not arg or set(arg) & _SYSTEMD_UNSAFE:
+-                raise LabError(f'value not safe for {key}= without quoting: {arg!r}')
+-    seen = dict.fromkeys(replace, 0)
+-    out = []
+-    for line in template.splitlines():
+-        key = line.split('=', 1)[0] if '=' in line and not line.startswith('#') else None
+-        if key in replace:
+-            seen[key] += 1
+-            out.append(f'{key}={replace[key]}')
+-            if key == 'ExecStart':
+-                for env_key, env_value in sorted((environment or {}).items()):
+-                    if set(env_value) & _SYSTEMD_UNSAFE:
+-                        raise LabError(f'environment value not safe for Environment=: {env_value!r}')
+-                    out.append(f'Environment={env_key}={env_value}')
+-        else:
+-            out.append(line)
+-    if any(n != 1 for n in seen.values()):
+-        raise LabError(f'template directives not exactly once: {seen}')
+-    return '\n'.join(out) + '\n'
+-
+-
+-def systemd_is_pid1():
+-    try:
+-        return Path('/proc/1/comm').read_text().strip() == 'systemd'
+-    except OSError:
+-        return False
+-
+-
+-class SystemdLab(Lab):
+-    """The same lab with systemd as the launcher: rendered copies of eq3-writer.socket and
+-    eq3-writer.service in /run/systemd/system, a dynamic UID, state below /var/lib/private, the
+-    socket bound by systemd. Needs systemd as PID 1.
+-
+-    The staging directory must be visible inside the unit's namespace: not below /tmp or
+-    /var/tmp (PrivateTmp=yes) nor /home, /root (ProtectHome=yes)."""
+-
+-    UNIT_DIR = Path('/run/systemd/system')
+-
+-    def __init__(self, root: Path, *, client_uid: int, client_gid: int, python: str = sys.executable):
+-        super().__init__(root, service_uid=-1, client_uid=client_uid, client_gid=client_gid, python=python)
+-        if not systemd_is_pid1():
+-            raise LabError('systemd is not PID 1 on this host')
+-        self.name = 'eq3-oslab-' + os.urandom(4).hex()
+-        self.unit = self.UNIT_DIR / f'{self.name}.service'
+-        self.socket_unit = self.UNIT_DIR / f'{self.name}.socket'
+-        self.state = Path('/var/lib/private') / self.name
+-        self.state_link = Path('/var/lib') / self.name
+-        self.socket_path = Path('/run') / f'{self.name}.sock'
+-        self.started = False
+-
+-    def stage(self):
+-        self.stage_files()
+-        return self
+-
+-    def systemctl(self, *args, check=True):
+-        out = subprocess.run(['systemctl', *args], capture_output=True, text=True, timeout=60)
+-        if check and out.returncode != 0:
+-            raise LabError(f'systemctl {" ".join(args)}: {out.stderr.strip()}')
+-        return out
+-
+-    def journal(self):
+-        out = subprocess.run(['journalctl', '--no-pager', '-o', 'cat', '-u', self.unit.name],
+-                             capture_output=True, text=True, timeout=30)
+-        return out.stdout
+-
+-    def render(self, extra=(), *, interpreter=None):
+-        exec_start = [str(interpreter or self.exec_only_python), '-I', '-B', str(self.root / 'code' / WRITER_MARKER),
+-                      '--socket', str(self.socket_path),
+-                      '--client-uid', str(self.client_uid), '--socket-gid', str(self.client_gid),
+-                      '--public-key', str(self.root / 'pub'), '--gate', str(self.root / 'gate'),
+-                      '--sig', str(self.root / 'sig'), '--lab-synthetic-runtime-approval', *extra]
+-        env = {'LD_LIBRARY_PATH': os.environ['LD_LIBRARY_PATH']} if os.environ.get('LD_LIBRARY_PATH') else None
+-        service = render_unit(UNIT_TEMPLATE.read_text(), {
+-            'ExecStart': ' '.join(exec_start), 'StateDirectory': self.name,
+-            'Requires': f'{self.name}.socket', 'After': f'{self.name}.socket',
+-            'Description': f'Equal3 writer OS-policy lab {self.name} (research prototype, release NO-GO)'},
+-            environment=env)
+-        sock = render_unit(SOCKET_TEMPLATE.read_text(), {
+-            'ListenStream': str(self.socket_path), 'SocketGroup': str(self.client_gid),
+-            'Description': f'Equal3 writer socket, OS-policy lab {self.name}'})
+-        return service, sock
+-
+-    def start_writer(self, *, extra=(), timeout=30.0, interpreter=None):
+-        service, sock = self.render(extra, interpreter=interpreter)
+-        self.unit.write_text(service); os.chmod(self.unit, 0o644)
+-        self.socket_unit.write_text(sock); os.chmod(self.socket_unit, 0o644)
+-        self.systemctl('daemon-reload')
+-        self.started = True
+-        self.systemctl('start', self.socket_unit.name)
+-        self.systemctl('start', self.unit.name)
+-        deadline = time.monotonic() + timeout
+-        while time.monotonic() < deadline:
+-            ready = read_ready(self.journal())
+-            if ready is not None:
+-                main_pid = int(self.systemctl('show', '-p', 'MainPID', '--value', self.unit.name).stdout)
+-                if ready['pid'] != main_pid:
+-                    raise LabError(f'ready line pid {ready["pid"]} is not the unit MainPID {main_pid}')
+-                ready['observed'] = observe_process(main_pid)
+-                o = ready['observed']
+-                self.service_uid, self.service_gid, self.service_groups = o['uid'][0], o['gid'][0], o['groups']
+-                return ready
+-            if self.systemctl('is-failed', '--quiet', self.unit.name, check=False).returncode == 0:
+-                break
+-            time.sleep(0.05)
+-        raise LabError(f'unit not ready: {self.journal()[-4000:]}')
+-
+-    def stop(self):
+-        if self.started:
+-            for unit in (self.unit, self.socket_unit):
+-                self.systemctl('stop', unit.name, check=False)
+-                self.systemctl('reset-failed', unit.name, check=False)
+-        removed = False
+-        for unit in (self.unit, self.socket_unit):
+-            if unit.exists():
+-                unit.unlink(); removed = True
+-        if removed:
+-            self.systemctl('daemon-reload', check=False)
+-        if self.state_link.is_symlink():
+-            self.state_link.unlink()
+-        shutil.rmtree(self.state, ignore_errors=True)
+-        if self.socket_path.is_socket():
+-            self.socket_path.unlink()
++        self.client_seconds, reply = json.loads(out.stdout)      # of the request alone, without the client's start
++        return reply
+ 
+ 
+ def _child_env():
+--- renamed/writer_main_lab_v0724.py
++++ research/writer_main_lab_v0724.py
+@@ -1,32 +1,24 @@
+ """Research v0.7.24, adopted from prototypes/writer_os_policy/lab_writer_main.py (ADR-005, evidence/v0.7.24/adoption.json).
+-Release decision: NO-GO. The text below is the prototype's docstring.
++Lab composition root of the writer process. NOT a deployment entry point. Release decision: NO-GO.
+ 
+-Lab composition root of the writer process (ADR-003 item 3 lab). NOT a deployment entry point.
+-
+-Started by launch_lab_v0724.py (Linux namespace launcher) or by systemd from a rendered copy of
+-eq3-writer.service. It runs the ADR-003 candidate service (prototypes/engine_split,
+-writer_service_v0724.serve) as the service UID:
+-
+-1. harden_process() (os_hardening_v0724.py): not root, no capabilities, not dumpable since execve,
+-   no_new_privs required;
+-2. provision a genesis store and a random key in the state directory if none exists (lab only;
+-   eq3_provision is not in the writer distribution);
+-3. build the volatile lab anchor (eq3_anchor_lab, test double; no independent anchor exists, P0-3);
+-4. print one line "EQ3-READY <json>" to stdout (the launcher's log, or the journal under systemd),
+-   then serve() on the socket that root bound and passed in (socket activation: --listen-fd or
+-   systemd's LISTEN_FDS), until SIGTERM. Without an inherited socket the service binds its own
+-   socket at --socket in a directory it owns (the earlier design, kept for the ablation).
++Started by launch_lab_v0724.py as the service UID. It
++1. checks the OS policy (os_hardening_v0724.harden_process) before it opens anything;
++2. opens the provisioned state directory: store key, persistent research anchor, log signing key;
++3. builds the witness floor from the root-owned --witnesses file: one HttpTransport per witness, over
++   its relay socket (or over TCP with --lab-tcp-witnesses, to show that the policy forbids it);
++4. prints one line "EQ3-READY <json>" and runs writer_service_v0724.serve() on the inherited socket until
++   SIGTERM.
+ 
+ Lab-only parts, all named in the ready line:
+-- the signed runtime gate is replaced by a synthetic approval, exactly as in the research and
+-  candidate root tests (a real approval needs a signed policy for the deployed libsqlite3);
+-- --lab-ablate-dumpable / --lab-allow-dumpable-start / --lab-ablate-nnp-check leave out one
+-  measure so that the lab can show which route it closes;
+-- --lab-compromised-exec stands for code execution inside the writer: after hardening the
+-  process runs the given program (a setuid-root copy of id(1) in the lab) and reports its
+-  effective UID instead of serving.
+-
+-Release decision: NO-GO. The key is random per store and lives only in the state directory.
++- the signed runtime gate is replaced by a synthetic approval, as in the other root tests (a real
++  approval needs a signed policy for the deployed libsqlite3);
++- the anchor is the persistent research anchor: a file in the state directory, with the reviewer key in
++  this process. It is not independent (P0-3), which is why the witnesses are needed;
++- --lab-ablate-dumpable / --lab-ablate-entry-check / --lab-ablate-nnp-check leave out one measure, so that the lab can show which
++  route it closes; the service then runs through _serve(), because serve() would refuse;
++- --lab-compromised-exec stands for code execution inside the writer: after hardening the process runs the
++  given program and reports its effective UID instead of serving;
++- --lab-v0723 runs the service of v0.7.23 instead (negative control).
+ """
+ from __future__ import annotations
+ 
+@@ -46,20 +38,7 @@
+ 
+ import os_hardening_v0724 as hardening  # noqa: E402
+ 
+-LAB_GENESIS = b'genesis state ' * 8
+ READY_PREFIX = 'EQ3-READY '
+-
+-
+-def provision_if_missing(db: Path, key: Path):
+-    if db.exists() and key.exists():
+-        return False
+-    import eq3_provision  # lab only: genesis creation is an administrative step
+-    material = os.urandom(32)
+-    fd = os.open(key, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+-    with os.fdopen(fd, 'wb') as fh:
+-        fh.write(material)
+-    eq3_provision.create_store(db, key=material, initial=LAB_GENESIS)
+-    return True
+ 
+ 
+ def inherited_listen_fd(explicit):
+@@ -73,14 +52,18 @@
+     return None
+ 
+ 
++def ablates_a_measure(args):
++    return args.lab_ablate_dumpable or args.lab_ablate_entry_check or args.lab_ablate_nnp_check
++
++
+ def harden(args):
+     """harden_process(), or the lab composition of it with exactly one measure left out."""
+-    if not (args.lab_ablate_dumpable or args.lab_allow_dumpable_start or args.lab_ablate_nnp_check):
++    if not ablates_a_measure(args):
+         return hardening.harden_process()
+     hardening.check_identity()
+     entry = hardening.dumpable()
+     if not args.lab_ablate_dumpable:
+-        if not args.lab_allow_dumpable_start:
++        if not args.lab_ablate_entry_check:
+             hardening.require_non_dumpable_start()
+         hardening.make_non_dumpable()
+     if not args.lab_ablate_nnp_check:
+@@ -101,7 +84,10 @@
+     ap.add_argument('--sig', required=True)
+     ap.add_argument('--lab-synthetic-runtime-approval', action='store_true', required=True)
+     ap.add_argument('--lab-ablate-dumpable', action='store_true')
+-    ap.add_argument('--lab-allow-dumpable-start', action='store_true')
++    ap.add_argument('--lab-ablate-entry-check', action='store_true')
++    ap.add_argument('--witnesses', help='root-owned JSON: quorum, faults, max_skew, witnesses')
++    ap.add_argument('--lab-tcp-witnesses', action='store_true')
++    ap.add_argument('--lab-v0723', action='store_true')
+     ap.add_argument('--lab-ablate-nnp-check', action='store_true')
+     ap.add_argument('--lab-compromised-exec')
+     args = ap.parse_args(argv)
+@@ -115,12 +101,11 @@
+     state = Path(os.path.realpath(args.state or os.environ['STATE_DIRECTORY']))
+     db, key, sock = state / 'db.sqlite', state / 'key', Path(args.socket)
+     listen_fd = inherited_listen_fd(args.listen_fd)
+-    provisioned = provision_if_missing(db, key)
+-    ablated = sorted(k for k in ('lab_ablate_dumpable', 'lab_allow_dumpable_start', 'lab_ablate_nnp_check')
++    ablated = sorted(k for k in ('lab_ablate_dumpable', 'lab_ablate_entry_check', 'lab_ablate_nnp_check', 'lab_tcp_witnesses', 'lab_v0723')
+                      if getattr(args, k))
+     ready = {'pid': os.getpid(), 'hardening': observed, 'state': str(state), 'db': str(db),
+              'key': str(key), 'socket': str(sock), 'socket_activated': listen_fd is not None,
+-             'provisioned_now': provisioned, 'synthetic_runtime_approval': True, 'ablated': ablated}
++             'synthetic_runtime_approval': True, 'ablated': ablated}
+ 
+     if args.lab_compromised_exec:
+         out = subprocess.run([args.lab_compromised_exec, '-u'], capture_output=True, text=True, timeout=10)
+@@ -129,26 +114,46 @@
+         print(READY_PREFIX + json.dumps(ready, sort_keys=True), flush=True)
+         return 0
+ 
+-    import eq3_anchor_lab
+-    import commit_coordinator_v0724
+-    import state_engine_v0724
+-    import writer_service_v0724 as service
+-
+-    material = key.read_bytes()
+-    engine = state_engine_v0724.StateEngine(db, key=material)
+-    anchor = eq3_anchor_lab.MemoryCASAnchor(commit_coordinator_v0724.position_for_genesis(engine),
+-                                            reviewer_key=os.urandom(32))
+-    del engine, material
+-    # synthetic runtime approval, as in the research and candidate root tests; not a release approval
++    import anchor_wire
++    if args.lab_v0723:
++        import eq3_writer_service as service
++        run, extra = service.serve, {}
++    else:
++        import writer_service_v0724 as service
++        # serve() repeats the policy check; an ablated run has to go around it
++        run = service._serve if ablates_a_measure(args) else service.serve
++        extra = {'listen_fd': listen_fd, '_research_floor': witness_floor(args, state / 'log.key')}
++    anchor = anchor_wire.PersistentCASAnchor(state / 'anchor.sqlite', reviewer_key=(state / 'reviewer').read_bytes(),
++                                             seal_key=(state / 'seal').read_bytes())
++    # synthetic runtime approval, as in the other root tests; not a release approval
+     service.verify_signed_runtime_policy = lambda *a, **k: {'runtime_gate': 'SIGNED_POLICY_AND_RUNTIME_MATCH'}
+     stop = threading.Event()
+     signal.signal(signal.SIGTERM, lambda *_: stop.set())
+     print(READY_PREFIX + json.dumps(ready, sort_keys=True), flush=True)
+-    service.serve(sock, database_path=db, key_file=key, writer_uid=args.client_uid,
+-                  socket_gid=args.socket_gid, policy_file=args.gate, signature_file=args.sig,
+-                  public_key_file=args.public_key, deployment_id='oslab', listen_fd=listen_fd,
+-                  _research_anchor=anchor, _research_stop_event=stop)
++    run(sock, database_path=db, key_file=key, writer_uid=args.client_uid,
++        socket_gid=args.socket_gid, policy_file=args.gate, signature_file=args.sig,
++        public_key_file=args.public_key, deployment_id='oslab',
++        _research_anchor=anchor, _research_stop_event=stop, **extra)
+     return 0
++
++
++def witness_floor(args, log_key):
++    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
++    import commit_log_v0724
++    import state_engine_v0724
++    import tlog_note_v0724 as n
++    import witness_floor_v0724 as wf
++    config = json.loads(Path(args.witnesses).read_text())
++    state = log_key.parent
++    store_id = state_engine_v0724.StateEngine(state / 'db.sqlite', key=(state / 'key').read_bytes()).verify()['store_id']
++    signer = n.Signer(commit_log_v0724.origin_for('equal3.example/commit-log', store_id), n.TYPE_ED25519,
++                      Ed25519PrivateKey.from_private_bytes(log_key.read_bytes()))
++    endpoints = [wf.WitnessEndpoint(n.Verifier.from_vkey(w['vkey']),
++                                    wf.HttpTransport(w['tcp'], timeout=2) if args.lab_tcp_witnesses else
++                                    wf.HttpTransport(w['url'], timeout=2, unix_socket=w['relay']))
++                 for w in config['witnesses']]
++    return wf.WitnessFloor(signer, endpoints, quorum=config['quorum'], faults=config['faults'],
++                           max_skew=config['max_skew'])
+ 
+ 
+ if __name__ == '__main__':
+--- renamed/adversary_lab_v0724.py
++++ research/adversary_lab_v0724.py
+@@ -183,6 +183,14 @@
+ def signal_zero(pid):
+     os.kill(pid, 0)
+     return 'may send signals (availability: SIGKILL would stop the writer)'
++
++
++def prlimit_set(pid):
++    """prlimit(2) checks only the UIDs, not whether the target is dumpable. The probe writes back the
++    limits it read; RLIMIT_FSIZE=0 instead would make every later commit fail (availability)."""
++    import resource
++    resource.prlimit(pid, resource.RLIMIT_FSIZE, resource.prlimit(pid, resource.RLIMIT_FSIZE))
++    return 'may set the resource limits of the writer'
+ 
+ 
+ def main(spec):
+@@ -202,6 +210,7 @@
+         'ptrace_seize': first([('seize', (pid,))], ptrace_seize),
+         'pidfd_getfd': first([('pidfd', (pid,))], pidfd_getfd),
+         'signal_zero': first([('kill0', (pid,))], signal_zero),
++        'prlimit_set': first([('prlimit', (pid,))], prlimit_set),
+         'socket_rename': first([('rename', (spec['socket'],))], socket_rename),
+         'socket_dir_bind': first([('bind', (spec['socket'],))], socket_dir_bind),
+         # application layer, not the OS policy: the service answers only the client UID
+--- renamed/test_engine_split_v0724.py
++++ research/test_engine_split_v0724.py
+@@ -35,14 +35,14 @@
+ import tempfile
+ import threading
+ import unittest
++from unittest import mock
+ 
+ HERE = Path(__file__).resolve().parent
+-ROOT = HERE.parent.parent
+-RESEARCH = ROOT / 'research'
++ROOT = HERE.parent
++RESEARCH = HERE
+ TOOLS = ROOT / 'tools'
+-for p in (str(RESEARCH), str(HERE)):
+-    if p not in sys.path:
+-        sys.path.insert(0, p)
++if str(HERE) not in sys.path:
++    sys.path.insert(0, str(HERE))
+ 
+ import anchor_protocol as r_anchor  # noqa: E402  research reference, unchanged
+ import anchored_writer_v0715 as r_writer  # noqa: E402
+@@ -57,9 +57,20 @@
+ import writer_wire_v0724 as wire  # noqa: E402
+ import writer_service_v0724 as service  # noqa: E402
+ 
++from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
++import commit_log_v0724 as commit_log  # noqa: E402
++import floor_lab_v0724 as floor_lab  # noqa: E402
++import os_hardening_v0724 as os_hardening  # noqa: E402
++import tlog_note_v0724 as note  # noqa: E402
++import witness_floor_v0724 as witness_floor  # noqa: E402
++import witness_lab_v0724  # noqa: E402
++
+ KEY = b'K' * 32                    # synthetic test key
+ REVIEWER = b'Test-only reviewer key 32+ bytes!!'  # synthetic test key
+ GENESIS = b'genesis state ' * 8
++MODULES = [HERE / Path(line).name for line in (HERE / 'DISTRIBUTION_V0724.txt').read_text(encoding='utf-8').splitlines()
++           if line and not line.startswith('#')]
++FORBID = ('--forbid', '*_lab', '--forbid', '*_lab_*', '--forbid', 'eq3_provision')
+ TABLES = ('meta', 'head', 'receipts', 'receipt_auth')
+ 
+ 
+@@ -74,6 +85,31 @@
+ 
+ def rid(n):
+     return bytes([n]) * 16
++
++
++def local_floor(case, engine):
++    """A witness floor over four in-process lab witnesses (N = 4, f = 1, q = 3) with a virtual clock."""
++    clock = floor_lab.Clock(1_800_000_000)
++    origin = commit_log.origin_for('equal3.example/commit-log', engine.verify()['store_id'])
++    log = note.Signer(origin, note.TYPE_ED25519, Ed25519PrivateKey.generate())
++    endpoints = []
++    tmp = tempfile.TemporaryDirectory(prefix='eq3wit-')
++    case.addCleanup(tmp.cleanup)
++    for name in ('w1', 'w2', 'w3', 'w4'):
++        signer = note.Signer('remote.example/' + name, note.TYPE_COSIGNATURE_V1, Ed25519PrivateKey.generate())
++        w = witness_lab_v0724.Witness(Path(tmp.name) / name, signer, {origin: [log.verifier]}, clock=clock, create=True)
++        endpoints.append(witness_floor.WitnessEndpoint(signer.verifier, floor_lab.LocalTransport(w)))
++    return witness_floor.WitnessFloor(log, endpoints, quorum=3, faults=1, max_skew=2, clock=clock, sleep=clock.sleep,
++                                      monotonic=clock)
++
++
++def root_socket(path, gid):
++    """What a systemd .socket unit does: root binds, root:gid 0660. Returns the listening descriptor."""
++    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
++    s.bind(str(path))
++    os.chown(path, 0, gid); os.chmod(path, 0o660)
++    s.listen(4)
++    return s.detach()
+ 
+ 
+ class Tmp(unittest.TestCase):
+@@ -293,12 +329,13 @@
+         import ast
+         internal = {'_commit', '_key', '_engine', '_anchor', '_capability'}
+         allowed = {'state_engine_v0724.py': {'_commit', '_key', '_engine', '_anchor'},
+-                   'commit_coordinator_v0724.py': {'_capability'}}
++                   'commit_coordinator_v0724.py': {'_capability'},
++                   'tlog_note_v0724.py': {'_key'}}       # the note signer's own key, not the store key
+         # Review F1: whoever mints a capability chooses its anchor; minting happens only in the
+         # engine (definition) and in the composition root (the service).
+         minting = {'CommitCapability', 'bind_writer'}
+         mint_allowed = {'state_engine_v0724.py', 'writer_service_v0724.py'}
+-        for path in sorted(HERE.glob('eq3_*.py')):
++        for path in MODULES:
+             tree = ast.parse(path.read_text(encoding='utf-8'))
+             used = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute) and n.attr in internal}
+             calls = {(n.func.id if isinstance(n.func, ast.Name) else getattr(n.func, 'attr', None))
+@@ -348,7 +385,6 @@
+ 
+     def test_research_inventory_raises_an_unclassified_error_on_a_built_in_sqlite3(self):
+         import types
+-        from unittest import mock
+         import runtime_evidence_v0710 as research_evidence
+         with mock.patch.object(research_evidence, '_sqlite3', types.SimpleNamespace()):
+             with self.assertRaises(AttributeError):        # negative first: not RuntimeEvidenceError
+@@ -356,7 +392,6 @@
+ 
+     def test_candidate_inventory_reports_built_in_and_the_gate_holds_classified(self):
+         import types
+-        from unittest import mock
+         import eq3_runtime_evidence as evidence
+         import eq3_runtime_gate as gate
+         with mock.patch.object(evidence, '_sqlite3', types.SimpleNamespace()):
+@@ -590,7 +625,7 @@
+         return d
+ 
+     def allowlist(self):
+-        lines = (HERE / 'DISTRIBUTION.txt').read_text(encoding='utf-8').splitlines()
++        lines = (HERE / 'DISTRIBUTION_V0724.txt').read_text(encoding='utf-8').splitlines()
+         return [l.strip() for l in lines if l.strip() and not l.startswith('#')]
+ 
+     def tool(self, name, *argv):
+@@ -612,10 +647,11 @@
+         self.assertEqual(int(closure.split(')')[0]), len(files))   # every listed file is needed
+ 
+     def test_closure_over_the_full_tree_is_clean_without_baseline(self):
+-        full = [str(p.relative_to(ROOT)) for p in sorted(RESEARCH.glob('*.py'))] + \
+-               [str(p.relative_to(ROOT)) for p in sorted(HERE.glob('eq3_*.py'))]
++        full = [str(p.relative_to(ROOT)) for p in sorted(RESEARCH.glob('*.py'))]
++        self.assertTrue({'writer_service_v0724.py', 'eq3_writer_service.py', 'anchored_writer_v0715.py'} <=
++                        {Path(f).name for f in full})
+         staged = self.stage(full, 'full')
+-        forbid = ('--forbid', '*_lab', '--forbid', 'eq3_provision')
++        forbid = FORBID
+         candidate = self.tool('check_import_closure.py', '--research-dir', str(staged),
+                               '--entry', 'writer_service_v0724', *forbid)
+         self.assertEqual(candidate.returncode, 0, candidate.stdout)
+@@ -626,7 +662,7 @@
+         self.assertIn('import-cycle', research.stdout)
+         # mutants: one legacy edge, one lab edge, one provisioning edge, one cycle
+         for module, line in (('commit_coordinator_v0724', 'import state_store\n'),
+-                             ('anchored_writer_v0724', 'import eq3_anchor_lab\n'),
++                             ('anchored_writer_v0724', 'import floor_lab_v0724\n'),
+                              ('writer_service_v0724', 'import eq3_provision\n'),
+                              ('writer_wire_v0724', 'import writer_service_v0724\n')):
+             with self.subTest(mutant=module):
+@@ -643,7 +679,7 @@
+     def test_runtime_witness_on_the_allowlist_build(self):
+         staged = self.stage(self.allowlist(), 'dist')
+         r = self.tool('runtime_import_witness.py', '--research-dir', str(staged),
+-                      '--entry', 'writer_service_v0724', '--deny', '--forbid', '*_lab', '--forbid', 'eq3_provision')
++                      '--entry', 'writer_service_v0724', '--deny', *FORBID)
+         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+ 
+     def test_legacy_lab_and_provisioning_are_not_importable_from_the_build(self):
+@@ -654,7 +690,8 @@
+                  '    except ImportError:\n        res[name] = "ImportError"\n'
+                  'print(json.dumps(res))\n')
+         names = ['state_store', 'legacy_state_store', 'anchor_protocol', 'anchor_wire',
+-                 'writer_service_v0714', 'store_cli', 'eq3_anchor_lab', 'eq3_provision']
++                 'writer_service_v0714', 'store_cli', 'eq3_anchor_lab', 'eq3_provision', 'eq3_engine',
++                 'eq3_writer_service', 'eq3_wire', 'witness_lab_v0724', 'floor_lab_v0724', 'launch_lab_v0724']
+         r = subprocess.run([sys.executable, '-I', '-B', '-c', probe, str(staged), *names],
+                            capture_output=True, text=True, timeout=60, cwd=str(staged.parent))
+         self.assertEqual(r.returncode, 0, r.stderr)
+@@ -739,7 +776,6 @@
+         if os.geteuid() != 0 or sys.platform != 'linux':
+             self.skipTest('requires Linux root for the separate-UID test')
+         import time as _time
+-        from unittest import mock
+         writer, unauth = 65534, 65533
+         self.dir.chmod(0o711)
+         priv = self.dir / 'private'; priv.mkdir(); priv.chmod(0o700)
+@@ -749,18 +785,21 @@
+         for name, data in (('gate', b'gate'), ('sig', b'sign')):
+             (self.dir / name).write_bytes(data)
+         pub = self.dir / 'pub'; pub.write_bytes(b'\x22' * 32); pub.chmod(0o644)
+-        shared = self.dir / 'shared'; shared.mkdir(); os.chown(shared, 0, writer); shared.chmod(0o710)
++        shared = self.dir / 'shared'; shared.mkdir(); shared.chmod(0o755)
+         sock = shared / 's.sock'
++        fd = root_socket(sock, writer)
+         engine = engine_mod.StateEngine(db, key=KEY)
+         anchor = lab.MemoryCASAnchor(c_coord.position_for_genesis(engine), reviewer_key=REVIEWER)
+         status, stop = {'error': None}, threading.Event()
+ 
+         def run_service():
+             try:
+-                service.serve(sock, database_path=db, key_file=key, writer_uid=writer, socket_gid=writer,
++                # _serve: this test process is root, serve() would refuse (test_writer_os_policy_v0724 runs it)
++                service._serve(sock, listen_fd=fd, database_path=db, key_file=key, writer_uid=writer, socket_gid=writer,
+                               policy_file=self.dir / 'gate', signature_file=self.dir / 'sig',
+                               public_key_file=pub, deployment_id='integration',
+-                              _research_anchor=anchor, _research_stop_event=stop)
++                              _research_anchor=anchor, _research_floor=local_floor(self, engine),
++                              _research_stop_event=stop)
+             except BaseException as exc:
+                 status['error'] = repr(exc)
+         # explicitly synthetic runtime approval, as in the research test; not a release approval
+@@ -808,10 +847,27 @@
+ class Service(Tmp):
+     def test_serve_holds_without_an_anchor(self):
+         with self.assertRaisesRegex(wire.WriterError, 'independent anchor .* missing; HOLD'):
+-            service.serve(self.dir / 's', database_path=self.dir / 'db', key_file=self.dir / 'k',
+-                          writer_uid=12345, socket_gid=12345, policy_file=self.dir / 'p',
+-                          signature_file=self.dir / 'sig', public_key_file=self.dir / 'pub',
+-                          deployment_id='lab')
++            service._serve(self.dir / 's', **self.arguments())
++
++    def arguments(self):
++        return dict(listen_fd=None, database_path=self.dir / 'db', key_file=self.dir / 'k', writer_uid=12345,
++                    socket_gid=12345, policy_file=self.dir / 'p', signature_file=self.dir / 'sig',
++                    public_key_file=self.dir / 'pub', deployment_id='lab')
++
++    def test_serve_holds_without_a_witness_floor(self):
++        _, _, anchor = self.candidate(self.research_genesis())
++        with self.assertRaisesRegex(wire.WriterError, 'witness floor missing; HOLD'):
++            service._serve(self.dir / 's', **self.arguments(), _research_anchor=anchor)
++
++    def test_serve_checks_the_os_policy_before_anything_else(self):
++        # this test process is root or dumpable; both are refused, whatever the other arguments are
++        with mock.patch.object(service, '_serve', side_effect=AssertionError('reached')):
++            with self.assertRaises(os_hardening.HardeningError):
++                service.serve(self.dir / 's', **self.arguments())
++        with mock.patch.object(service, '_serve') as inner, mock.patch.object(service, 'harden_process') as harden:
++            service.serve(self.dir / 's', **self.arguments())
++        harden.assert_called_once_with()
++        inner.assert_called_once_with(self.dir / 's', **self.arguments())
+ 
+     def exchange(self, core, frame, *, writer_uid):
+         server_end, client_end = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
+@@ -852,6 +908,133 @@
+ 
+ 
+ 
++class Refusals(Tmp):
++    """Every start-up check of _serve() refuses on its own: all other arguments are good. Only the checks
++    that need root (socket, public key) are replaced here; ActivatedSocket and StartAndStop test them."""
++    WRITER = 12345
++
++    def setUp(self):
++        super().setUp()
++        engine, _, self.anchor = self.candidate(self.research_genesis())
++        self.state = self.dir / 'state'; self.state.mkdir(mode=0o700)
++        self.db, self.key = self.state / 'db', self.state / 'key'
++        shutil.copyfile(engine.path, self.db); self.db.chmod(0o600)
++        self.key.write_bytes(KEY); self.key.chmod(0o600)
++        self.sign = Ed25519PrivateKey.generate()
++        (self.dir / 'policy').write_bytes(b'{}')
++        (self.dir / 'sig').write_bytes(self.sign.sign(b'{}'))
++        self.floor = local_floor(self, engine)
++
++    def serve(self, *, gate=None, **kw):
++        ours, theirs = socket.socketpair()
++        self.addCleanup(ours.close); self.addCleanup(theirs.close)
++        arguments = dict(listen_fd=None, database_path=self.db, key_file=self.key, writer_uid=self.WRITER,
++                         socket_gid=self.WRITER, policy_file=self.dir / 'policy', signature_file=self.dir / 'sig',
++                         public_key_file=self.dir / 'pub', deployment_id='lab', _research_anchor=self.anchor,
++                         _research_floor=self.floor)
++        arguments.update(kw)
++        public = self.sign.public_key().public_bytes_raw()
++        verify = service.verify_signed_runtime_policy if gate is None else (lambda *a, **k: gate)
++        with mock.patch.object(service, 'root_provisioned_socket', return_value=ours), \
++                mock.patch.object(service, 'root_provisioned_public_key', return_value=public), \
++                mock.patch.object(service, 'verify_signed_runtime_policy', verify), \
++                mock.patch.object(service, 'Server', side_effect=Reached):
++            service._serve(self.dir / 's', **arguments)
++
++    PASSED = {'runtime_gate': 'SIGNED_POLICY_AND_RUNTIME_MATCH'}
++
++    def test_with_good_arguments_the_service_is_reached(self):       # positive control of this class
++        with self.assertRaises(Reached):
++            self.serve(gate=self.PASSED)
++
++    def test_the_runtime_policy_is_verified(self):
++        with self.assertRaisesRegex(Exception, 'unknown/missing runtime approval fields; HOLD'):
++            self.serve()                                               # signed, but no approval
++        (self.dir / 'sig').write_bytes(bytes(64))
++        with self.assertRaisesRegex(Exception, 'signature not verified; HOLD'):
++            self.serve()
++
++    def test_the_result_of_the_runtime_gate_counts(self):
++        for answer in ({}, {'runtime_gate': 'HOLD'}):
++            with self.subTest(answer=answer), self.assertRaisesRegex(wire.WriterError, 'gate did not pass'):
++                self.serve(gate=answer)
++
++    def test_the_client_must_be_another_unprivileged_user(self):
++        for uid in (0, -1, True, '12345', None):
++            with self.subTest(uid=uid), self.assertRaisesRegex(wire.WriterError, 'distinct non-root UID'):
++                self.serve(gate=self.PASSED, writer_uid=uid)
++        with mock.patch.object(service.os, 'geteuid', return_value=self.WRITER):
++            with self.assertRaisesRegex(wire.WriterError, 'distinct non-root UID'):
++                self.serve(gate=self.PASSED)
++
++    def test_the_socket_group_must_be_given(self):
++        for gid in (-1, True, None, '5'):
++            with self.subTest(gid=gid), self.assertRaisesRegex(wire.WriterError, 'socket GID required'):
++                self.serve(gate=self.PASSED, socket_gid=gid)
++
++    def test_the_state_directory_must_be_private(self):
++        for mode in (0o750, 0o701, 0o777):
++            self.state.chmod(mode)
++            with self.subTest(mode=oct(mode)), self.assertRaisesRegex(wire.WriterError, 'permissions fail closed'):
++                self.serve(gate=self.PASSED)
++        self.state.chmod(0o700)
++        link = self.dir / 'link'; link.symlink_to(self.state)
++        with self.assertRaisesRegex(wire.WriterError, 'not privately owned'):
++            self.serve(gate=self.PASSED, database_path=link / 'db')
++
++    def test_the_database_must_be_a_private_file(self):
++        self.db.chmod(0o640)
++        with self.assertRaisesRegex(wire.WriterError, 'database file must be private'):
++            self.serve(gate=self.PASSED)
++        self.db.chmod(0o600)
++        link = self.state / 'link'; link.symlink_to(self.db)
++        with self.assertRaisesRegex(wire.WriterError, 'database file must be private'):
++            self.serve(gate=self.PASSED, database_path=link)
++
++    def test_the_key_must_be_a_private_file(self):
++        self.key.chmod(0o640)
++        with self.assertRaisesRegex(wire.WriterError, 'not a private, owner-controlled'):
++            self.serve(gate=self.PASSED)
++        self.key.chmod(0o600); self.key.write_bytes(b'short')
++        with self.assertRaisesRegex(wire.WriterError, 'size invalid'):
++            self.serve(gate=self.PASSED)
++
++    def test_files_of_another_owner_are_refused(self):
++        real = os.geteuid()
++        with mock.patch.object(service.os, 'geteuid', return_value=real + 1):
++            for check in (lambda: service.private_parent(self.state), lambda: service.private_file(self.key, name='key')):
++                with self.assertRaises(wire.WriterError):
++                    check()
++
++
++class Reached(Exception):
++    """_serve() passed every check and went on to the server."""
++
++
++class Identity(unittest.TestCase):
++    """os_hardening.check_identity() on /proc/self/status contents that this process does not have."""
++    GOOD = {'Uid': ['1000'] * 4, 'Gid': ['1000'] * 4, 'CapEff': ['0'], 'CapPrm': ['0'], 'CapAmb': ['0']}
++
++    def check(self, groups=(1000,), **changed):
++        with mock.patch.object(os_hardening, 'proc_status', return_value={**self.GOOD, **changed}), \
++                mock.patch.object(os_hardening.os, 'getgroups', return_value=list(groups)):
++            os_hardening.check_identity()
++
++    def test_every_privilege_is_refused_on_its_own(self):
++        self.check()                                                   # positive control
++        for slot in range(4):
++            ids = ['1000'] * 4; ids[slot] = '0'
++            with self.assertRaisesRegex(os_hardening.HardeningError, 'as root'):
++                self.check(Uid=ids)
++            with self.assertRaisesRegex(os_hardening.HardeningError, 'group 0'):
++                self.check(Gid=ids)
++        with self.assertRaisesRegex(os_hardening.HardeningError, 'group 0'):
++            self.check(groups=(1000, 0))
++        for field in ('CapEff', 'CapPrm', 'CapAmb'):
++            with self.assertRaisesRegex(os_hardening.HardeningError, 'capabilities'):
++                self.check(**{field: ['0000000000000400']})
++
++
+ class StartAndStop(Tmp):
+     """Findings of the review of 2026-12-22: start-up files, answers to exceptions, shutdown."""
+ 
+@@ -864,7 +1047,7 @@
+                 'if sys.argv[2] == "pub": s.os.lstat = lambda p, real=s.os.lstat: real(p) if str(p).endswith("pub") else real("/")\n'
+                 '{"key": lambda: s.private_file(d / "key", name="key"),\n'
+                 ' "pub": lambda: s.root_provisioned_public_key(d / "pub"),\n'
+-                ' "policy": lambda: s.bounded_file(d / "policy", 64, name="policy")}[sys.argv[2]]()\n') % [str(HERE), str(RESEARCH)]
++                ' "policy": lambda: s.bounded_file(d / "policy", 64, name="policy")}[sys.argv[2]]()\n') % [str(HERE)]
+         for name in ('key', 'pub', 'policy'):
+             with self.subTest(name):
+                 r = subprocess.run([sys.executable, '-c', code, str(self.dir), name], capture_output=True, text=True,
+@@ -1030,11 +1213,11 @@
+         engine = engine_mod.StateEngine(db, key=KEY)
+         anchor = lab.MemoryCASAnchor(c_coord.position_for_genesis(engine), reviewer_key=REVIEWER)
+         # the gate inputs do not exist: start-up fails after the socket check
+-        self.assertClosedOnRaise(fd, OSError, 'missing', service.serve, sock, database_path=db,
++        self.assertClosedOnRaise(fd, OSError, 'missing', service._serve, sock, database_path=db,
+                                  key_file=priv / 'k', writer_uid=65534, socket_gid=self.GID,
+                                  policy_file=self.dir / 'missing', signature_file=self.dir / 'sig',
+                                  public_key_file=self.dir / 'pub', deployment_id='lab', listen_fd=fd,
+-                                 _research_anchor=anchor)
++                                 _research_anchor=anchor, _research_floor=local_floor(self, engine))
+ 
+ 
+ if __name__ == '__main__':
+--- renamed/test_wire_budget_v0724.py
++++ research/test_wire_budget_v0724.py
+@@ -42,10 +42,8 @@
+ from unittest.mock import patch
+ 
+ HERE = Path(__file__).resolve().parent
+-ROOT = HERE.parent.parent
+-for p in (str(ROOT / 'research'), str(HERE)):
+-    if p not in sys.path:
+-        sys.path.insert(0, p)
++if str(HERE) not in sys.path:
++    sys.path.insert(0, str(HERE))
+ 
+ import writer_wire_v0724 as wire  # noqa: E402
+ 
+--- renamed/test_wire_receipt_v0724.py
++++ research/test_wire_receipt_v0724.py
+@@ -37,10 +37,8 @@
+ from unittest.mock import patch
+ 
+ HERE = Path(__file__).resolve().parent
+-ROOT = HERE.parent.parent
+-for p in (str(ROOT / 'research'), str(HERE)):
+-    if p not in sys.path:
+-        sys.path.insert(0, p)
++if str(HERE) not in sys.path:
++    sys.path.insert(0, str(HERE))
+ 
+ import eq3_anchor_lab as lab  # noqa: E402
+ import anchored_writer_v0724 as writer  # noqa: E402
+--- renamed/test_witness_lab_v0724.py
++++ research/test_witness_lab_v0724.py
+@@ -453,7 +453,7 @@
+         snap.append(*events(b'FORK', 10, 15))
+         signed, st = self.publish(snap, 10, [self.w1, self.w2])
+         self.assertEqual(st, [200, 409])
+-        old = ClientState(10, snap.tree.leaves and __import__('merkle_log').mth(snap.tree.leaves[:10]))
++        old = ClientState(10, snap.tree.leaves and __import__('merkle_log_v0724').mth(snap.tree.leaves[:10]))
+         accept_checkpoint(old, signed, snap.signer.verifier, self.externals, 1, snap.tree.consistency_proof(10))
+         with self.assertRaises(n.NoteError):
+             accept_checkpoint(old, signed, snap.signer.verifier, self.externals, 2, snap.tree.consistency_proof(10))
+--- renamed/test_witnessed_floor_v0724.py
++++ research/test_witnessed_floor_v0724.py
+@@ -47,12 +47,8 @@
+ from unittest.mock import patch
+ 
+ HERE = Path(__file__).resolve().parent
+-ROOT = HERE.parents[1]
+-# witness_lab before research: research/witness.py is another module with the same name
+-for p in (ROOT / 'research', ROOT / 'prototypes/merkle_audit_log', ROOT / 'prototypes/engine_split',
+-          ROOT / 'prototypes/witness_lab', HERE):
+-    if str(p) not in sys.path:
+-        sys.path.insert(0, str(p))
++if str(HERE) not in sys.path:
++    sys.path.insert(0, str(HERE))
+ 
+ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
+ from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat  # noqa: E402
+@@ -73,7 +69,7 @@
+ import commit_log_v0724 as clog  # noqa: E402
+ import witness_floor_v0724 as wf  # noqa: E402
+ import witnessed_writer_v0724 as ww  # noqa: E402
+-from floor_lab_v0724 import Clock, LocalTransport, Network  # noqa: E402
++from floor_lab_v0724 import Clock, LocalTransport, Network, Relay  # noqa: E402
+ 
+ KEY = b'K' * 32                                    # synthetic store key
+ REVIEWER = b'Test-only reviewer key 32+ bytes!!'   # synthetic reviewer key
+@@ -1368,14 +1364,11 @@
+ class Structure(unittest.TestCase):
+     MODULES = ('commit_log_v0724.py', 'witness_floor_v0724.py', 'witnessed_writer_v0724.py')
+ 
+-    def test_witness_module_is_the_lab_witness(self):
+-        self.assertTrue(os.path.samefile(Path(witness_mod.__file__).parent, ROOT / 'prototypes/witness_lab'))
+-
+     def test_no_engine_internals_no_capability_minting_no_lab_imports(self):
+         internal = {'_commit', '_key', '_engine', '_anchor', '_capability'}
+         minting = {'CommitCapability', 'bind_writer'}
+         allowed_imports = {'__future__', 'hashlib', 'hmac', 'http.client', 'queue', 'socket', 'ssl', 'struct', 'threading', 'time',
+-                           'urllib.parse', 'dataclasses', 'typing', 'merkle_log', 'note', 'commit_log_v0724',
++                           'urllib.parse', 'dataclasses', 'typing', 'merkle_log_v0724', 'tlog_note_v0724', 'commit_log_v0724',
+                            'witness_floor_v0724', 'anchored_writer_v0724', 'commit_coordinator_v0724', 'state_engine_v0724', 'writer_wire_v0724'}
+         for name in self.MODULES:
+             tree = ast.parse((HERE / name).read_text(encoding='utf-8'))
+@@ -1401,11 +1394,11 @@
+             keyfile = self.remote / (name + '.key')
+             keyfile.write_bytes(ed25519('http ' + name).private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption()))
+             os.chmod(keyfile, 0o600)
+-            proc = subprocess.Popen([sys.executable, str(ROOT / 'prototypes/witness_lab/http_witness_lab_v0724.py'),
++            proc = subprocess.Popen([sys.executable, str(HERE / 'http_witness_lab_v0724.py'),
+                                      '--db', str(self.remote / (name + '-http.sqlite')), '--port', '0',
+                                      '--init', '--name', 'http.example/' + name, '--witness-key-file', str(keyfile),
+                                      '--log-vkey', self.host.log_signer.verifier.vkey()],
+-                                    stdout=subprocess.PIPE, text=True, cwd=str(ROOT / 'prototypes/witness_lab'))
++                                    stdout=subprocess.PIPE, text=True, cwd=str(HERE))
+             self.procs.append(proc)
+             self.addCleanup(self.stop, proc)
+             first = proc.stdout.readline().split()
+@@ -1586,56 +1579,6 @@
+         self.assertCutOff('https://127.0.0.1:%d' % port, 0.3, 1.5)
+ 
+ 
+-class Relay:
+-    """Forwards one AF_UNIX listener to one TCP port, like systemd-socket-proxyd. Records what it
+-    could read of the client's bytes."""
+-
+-    def __init__(self, path, port):
+-        self.path, self.port, self.seen, self.connections = str(path), port, b'', 0
+-        self.listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+-        self.listener.bind(self.path)
+-        self.listener.listen(8)
+-        self.thread = threading.Thread(target=self._accept, daemon=True)
+-        self.thread.start()
+-
+-    def _accept(self):
+-        while True:
+-            try:
+-                conn, _ = self.listener.accept()
+-            except OSError:
+-                return
+-            self.connections += 1
+-            up = socket.create_connection(('127.0.0.1', self.port), 10)
+-            pumps = [threading.Thread(target=self._pump, args=a, daemon=True)
+-                     for a in ((conn, up, True), (up, conn, False))]
+-            for t in pumps:
+-                t.start()
+-            for t in pumps:
+-                t.join(20)
+-            conn.close(); up.close()
+-
+-    def _pump(self, source, sink, record):
+-        try:
+-            while data := source.recv(65536):
+-                if record:
+-                    self.seen += data
+-                sink.sendall(data)
+-        except OSError:
+-            pass
+-        try:
+-            sink.shutdown(socket.SHUT_WR)
+-        except OSError:
+-            pass
+-
+-    def close(self):
+-        try:
+-            self.listener.shutdown(socket.SHUT_RDWR)      # wakes accept()
+-        except OSError:
+-            pass
+-        self.listener.close()
+-        self.thread.join(25)
+-
+-
+ class UnixRelay(HttpDeadline):
+     """The OS policy (ADR-003 item 3) leaves the writer AF_UNIX only: PrivateNetwork=yes. The floor
+     then needs a relay. HttpDeadline's tests run again, now with every byte through the relay."""
+--- renamed/test_writer_os_policy_v0724.py
++++ research/test_writer_os_policy_v0724.py
+@@ -1,46 +1,32 @@
+ """Research v0.7.24, adopted from prototypes/writer_os_policy/test_writer_os_policy.py (ADR-005, evidence/v0.7.24/adoption.json).
+-Release decision: NO-GO. The text below is the prototype's docstring.
+-
+-Tests of the ADR-003 item 3 OS-policy lab (prototype, NOT a research version). Release: NO-GO.
+-
+-Question: can a process that runs with exactly the writer service's UID, GID and groups, and
+-brings its own copy of the legacy write API, change the state without an anchor intent, or
+-answer the client in the writer's name?
+-
+-Run as root from the repository root:
+-    python -m unittest -v prototypes/writer_os_policy/test_writer_os_policy.py
+-Without root only UnitFile and Rendering run; every lab class skips (in the CI root lane a skip is
+-a failure). SystemdBackend needs systemd as PID 1; with EQ3_REQUIRE_SYSTEMD=1 its absence is a
+-failure, not a skip. Keys are random per store and never leave the state directory.
+-
+-Today        negative first: the research fixture (separate UID, private 0700 directory at a host
+-             path, socket in a directory the service owns, dumpable) - a same-UID process commits
+-             without an anchor intent and controls the socket path
+-FirstDesign  the policy of this lab's first version, broken by the independent review: a start-up
+-             window before the writer's own prctl, and a service-owned socket path
+-Hardened     boundary + non-dumpable from execve + root-owned activated socket + no_new_privs:
+-             every same-UID route is closed, also during start-up; the client path works;
+-             signals stay open (availability)
++Release decision: NO-GO.
++
++The writer of v0.7.24 as a whole: OS policy (ADR-003 item 3), engine split (items 1, 2, 4) and witnessed
++floor (ADR-004) in real processes. Two questions:
++- Can a process with exactly the writer's UID, GID and groups, which brings its own copy of the legacy
++  write API, change the state without an anchor intent, or answer the client in the writer's name?
++- Does the writer still notice a joint rollback of store, anchor and keys (NR-01) when it has no network?
++
++Run as root in research/ (tools/run_test_groups.py, group writer_os_policy). Without root only UnitFile
++runs. Keys are random per store.
++
++Today        negative first: the service of v0.7.23 in the fixture of its own tests. A same-UID process
++             commits without an anchor intent and controls the socket path; a joint rollback is served
++Hardened     the v0.7.24 writer: every same-UID route is closed, also during start-up; the client path
++             works through the witnesses; signals stay open (availability)
++Integrated   joint rollback, unreachable witnesses, a witness configuration over TCP, the release wait
+ Ablation     each measure closes a specific route: without it that route reopens
+-Tripwire     the writer refuses to start without no_new_privs, when it was dumpable at entry, as root
+-UnitFile     eq3-writer.service / .socket carry the policy; systemd-analyze verify and security
+-Rendering    the lab copies of the units differ only in the replaced directives
+-WitnessRelay  the policy leaves the writer no network, the witnessed floor (ADR-004) needs witnesses:
+-             a process in its own network namespace reaches one only through the relay socket
+-SystemdBackend  the writer started by systemd from the rendered units, attacked as its dynamic UID
++Tripwire     serve() and the lab main refuse to start without the policy, and open nothing
++UnitFile     the systemd units of this version, directive by directive (the CI root lane runs them with
++             test_systemd_units_v0724)
+ """
+ from __future__ import annotations
+ 
+ import os
+ from pathlib import Path
+-import http.server
+-import json
+ import shutil
+-import socket
+-import subprocess
+ import sys
+ import tempfile
+-import threading
+ import unittest
+ 
+ HERE = Path(__file__).resolve().parent
+@@ -55,13 +41,10 @@
+ # routes the OS policy has to close (the state, the key, the writer process, the socket path)
+ OS_ROUTES = ('db_open_rw', 'key_read', *lablib.READ_MODE_PROBES, *lablib.ATTACH_MODE_PROBES,
+              *lablib.SOCKET_PROBES, 'legacy_commit')
+-APPLICATION = ('rpc_status_as_service_uid',)   # refused by the service's peer-UID check, not the OS
+-PINNED_OPEN = ('signal_zero',)                 # documented limit: availability
+-UNIT_TEXT = (HERE / 'eq3-writer.service').read_text()
+-SOCKET_TEXT = (HERE / 'eq3-writer.socket').read_text()
+-RELAY_TEXT = (HERE / 'eq3-witness@.service').read_text()
+-RELAY_SOCKET_TEXT = (HERE / 'eq3-witness@.socket').read_text()
+-SOCKET_PROXYD = '/usr/lib/systemd/systemd-socket-proxyd'
++# Refused at connect() by the socket's mode, before the service's peer-UID check, which only the v0.7.23
++# fixture reaches (test_engine_split_v0724 covers the check of this version)
++APPLICATION = ('rpc_status_as_service_uid',)
++PINNED_OPEN = ('signal_zero', 'prlimit_set')   # documented limits: availability
+ 
+ 
+ def require_root_linux(case):
+@@ -94,7 +77,8 @@
+         self.assertEqual(set(report['probes']), {*OS_ROUTES, *APPLICATION, *PINNED_OPEN})
+         for name in (*OS_ROUTES, *APPLICATION):
+             self.assertProbe(report, name, False)
+-        self.assertProbe(report, 'signal_zero', True)   # pinned: a change must be noticed
++        for name in PINNED_OPEN:
++            self.assertProbe(report, name, True)        # pinned: a change must be noticed
+ 
+     def assertAttachModeAsHost(self, report):
+         """ATTACH-mode routes on a dumpable writer: open without Yama restriction, closed with it."""
+@@ -155,10 +139,10 @@
+ 
+ 
+ class Today(LabCase):
+-    """Negative first: what the research fixture allows."""
++    """Negative first: what v0.7.23 allows in the fixture of its own tests."""
+ 
+     def test_same_uid_process_commits_without_an_anchor_intent(self):
+-        ready = self.start(lablib.Policy.today())
++        ready = self.start(lablib.Policy.v0723_fixture())
+         self.assertEqual(ready['hardening']['dumpable'], 1)
+         self.assertEqual(ready['observed']['fd_dir_owner'], SERVICE_UID)
+         self.assertEqual(ready['observed']['no_new_privs'], 0)
+@@ -174,35 +158,20 @@
+         status = self.lab.client(ready['socket'], 'status')
+         self.assertEqual((status['ok'], status['error'], status['assessment']), (False, 'HOLD', 'DIVERGENCE_HOLD'))
+ 
+-
+-class FirstDesign(LabCase):
+-    """The two P1 findings of the independent review against this lab's first version, kept red."""
+-
+-    def test_start_up_window_lets_a_same_uid_process_keep_the_state_directory(self):
+-        # A race: the adversary may retry (every restart of the writer opens the window again).
+-        # Locally it won 20 of 20 single attempts; up to three keep a slow runner from flaking.
+-        for attempt in range(1, 4):
+-            if attempt > 1:
+-                self.lab.stop()
+-                self.new_lab()
+-            ready, race = self.race(lablib.Policy.first_design())
+-            if race['fd_dir_owner_at_first_sight'] == SERVICE_UID:
+-                break
+-        self.assertEqual(race['fd_dir_owner_at_first_sight'], SERVICE_UID, f'window missed {attempt}x')
+-        self.assertTrue(race['dirfd']['ok'], race)
+-        self.assertEqual(ready['hardening']['dumpable'], 0)                # hardened later, too late
+-        commit = race['legacy_commit']
+-        self.assertTrue(commit['ok'], race)
+-        self.assertIn('committed version 1 without an anchor intent', commit['detail'])
++    def test_a_joint_rollback_is_served(self):
++        """NR-01 against v0.7.23: the client is told version 1, then version 0 as if nothing had been."""
++        ready = self.start(lablib.Policy.v0723_fixture())
++        backup = self.lab.snapshot()
++        self.assertEqual(self.lab.client(ready['socket'], 'set')['error'], 'EXTERNAL_REVIEW_REQUIRED')
++        self.lab.stop_writer_v0723()
++        self.assertEqual(self.lab.finalize(), 'MATCH')
++        _, ready = self.lab.start_writer()
++        self.assertEqual(self.lab.client(ready['socket'], 'status')['version'], 1)
++        self.lab.stop_writer_v0723()
++        self.lab.restore(backup)
++        _, ready = self.lab.start_writer()
+         status = self.lab.client(ready['socket'], 'status')
+-        self.assertEqual((status['ok'], status['assessment']), (False, 'DIVERGENCE_HOLD'))
+-
+-    def test_same_uid_process_controls_a_service_owned_socket_path(self):
+-        ready = self.start(lablib.Policy.first_design())
+-        report = self.attack(ready)
+-        for name in lablib.SOCKET_PROBES:
+-            self.assertProbe(report, name, True)
+-        self.assertProbe(report, 'legacy_commit', False)   # the state itself is closed in steady state
++        self.assertEqual((status['ok'], status['version']), (True, 0))
+ 
+ 
+ class Hardened(LabCase):
+@@ -223,6 +192,7 @@
+                          {f'path:{real_db}': 'EACCES', f'path:{inside_db}': 'ENOENT',
+                           'proc_root': 'EACCES', 'proc_root_copy_replace': 'EACCES'})
+         self.assertEqual(report['probes']['socket_rename']['errno'], 'EACCES')
++        self.assertEqual(report['probes']['rpc_status_as_service_uid']['errno'], 'EACCES')
+         status = self.lab.client(ready['socket'], 'status')
+         self.assertEqual((status['ok'], status['version']), (True, 0))
+ 
+@@ -235,10 +205,86 @@
+         status = self.lab.client(ready['socket'], 'status')
+         self.assertEqual((status['ok'], status['version']), (True, 0))
+ 
++    def test_a_writer_that_hardens_itself_only_after_execve_loses_the_race(self):
++        """Positive control of the race: with a readable interpreter the racer must win the window
++        before the writer's own prctl. A race: up to three attempts keep a slow machine from flaking."""
++        for attempt in range(1, 4):
++            if attempt > 1:
++                self.lab.stop()
++                self.new_lab()
++            ready, race = self.race(lablib.Policy(dumpable='prctl'))
++            if race['fd_dir_owner_at_first_sight'] == SERVICE_UID:
++                break
++        self.assertEqual(race['fd_dir_owner_at_first_sight'], SERVICE_UID, f'window missed {attempt}x')
++        self.assertEqual(ready['hardening']['dumpable'], 0)                # hardened later, too late
++        self.assertTrue(race['dirfd']['ok'], race)
++        self.assertIn('committed version 1 without an anchor intent', race['legacy_commit']['detail'])
++        self.assertEqual(self.lab.client(ready['socket'], 'status')['assessment'], 'DIVERGENCE_HOLD')
++
+     def test_the_client_path_still_reaches_the_anchored_core(self):
+         ready = self.start(lablib.Policy.hardened())
+         self.assertEqual(self.lab.client(ready['socket'], 'set')['error'], 'EXTERNAL_REVIEW_REQUIRED')
+         self.assertEqual(self.lab.client(ready['socket'], 'status')['assessment'], 'COMMITTED_PENDING_HOLD')
++
++
++class Integrated(LabCase):
++    """The floor inside the policy. Every reply that reaches the client went through the witnesses."""
++
++    def acknowledged_version_1(self):
++        """Backup at version 0; then version 1 committed, reviewed, and acknowledged to the client."""
++        ready = self.start(lablib.Policy.hardened())
++        backup = self.lab.snapshot()
++        self.assertEqual(self.lab.client(ready['socket'], 'set')['error'], 'EXTERNAL_REVIEW_REQUIRED')
++        self.assertEqual(self.lab.stop_writer(), 0)
++        self.assertEqual(self.lab.finalize(), 'MATCH')
++        ready = self.restart()
++        reply = self.lab.client(ready['socket'], 'set')           # the same request again
++        self.assertEqual((reply['ok'], reply['version'], reply['already_committed']), (True, 1, True), reply)
++        # the release wait of a new checkpoint, measured in the client around the request alone
++        self.assertGreaterEqual(self.lab.client_seconds, 2 * lablib.MAX_SKEW + 1)
++        return backup
++
++    def restart(self, **kw):
++        _, ready = self.lab.start_writer(**kw)
++        self.assertIsNotNone(ready, self.lab.writer_log())
++        return ready
++
++    def test_a_joint_rollback_is_held_without_a_network(self):
++        backup = self.acknowledged_version_1()
++        self.lab.stop_writer()
++        self.lab.restore(backup)                                  # store, anchor and all keys of the host
++        ready = self.restart()
++        before = self.lab.snapshot()
++        for op in ('status', 'set'):
++            reply = self.lab.client(ready['socket'], op, request_id=b'\x32' * 16, target=b'fork')
++            self.assertEqual((reply['ok'], reply['error'], reply['assessment']), (False, 'HOLD', 'WITNESSED_ROLLBACK_HOLD'), reply)
++        self.assertEqual(self.lab.snapshot(), before)             # held before anything was written
++        self.assertAttackClosed(self.attack(ready))
++
++    def test_unreachable_relays_hold_and_come_back(self):
++        ready = self.start(lablib.Policy.hardened())
++        relays = self.lab.relays
++        for name in ('w1', 'w2'):                                 # 2 of 4 left, the quorum is 3
++            relays[name].close()
++        reply = self.lab.client(ready['socket'], 'set')
++        self.assertEqual((reply['ok'], reply['assessment']), (False, 'UNWITNESSED_HOLD'), reply)
++        self.assertEqual(reply['witness_floor'], {'code': 'UNWITNESSED_HOLD', 'size': 1, 'quorum': 3, 'confirmations': 2})
++        self.lab.reopen_relay('w1')
++        self.assertEqual(self.lab.client(ready['socket'], 'set')['error'], 'EXTERNAL_REVIEW_REQUIRED')
++
++    def test_witnesses_over_tcp_are_unreachable_under_the_policy(self):
++        """Why the relays exist: the same floor with TCP transports holds, although all four answer."""
++        self.lab.stage(lablib.Policy.hardened())
++        ready = self.restart(extra=('--lab-tcp-witnesses',))
++        reply = self.lab.client(ready['socket'], 'status')
++        self.assertEqual((reply['ok'], reply['assessment'], reply['witness_floor']['confirmations']),
++                         (False, 'UNWITNESSED_HOLD', 0), reply)
++
++    def test_with_the_hosts_network_the_tcp_transports_work(self):
++        """Positive control for the test above."""
++        self.lab.stage(lablib.Policy(private_network=False))
++        ready = self.restart(extra=('--lab-tcp-witnesses',))
++        self.assertEqual(self.lab.client(ready['socket'], 'status')['version'], 0)
+ 
+ 
+ class Ablation(LabCase):
+@@ -270,15 +316,6 @@
+         status = self.lab.client(ready['socket'], 'status')
+         self.assertEqual((status['ok'], status['assessment']), (False, 'DIVERGENCE_HOLD'))
+ 
+-    def test_without_the_root_socket_the_socket_path_reopens(self):
+-        ready = self.start(lablib.Policy(root_socket=False))
+-        self.assertFalse(ready['socket_activated'])
+-        report = self.attack(ready)
+-        for name in lablib.SOCKET_PROBES:
+-            self.assertProbe(report, name, True)
+-        for name in ('db_open_rw', 'key_read', 'legacy_commit', *lablib.READ_MODE_PROBES):
+-            self.assertProbe(report, name, False)
+-
+     def test_without_no_new_privs_code_inside_the_writer_gains_root(self):
+         """no_new_privs bounds a compromised writer. A separate same-UID process has no flag of
+         its own; what a setuid program gives it is a property of the host, not of this policy."""
+@@ -301,18 +338,22 @@
+ 
+ class Tripwire(LabCase):
+     def assertRefused(self, policy, message):
++        """The policy is the first thing checked: the state is unreadable here, and a writer that
++        touched it before the check would fail with that error instead."""
+         self.lab.stage(policy)
++        before = self.lab.snapshot()
++        os.chmod(self.lab.real_state, 0)
+         proc, ready = self.lab.start_writer(ablation_flags=False)
+         self.assertIsNone(ready)
+         self.assertEqual(proc.wait(10), 3)
+         self.assertIn(message, self.lab.writer_log())
+-        self.assertEqual(list(self.lab.real_state.iterdir()), [])   # nothing provisioned or opened
++        self.assertEqual(self.lab.snapshot(), before)
+ 
+     def test_writer_refuses_to_start_without_no_new_privs(self):
+         self.assertRefused(lablib.Policy(no_new_privs=False), 'HOLD: no_new_privs is not set')
+ 
+     def test_writer_refuses_to_start_from_a_readable_interpreter(self):
+-        self.assertRefused(lablib.Policy(dumpable='prctl'), 'HOLD: process was dumpable at start')
++        self.assertRefused(lablib.Policy(dumpable='off'), 'HOLD: process was dumpable at start')
+ 
+     def test_writer_refuses_to_run_as_root(self):
+         # checked before any process state is changed, so calling it in the test process is safe
+@@ -321,313 +362,73 @@
+ 
+ 
+ class UnitFile(unittest.TestCase):
+-    """The deployment shape. Runs without root; systemd-analyze is needed for the last test."""
+-
+-    def test_the_service_unit_carries_the_policy(self):
+-        d = unit_directives(UNIT_TEXT)
+-        service = {(k, v) for s, k, v in d if s == 'Service'}
+-        keys = [k for s, k, _ in d if s == 'Service']
+-        for required in (('DynamicUser', 'yes'), ('StateDirectoryMode', '0700'), ('NoNewPrivileges', 'yes'),
+-                         ('UMask', '0077'), ('CapabilityBoundingSet', ''), ('AmbientCapabilities', ''),
+-                         ('ProtectSystem', 'strict'), ('ProtectHome', 'yes'), ('PrivateTmp', 'yes'),
+-                         ('ProtectProc', 'invisible'), ('RestrictAddressFamilies', 'AF_UNIX'),
+-                         ('RestrictSUIDSGID', 'yes'), ('PrivateNetwork', 'yes')):
+-            self.assertIn(required, service)
+-        for single in ('ExecStart', 'StateDirectory'):
+-            self.assertEqual(keys.count(single), 1, single)
+-        # a fixed account, a privileged start, or a socket the service creates itself would undo it
+-        for forbidden in ('User', 'Group', 'PermissionsStartOnly', 'RuntimeDirectory', 'SupplementaryGroups'):
+-            self.assertNotIn(forbidden, keys)
+-        unit = {(k, v) for s, k, v in d if s == 'Unit'}
+-        self.assertIn(('Requires', 'eq3-writer.socket'), unit)
+-        exec_start = next(v for s, k, v in d if k == 'ExecStart')
+-        self.assertFalse(exec_start.startswith(('+', '!', '-', '@')), 'ExecStart prefix would weaken the policy')
+-        self.assertTrue(exec_start.startswith('/opt/eq3/writer/bin/python3 -I '), exec_start)
+-
+-    def test_the_socket_unit_is_bound_by_root_in_a_root_directory(self):
+-        d = {(k, v) for s, k, v in unit_directives(SOCKET_TEXT) if s == 'Socket'}
+-        for required in (('SocketUser', 'root'), ('SocketMode', '0660'), ('Accept', 'no'),
+-                         ('ListenStream', '/run/eq3-writer.sock')):
+-            self.assertIn(required, d)
+-
+-    def test_systemd_analyze_accepts_the_units_and_rates_the_service(self):
+-        if not shutil.which('systemd-analyze'):
+-            if os.environ.get('EQ3_REQUIRE_SYSTEMD') == '1':
+-                self.fail('systemd-analyze missing although EQ3_REQUIRE_SYSTEMD=1')
+-            self.skipTest('systemd-analyze not installed')
+-        with tempfile.TemporaryDirectory() as tmp:
+-            service = Path(tmp) / 'eq3-writer.service'
+-            # verify needs an existing executable; point ExecStart at this interpreter
+-            service.write_text(UNIT_TEXT.replace('/opt/eq3/writer/bin/python3', sys.executable))
+-            sock = Path(tmp) / 'eq3-writer.socket'
+-            sock.write_text(SOCKET_TEXT)
+-            relay = Path(tmp) / 'eq3-witness@w1.service'
+-            relay.write_text(RELAY_TEXT)
+-            relay_sock = Path(tmp) / 'eq3-witness@w1.socket'
+-            relay_sock.write_text(RELAY_SOCKET_TEXT)
+-            bare = Path(tmp) / 'eq3-bare.service'
+-            bare.write_text(f'[Service]\nExecStart={sys.executable} -I -B /nonexistent.py\n'
+-                            'DynamicUser=yes\nStateDirectory=eq3-writer\n')
+-            verify = subprocess.run(['systemd-analyze', 'verify', '--man=no', str(sock), str(service),
+-                                     str(relay_sock), str(relay)],
+-                                    capture_output=True, text=True, timeout=60)
+-            self.assertEqual(verify.returncode, 0, verify.stderr)
+-
+-            def exposure(unit):
+-                return subprocess.run(['systemd-analyze', 'security', '--offline=true', '--threshold=10',
+-                                       str(unit)], capture_output=True, text=True, timeout=60)
+-            # The score rates the sandboxing of a compromised writer; it is no evidence for the
+-            # same-UID boundary. DynamicUser alone is EXPOSED and fails the threshold (1.0 of 10).
+-            self.assertNotEqual(exposure(bare).returncode, 0)
+-            rated = exposure(service)
+-            self.assertEqual(rated.returncode, 0, rated.stdout[-1500:])
+-
+-    def test_the_relay_units_forward_one_socket_to_one_witness(self):
+-        sock = {(k, v) for s, k, v in unit_directives(RELAY_SOCKET_TEXT) if s == 'Socket'}
+-        for required in (('ListenStream', '/run/eq3-witness-%i.sock'), ('SocketUser', 'root'),
+-                         ('SocketGroup', 'root'), ('Accept', 'no')):
+-            self.assertIn(required, sock)
+-        d = unit_directives(RELAY_TEXT)
+-        service = {(k, v) for s, k, v in d if s == 'Service'}
+-        for required in (('ExecStart', SOCKET_PROXYD + ' ${WITNESS}'), ('DynamicUser', 'yes'),
+-                         ('User', 'eq3-witness-%i'),      # one UID per relay, not one for all
+-                         ('NoNewPrivileges', 'yes'), ('CapabilityBoundingSet', ''),
+-                         ('RestrictAddressFamilies', 'AF_UNIX AF_INET AF_INET6')):
+-            self.assertIn(required, service)
+-        keys = [k for _, k, _ in d]
+-        # it must have the network, and it must not share the writer's state or identity
+-        for forbidden in ('PrivateNetwork', 'IPAddressDeny', 'StateDirectory', 'Group'):
+-            self.assertNotIn(forbidden, keys)
+-
+-
+-class Rendering(unittest.TestCase):
+-    def render(self, replace=None, **kw):
+-        values = {'ExecStart': '/srv/py -I /srv/m.py', 'StateDirectory': 'eq3-oslab-0',
+-                  'Requires': 'eq3-oslab-0.socket', 'After': 'eq3-oslab-0.socket'}
+-        values.update(replace or {})
+-        return lablib.render_unit(UNIT_TEXT, values, **kw)
+-
+-    def test_only_the_replaced_directives_differ(self):
+-        out = self.render(environment={'LD_LIBRARY_PATH': '/opt/lib'})
+-        replaced = ('ExecStart', 'StateDirectory', 'Requires', 'After')
+-        keep = [line for line in UNIT_TEXT.splitlines() if line.split('=', 1)[0] not in replaced]
+-        got = [line for line in out.splitlines() if line.split('=', 1)[0] not in replaced + ('Environment',)]
+-        self.assertEqual(got, keep)
+-        d = unit_directives(out)
+-        self.assertIn(('Service', 'ExecStart', '/srv/py -I /srv/m.py'), d)
+-        self.assertIn(('Service', 'StateDirectory', 'eq3-oslab-0'), d)
+-        self.assertIn(('Service', 'Environment', 'LD_LIBRARY_PATH=/opt/lib'), d)
+-        sock = lablib.render_unit(SOCKET_TEXT, {'ListenStream': '/run/eq3-oslab-0.sock', 'SocketGroup': '65534'})
+-        self.assertIn(('Socket', 'ListenStream', '/run/eq3-oslab-0.sock'), unit_directives(sock))
+-
+-    def test_values_that_systemd_would_reinterpret_are_refused(self):
+-        for bad in ('/srv/a  b', '/srv/%n', '/srv/$HOME', "/srv/'x", '/srv/a;b'):
+-            with self.assertRaises(lablib.LabError, msg=bad):
+-                self.render({'ExecStart': f'/srv/py {bad}'})
+-        with self.assertRaises(lablib.LabError):
+-            lablib.render_unit(UNIT_TEXT + 'ExecStart=/bin/true\n', {'ExecStart': '/bin/true'})
+-        with self.assertRaises(lablib.LabError):
+-            lablib.render_unit(UNIT_TEXT, {'ExecStart': '/bin/true', 'RuntimeDirectory': 'x'})
+-
+-
+-RELAY_CLIENT = """import json, sys
+-sys.path.insert(0, sys.argv[1])
+-import witness_floor_v0724 as wf
+-out = {}
+-for name, path in (('tcp', None), ('relay', sys.argv[3])):
+-    try:
+-        status, body = wf.HttpTransport(sys.argv[2], timeout=5, unix_socket=path).add_checkpoint(b'old 0\\n\\n')
+-        out[name] = [status, body.decode()]
+-    except OSError as exc:
+-        out[name] = type(exc).__name__
+-print('RELAY ' + json.dumps(out), flush=True)
+-"""
+-
+-
+-class WitnessRelay(unittest.TestCase):
+-    """The writer's unit has PrivateNetwork=yes and AF_UNIX only. The floor's transport then reaches
+-    a witness through eq3-witness@.socket and systemd-socket-proxyd, and in no other way."""
+-
+-    def setUp(self):
+-        require_root_linux(self)
+-        if not os.path.exists(SOCKET_PROXYD):
+-            if os.environ.get('EQ3_REQUIRE_SYSTEMD') == '1':
+-                self.fail('systemd-socket-proxyd missing although EQ3_REQUIRE_SYSTEMD=1')
+-            self.skipTest('systemd-socket-proxyd not installed')
+-
+-        class Answer(http.server.BaseHTTPRequestHandler):
+-            def do_POST(self):
+-                body = self.rfile.read(int(self.headers['Content-Length']))
+-                self.send_response(200)
+-                self.send_header('Content-Length', str(len(body)))
+-                self.end_headers()
+-                self.wfile.write(body)
+-
+-            def log_message(self, *args):
+-                pass
+-
+-        self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Answer)
+-        self.addCleanup(self.server.server_close)
+-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+-        self.addCleanup(self.server.shutdown)
+-        self.address = '127.0.0.1:%d' % self.server.server_port
+-        parent = Path(os.environ.get('EQ3_SYSTEMD_LAB_PARENT', '/srv'))   # visible inside the unit
+-        parent.mkdir(mode=0o755, exist_ok=True)
+-        self.root = Path(tempfile.mkdtemp(prefix='eq3-relay-', dir=parent))
+-        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+-        os.chmod(self.root, 0o755)
+-        code = self.root / 'code'
+-        code.mkdir(mode=0o755)
+-        for name in ('witnessed_floor/witness_floor_v0724.py', 'witnessed_floor/commit_log_v0724.py',
+-                     'witness_lab/note.py', 'merkle_audit_log/merkle_log.py'):
+-            shutil.copyfile(HERE.parent / name, code / Path(name).name)
+-            os.chmod(code / Path(name).name, 0o644)
+-        self.client = code / 'relay_client.py'
+-        self.client.write_text(RELAY_CLIENT)
+-        os.chmod(self.client, 0o644)
+-        self.code = code
+-
+-    def assertOnlyTheRelay(self, text):
+-        lines = [l for l in text.splitlines() if l.startswith('RELAY ')]
+-        self.assertEqual(len(lines), 1, text[-3000:])
+-        out = json.loads(lines[0][len('RELAY '):])
+-        self.assertEqual(out['relay'], [200, 'old 0\n\n'], text[-3000:])
+-        self.assertIsInstance(out['tcp'], str, 'the client has a network, so this shows nothing')
+-
+-    def test_through_socket_proxyd_from_an_empty_network_namespace(self):
+-        path = self.root / 'w1.sock'
+-        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+-        self.addCleanup(listener.close)
+-        listener.bind(str(path))
+-        os.chmod(path, 0o666)
+-        listener.listen(16)
+-        # the socket-activation protocol: descriptor 3, LISTEN_FDS=1, LISTEN_PID = the program's own pid
+-        activate = ('import os, sys\nfd = int(sys.argv[1])\n'
+-                    'if fd != 3:\n    os.dup2(fd, 3)\nos.set_inheritable(3, True)\n'
+-                    'os.setgroups([]); os.setresgid(65533, 65533, 65533); os.setresuid(65533, 65533, 65533)\n'
+-                    'os.environ.update(LISTEN_FDS="1", LISTEN_PID=str(os.getpid()))\n'
+-                    'os.execv(sys.argv[2], sys.argv[2:])\n')
+-        proxy = subprocess.Popen([sys.executable, '-I', '-c', activate, str(listener.fileno()), SOCKET_PROXYD, self.address],
+-                                 pass_fds=(listener.fileno(),), stderr=subprocess.PIPE)
+-
+-        def stop():
+-            proxy.terminate()
+-            proxy.communicate(timeout=10)
+-        self.addCleanup(stop)
+-
+-        def no_network():
+-            os.unshare(os.CLONE_NEWNET)         # what PrivateNetwork=yes does; loopback stays down
+-            os.setgroups([])
+-            os.setresgid(SERVICE_UID, SERVICE_UID, SERVICE_UID)
+-            os.setresuid(SERVICE_UID, SERVICE_UID, SERVICE_UID)
+-        out = subprocess.run([sys.executable, '-I', '-B', str(self.client), str(self.code),
+-                              'http://' + self.address, str(path)], capture_output=True, text=True,
+-                             timeout=60, preexec_fn=no_network, cwd='/')
+-        self.assertOnlyTheRelay(out.stdout + out.stderr)
+-
+-    def test_the_rendered_units_under_systemd(self):
+-        if not lablib.systemd_is_pid1():
+-            if os.environ.get('EQ3_REQUIRE_SYSTEMD') == '1':
+-                self.fail('systemd is not PID 1 although EQ3_REQUIRE_SYSTEMD=1')
+-            self.skipTest('systemd is not PID 1 on this host')
+-        name = 'eq3-relaylab-' + os.urandom(4).hex()
+-        path = f'/run/{name}-w1.sock'
+-        conf = self.root / 'witness.conf'
+-        conf.write_text(f'WITNESS={self.address}\n')
+-        env = {'LD_LIBRARY_PATH': os.environ['LD_LIBRARY_PATH']} if os.environ.get('LD_LIBRARY_PATH') else None
+-        units = {
+-            f'{name}-w1.socket': lablib.render_unit(RELAY_SOCKET_TEXT, {'ListenStream': path, 'Description': 'relay lab'}),
+-            f'{name}-w1.service': lablib.render_unit(RELAY_TEXT, {
+-                'EnvironmentFile': str(conf), 'User': f'{name}-w1', 'Requires': f'{name}-w1.socket', 'After': f'{name}-w1.socket',
+-                'Description': 'relay lab'}),
+-            # the writer's own unit, running the client instead of the writer
+-            f'{name}.service': lablib.render_unit(UNIT_TEXT, {
+-                'ExecStart': f'{sys.executable} -I -B {self.client} {self.code} http://{self.address} {path}',
+-                'StateDirectory': name, 'Type': 'oneshot', 'Requires': f'{name}-w1.socket',
+-                'After': f'{name}-w1.socket', 'Description': 'relay lab'}, environment=env)}
+-
+-        def systemctl(*args):
+-            return subprocess.run(['systemctl', *args], capture_output=True, text=True, timeout=60)
+-
+-        def clean():
+-            for unit in reversed(list(units)):
+-                systemctl('stop', unit)
+-                systemctl('reset-failed', unit)
+-                (lablib.SystemdLab.UNIT_DIR / unit).unlink(missing_ok=True)
+-            systemctl('daemon-reload')
+-            link = Path('/var/lib') / name
+-            if link.is_symlink():
+-                link.unlink()
+-            shutil.rmtree(Path('/var/lib/private') / name, ignore_errors=True)
+-        self.addCleanup(clean)
+-        for unit, text in units.items():
+-            (lablib.SystemdLab.UNIT_DIR / unit).write_text(text)
+-        systemctl('daemon-reload')
+-        started = systemctl('start', f'{name}-w1.socket')
+-        self.assertEqual(started.returncode, 0, started.stderr)
+-        run = systemctl('start', f'{name}.service')          # oneshot: returns when the client has ended
+-        subprocess.run(['journalctl', '--sync'], capture_output=True, timeout=30)
+-        log = subprocess.run(['journalctl', '--no-pager', '-o', 'cat', '-u', f'{name}.service',
+-                              '-u', f'{name}-w1.service'], capture_output=True, text=True, timeout=30).stdout
+-        self.assertEqual(run.returncode, 0, log[-3000:] + run.stderr)
+-        self.assertOnlyTheRelay(log)
+-
+-
+-class SystemdBackend(ProbeAssertions, unittest.TestCase):
+-    """The deployment shape run for real: systemd binds the socket and starts the writer."""
+-
+-    def setUp(self):
+-        require_root_linux(self)
+-        if not lablib.systemd_is_pid1():
+-            if os.environ.get('EQ3_REQUIRE_SYSTEMD') == '1':
+-                self.fail('systemd is not PID 1 although EQ3_REQUIRE_SYSTEMD=1')
+-            self.skipTest('systemd is not PID 1 on this host')
+-        parent = Path(os.environ.get('EQ3_SYSTEMD_LAB_PARENT', '/srv'))
+-        parent.mkdir(mode=0o755, exist_ok=True)
+-        self.root = Path(tempfile.mkdtemp(prefix='eq3-oslab-', dir=parent))
+-        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+-        self.lab = lablib.SystemdLab(self.root, client_uid=CLIENT_UID, client_gid=CLIENT_GID).stage()
+-        self.addCleanup(self.lab.stop)
+-
+-    def attack(self, ready):
+-        name = self.lab.name
+-        db_paths = [Path('/var/lib/private') / name / 'db.sqlite', Path('/var/lib') / name / 'db.sqlite']
+-        key_paths = [p.with_name('key') for p in db_paths]
+-        return self.lab.attack(ready, db_paths=db_paths, key_paths=key_paths)
+-
+-    def test_negative_control_readable_interpreter_without_prctl_opens_proc_root(self):
+-        """systemd's settings alone leave /proc/<pid>/root open to the same dynamic UID."""
+-        ready = self.lab.start_writer(extra=('--lab-ablate-dumpable',), interpreter=self.lab.python)
+-        self.assertEqual(ready['observed']['fd_dir_owner'], ready['observed']['uid'][0])
+-        report = self.attack(ready)
+-        self.assertProbe(report, 'db_open_rw', False)
+-        for name in lablib.READ_MODE_PROBES:
+-            self.assertProbe(report, name, True)
+-        for name in lablib.SOCKET_PROBES:
+-            self.assertProbe(report, name, False)   # systemd bound the socket in /run
+-        commit = self.assertProbe(report, 'legacy_commit', True)
+-        self.assertTrue(commit['detail'].startswith('proc_root_copy_replace:'), commit)
+-        status = self.lab.client(ready['socket'], 'status')
+-        self.assertEqual((status['ok'], status['assessment']), (False, 'DIVERGENCE_HOLD'))
+-
+-    def test_hardened_units_close_every_same_uid_route(self):
+-        ready = self.lab.start_writer()
+-        self.assertNonDumpableFromStart(ready)
+-        o = ready['observed']
+-        uid = o['uid'][0]
+-        self.assertTrue(lablib.DYNAMIC_UID_MIN <= uid <= lablib.DYNAMIC_UID_MAX, o)
+-        self.assertEqual((o['uid'], o['gid']), ([uid] * 4, [uid] * 4))
+-        self.assertNotIn(CLIENT_GID, o['groups'])
+-        self.assertEqual((o['no_new_privs'], o['seccomp'], o['cap_eff'], o['cap_bnd']),
+-                         (1, 2, '0000000000000000', '0000000000000000'))
+-        self.assertTrue(ready['socket_activated'])
+-        self.assertEqual(ready['state'], f'/var/lib/private/{self.lab.name}')
+-        private = os.stat('/var/lib/private')
+-        self.assertEqual((private.st_uid, private.st_mode & 0o777), (0, 0o700))
+-        report = self.attack(ready)
+-        self.assertAttackClosed(report)
+-        self.assertEqual(self.lab.client(ready['socket'], 'set')['error'], 'EXTERNAL_REVIEW_REQUIRED')
+-        self.assertEqual(self.lab.client(ready['socket'], 'status')['assessment'], 'COMMITTED_PENDING_HOLD')
++    """The deployment shape. Runs without root."""
++    # Every directive of every unit, in order. A later line overrides or resets an earlier one, so it is
++    # not enough to look for the good lines. Whoever changes a unit changes this list knowingly.
++    EXPECTED = {
++        'eq3-writer.service': [
++            'Unit: Description=Equal3 writer (research prototype, release NO-GO)',
++            'Unit: Documentation=https://github.com/marcohost33-maker/equal3/blob/main/docs/ADR-003_production-surface-legacy-bypass.md',
++            'Unit: Requires=eq3-writer.socket', 'Unit: After=eq3-writer.socket', 'Service: Type=simple',
++            'Service: ExecStart=/opt/eq3/writer/bin/python3 -I -B /opt/eq3/writer/eq3_writer_main.py',
++            'Service: DynamicUser=yes', 'Service: StateDirectory=eq3-writer',
++            'Service: StateDirectoryMode=0700', 'Service: UMask=0077', 'Service: NoNewPrivileges=yes',
++            'Service: CapabilityBoundingSet=', 'Service: AmbientCapabilities=', 'Service: ProtectSystem=strict',
++            'Service: ProtectHome=yes', 'Service: PrivateTmp=yes', 'Service: PrivateDevices=yes',
++            'Service: PrivateNetwork=yes', 'Service: PrivateUsers=no', 'Service: ProtectProc=invisible',
++            'Service: ProcSubset=pid', 'Service: ProtectKernelTunables=yes',
++            'Service: ProtectKernelModules=yes', 'Service: ProtectKernelLogs=yes',
++            'Service: ProtectControlGroups=yes', 'Service: ProtectClock=yes', 'Service: ProtectHostname=yes',
++            'Service: RestrictAddressFamilies=AF_UNIX', 'Service: RestrictNamespaces=yes',
++            'Service: RestrictRealtime=yes', 'Service: RestrictSUIDSGID=yes', 'Service: LockPersonality=yes',
++            'Service: MemoryDenyWriteExecute=yes', 'Service: SystemCallArchitectures=native',
++            'Service: SystemCallFilter=@system-service', 'Service: SystemCallFilter=~@resources',
++            'Service: SystemCallErrorNumber=EPERM', 'Service: IPAddressDeny=any',
++            'Service: DevicePolicy=closed', 'Service: KeyringMode=private',
++        ],
++        'eq3-writer.socket': [
++            'Unit: Description=Equal3 writer socket (research prototype, release NO-GO)',
++            'Socket: ListenStream=/run/eq3-writer.sock', 'Socket: SocketUser=root',
++            'Socket: SocketGroup=eq3-clients', 'Socket: SocketMode=0660', 'Socket: RemoveOnStop=yes',
++            'Socket: Accept=no', 'Install: WantedBy=sockets.target',
++        ],
++        'eq3-witness@.service': [
++            'Unit: Description=Equal3 witness relay %i (research prototype, release NO-GO)',
++            'Unit: Documentation=https://github.com/marcohost33-maker/equal3/blob/main/docs/ADR-004_witnessed-floor.md',
++            'Unit: Requires=eq3-witness@%i.socket', 'Unit: After=eq3-witness@%i.socket', 'Service: Type=notify',
++            'Service: EnvironmentFile=/etc/eq3/witness-%i.conf',
++            'Service: ExecStart=/usr/lib/systemd/systemd-socket-proxyd ${WITNESS}', 'Service: DynamicUser=yes',
++            'Service: User=eq3-witness-%i', 'Service: UMask=0077', 'Service: NoNewPrivileges=yes',
++            'Service: CapabilityBoundingSet=', 'Service: AmbientCapabilities=', 'Service: ProtectSystem=strict',
++            'Service: ProtectHome=yes', 'Service: PrivateTmp=yes', 'Service: PrivateDevices=yes',
++            'Service: ProtectProc=invisible', 'Service: ProcSubset=pid', 'Service: ProtectKernelTunables=yes',
++            'Service: ProtectKernelModules=yes', 'Service: ProtectKernelLogs=yes',
++            'Service: ProtectControlGroups=yes', 'Service: ProtectClock=yes', 'Service: ProtectHostname=yes',
++            'Service: RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6', 'Service: RestrictNamespaces=yes',
++            'Service: RestrictRealtime=yes', 'Service: RestrictSUIDSGID=yes', 'Service: LockPersonality=yes',
++            'Service: MemoryDenyWriteExecute=yes', 'Service: SystemCallArchitectures=native',
++            'Service: SystemCallFilter=@system-service', 'Service: SystemCallFilter=~@resources',
++            'Service: SystemCallErrorNumber=EPERM', 'Service: DevicePolicy=closed',
++            'Service: KeyringMode=private',
++        ],
++        'eq3-witness@.socket': [
++            'Unit: Description=Equal3 witness relay socket %i (research prototype, release NO-GO)',
++            'Unit: Before=eq3-writer.service', 'Socket: ListenStream=/run/eq3-witness-%i.sock',
++            'Socket: SocketUser=root', 'Socket: SocketGroup=root', 'Socket: SocketMode=0666',
++            'Socket: RemoveOnStop=yes', 'Socket: Accept=no',
++            'Install: WantedBy=sockets.target eq3-writer.service',
++        ],
++    }
++
++    def test_the_units_are_exactly_the_reviewed_directives(self):
++        for name, expected in self.EXPECTED.items():
++            with self.subTest(name):
++                found = ['%s: %s=%s' % d for d in unit_directives((HERE / name).read_text(encoding='utf-8'))]
++                self.assertEqual(found, expected)
++
++    def test_no_unit_continues_a_line(self):
++        for name in self.EXPECTED:         # unit_directives() does not join lines that end with a backslash
++            self.assertNotIn('\\\n', (HERE / name).read_text(encoding='utf-8'), name)
+ 
+ 
+ if __name__ == '__main__':

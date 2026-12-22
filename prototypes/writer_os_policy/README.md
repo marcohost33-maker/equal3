@@ -53,11 +53,12 @@ read-only review in the same maintenance channel (not an independent party) foun
 |---|---|
 | `eq3_os_hardening.py` | `harden_process()`: refuse root/group 0/capabilities, require a non-dumpable start and no_new_privs (fail closed) |
 | `eq3-writer.service`, `eq3-writer.socket` | systemd units with the policy; `ExecStart` is a placeholder |
+| `eq3-witness@.socket`, `eq3-witness@.service` | since 2026-12-22: one relay per witness (`systemd-socket-proxyd`). The writer has no network, the witnessed floor (ADR-004) needs its witnesses; the writer connects to `/run/eq3-witness-<n>.sock`. The relay is untrusted: TLS and the cosignature check end in the writer |
 | `eq3_launch_lab.py` | lab launcher: Linux namespace backend (`Lab`, `Policy`) and systemd backend (`SystemdLab`, `render_unit`) |
 | `lab_writer_main.py` | lab composition root of the writer (provisions a store with a random key, volatile lab anchor, synthetic runtime approval; all named in its `EQ3-READY` line) |
 | `lab_adversary.py` | the adversary: same UID, GID and groups as the writer, its own legacy API; 13 probes, and a start-up race mode |
 | `lab_report.py` | evidence run: every scenario once, one JSON report |
-| `test_writer_os_policy.py` | the pass/fail check (21 tests) |
+| `test_writer_os_policy.py` | the pass/fail check (24 tests) |
 
 ## Result (namespace backend, local root run 2026-12-03; systemd backend in the CI root lane)
 
@@ -76,6 +77,18 @@ SQLite follows symlinks when it canonicalises a path, so `sqlite3.connect('/proc
 opens the adversary's own view of the path. That is not a protection: the copy-and-rename route
 reaches the same state.
 
+**Witness relay** (2026-12-22). In an empty network namespace, as the service UID, the floor's
+`HttpTransport` fails over TCP and gets its answer through the relay socket and the real
+`systemd-socket-proxyd`. In the CI root lane the same client also runs from the rendered
+`eq3-writer.service` itself, against the rendered relay units.
+
+## Recheck of 2026-12-22
+
+- All instances of `eq3-witness@.service` had one dynamic UID, because systemd derives it from the template
+  name. One compromised relay could attach to the others. Each instance now has `User=eq3-witness-%i`.
+- Enabling a relay socket now makes the writer unit pull it in.
+- The writer of research v0.7.24 runs from these unit files in `research/test_systemd_units_v0724.py`.
+
 ## Limits (what the lab does not show)
 
 - **Signals:** a same-UID process can still signal the writer: stop it, kill it, and so force
@@ -83,6 +96,9 @@ reaches the same state.
   tests (`signal_zero`).
 - **Setuid programs on the host:** a same-UID process has no no_new_privs of its own. The policy
   assumes that no setuid/setcap program reachable by the service UID is exploitable.
+- **Resource limits** (`prlimit(2)`) and scheduling of the writer are open to its own UID as well, because
+  the kernel checks only the UIDs there. A file size limit of 0 makes every SET fail (availability;
+  measured in research v0.7.24, probe `prlimit_set`).
 - **Root and the kernel** are outside the model; so is code that runs **inside** the writer
   process (it has the key in memory); no_new_privs only stops it from gaining more privilege.
 - One host, one kernel per run; the namespace backend reproduces the steps of systemd that matter

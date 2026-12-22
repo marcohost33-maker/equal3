@@ -1,0 +1,51 @@
+# Equal3 witness relay (research prototype, release NO-GO): forwards the byte stream of
+# /run/eq3-witness-%i.sock to one witness. /etc/eq3/witness-%i.conf holds one line,
+# WITNESS=witness.example:443
+#
+# The relay is NOT trusted for integrity. It holds no key and sees TLS bytes only: the writer checks
+# the witness's certificate itself (HttpTransport, https base_url) and counts nothing but a valid
+# cosignature on the exact checkpoint. A compromised relay can withhold and replay, like the network
+# (ADR-004, network adversary). Name lookup happens here, outside the writer.
+
+[Unit]
+Description=Equal3 witness relay %i (research prototype, release NO-GO)
+Documentation=https://github.com/marcohost33-maker/equal3/blob/main/docs/ADR-004_witnessed-floor.md
+Requires=eq3-witness@%i.socket
+After=eq3-witness@%i.socket
+
+[Service]
+Type=notify
+EnvironmentFile=/etc/eq3/witness-%i.conf
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd ${WITNESS}
+# Without a name of its own every instance gets the same dynamic UID (it is derived from the template),
+# and one compromised relay could attach to the others and silence the whole quorum.
+DynamicUser=yes
+User=eq3-witness-%i
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@resources
+SystemCallErrorNumber=EPERM
+DevicePolicy=closed
+KeyringMode=private

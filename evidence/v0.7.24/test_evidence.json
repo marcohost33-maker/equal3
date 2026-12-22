@@ -1,0 +1,29 @@
+{
+  "version": "0.7.24-research",
+  "date": "2026-12-22",
+  "research_only": true,
+  "produced": "native (ADR-005)",
+  "negative_first": [
+    "v0.7.23 writer: a joint restore of store, anchor and keys is served; the client is told version 1, then version 0 (negative_first.log)",
+    "v0.7.23 writer in the fixture of its own tests: a process with its UID commits without an anchor intent and controls the socket path (negative_first.log)",
+    "faults of the first form of v0.7.24 and of the prototypes: verification/2026-12-22_critical-recheck/ and verification/2026-12-22_r7-findings/"
+  ],
+  "fixed": [
+    "writer_service_v0724 holds after the joint rollback, before anything is written, as long as a quorum of witnesses answers",
+    "writer_service_v0724 under the OS policy: every tested same-UID route refused; signals and resource limits stay open (availability)"
+  ],
+  "full_suite": {
+    "root": "740/740, 0 skipped",
+    "uid_65534": "740 run, 26 root-only skipped",
+    "groups": 16
+  },
+  "systemd_units": "3 of 3 (systemd 255 in a private namespace; also a CI step)",
+  "mutants": "157 of 157 killed by a failing test",
+  "environment": {
+    "kernel": "Linux 6.18",
+    "python": "3.13.18",
+    "sqlite": "3.45.1 (system, dynamic)",
+    "cryptography": "46.0.4 (tools/requirements-ci.lock)"
+  },
+  "production_release": "NO-GO"
+}

@@ -187,7 +187,8 @@ def rollback_file_preflight(path):
             raise StoreError('WAL sidecar present; explicit offline migration required')
     if not hasattr(os, 'O_NOFOLLOW'):
         raise StoreError('rollback preflight requires O_NOFOLLOW')
-    fd = os.open(p, os.O_RDONLY | getattr(os, 'O_CLOEXEC', 0) | os.O_NOFOLLOW)
+    # O_NONBLOCK: a FIFO in its place is refused below instead of blocking the open
+    fd = os.open(p, os.O_RDONLY | getattr(os, 'O_CLOEXEC', 0) | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode) or st.st_size < 100:

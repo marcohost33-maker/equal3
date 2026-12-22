@@ -4,6 +4,10 @@
   [`prototypes/witnessed_floor`](../prototypes/witnessed_floor/README.md), on top of the ADR-003
   candidate. It is not part of any research version; adopting it needs a research round with its own
   manifest, evidence and audit (CONTRIBUTING rule 1). Release decision: **NO-GO**.
+  **2026-12-22:** **adopted as research v0.7.24** ([AUDIT_V0724](../reports/audits/AUDIT_V0724.md),
+  self-audit), with lab witnesses. The recheck of that day changed the floor: the release wait needs both
+  the wall and the monotonic clock, witnesses are asked in parallel, signed evidence of a fork is kept
+  until the restart, and a log whose head is not the anchor's position is never sent out.
 - Addresses: roadmap **P0-3**, the integration step of ADR-002 item 4, finding **NR-01**, and release
   gate `independent_monotone_witness` (not closed: the gate needs operated, independent witnesses).
 
@@ -149,7 +153,12 @@ connected to the writer. Three questions were open:
   [done, `Protocol`, `HttpDeadline`]
 - Same answers as the candidate while witnessed; every ok reply covered; swaps during the round
   detected, including a base ahead of the witnessed tree. [done, `WitnessedWriter`]
-- Mutation run with every mutant killed. [done, 50 of 50, CI gate]
+- One absolute deadline per witness request, name lookup and all addresses included. [done,
+  `HttpBudget`, 2026-12-22]
+- Witnesses reachable under the writer's OS policy (ADR-003 item 3: no network, AF_UNIX only),
+  through an untrusted local relay per witness. [done, `UnixRelay`, and
+  `prototypes/writer_os_policy`, 2026-12-22]
+- Mutation run with every mutant killed. [done, 61 of 61, CI gate]
 - **Open:**
   - operated witnesses in other administrative domains (at least N − f);
   - gossip and monitors (NR-11);
@@ -188,6 +197,11 @@ All three were reproduced against `4bfcfa8`, fixed and tested; mutants W46 to W5
 are killed. Item 1 is also why the witness assumption in item 5 is now explicit. Details:
 [prototypes/witnessed_floor/README.md](../prototypes/witnessed_floor/README.md#review-by-another-model-family-codex-2026-12-07)
 and [verification/2026-12-07_codex-review-pr6](../verification/2026-12-07_codex-review-pr6/README.md).
+
+The cross-family review R7 of `main` (2026-12-08, issue #8) found that a witness request could exceed
+its deadline (P2). Reproduced on `ed31806` and fixed on 2026-12-22, with the two parts that the review
+had left as a residual risk (hanging name lookup, several addresses)
+([verification/2026-12-22_r7-findings](../verification/2026-12-22_r7-findings/README.md)).
 
 ## References
 

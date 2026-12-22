@@ -1,0 +1,9 @@
+$ python -m unittest -v test_writer_os_policy_v0724.Today   # as root; each test asserts what the v0.7.23 service allows
+test_a_joint_rollback_is_served (test_writer_os_policy_v0724.Today.test_a_joint_rollback_is_served)
+NR-01 against v0.7.23: the client is told version 1, then version 0 as if nothing had been. ... ok
+test_same_uid_process_commits_without_an_anchor_intent (test_writer_os_policy_v0724.Today.test_same_uid_process_commits_without_an_anchor_intent) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 1.771s
+
+OK

@@ -1,0 +1,25 @@
+# eq3-witness@.service without User= (as in d775b43): one dynamic UID for all four relays
+F
+======================================================================
+FAIL: test_every_relay_has_its_own_user_and_cannot_take_over_another (test_systemd_units_v0724.Units.test_every_relay_has_its_own_user_and_cannot_take_over_another)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/research/test_systemd_units_v0724.py", line 72, in test_every_relay_has_its_own_user_and_cannot_take_over_another
+    self.assertEqual(len({*users.values(), ready['observed']['uid'][0], 0}), 6, users)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 3 != 6 : {'w1': 63315, 'w2': 63315, 'w3': 63315, 'w4': 63315}
+
+----------------------------------------------------------------------
+Ran 1 test in 5.149s
+
+FAILED (failures=1)
+
+# with User=eq3-witness-%i
+test_every_relay_has_its_own_user_and_cannot_take_over_another (test_systemd_units_v0724.Units.test_every_relay_has_its_own_user_and_cannot_take_over_another) ... ok
+test_the_shipped_units_serve_a_client_and_close_every_same_uid_route (test_systemd_units_v0724.Units.test_the_shipped_units_serve_a_client_and_close_every_same_uid_route) ... ok
+test_the_units_leave_the_writer_no_network (test_systemd_units_v0724.Units.test_the_units_leave_the_writer_no_network) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 8.999s
+
+OK

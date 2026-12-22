@@ -1,0 +1,930 @@
+FFFFF.FFFFFFF.FFFFFFFFFFFFFFFFFFFFFF..FFFFFFFFFFFFFFFFFFFFF.FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.
+======================================================================
+FAIL: test_a_check_that_ends_past_the_deadline_is_no_success (prototypes.engine_split.test_wire_receipt.Budget.test_a_check_that_ends_past_the_deadline_is_no_success)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 287, in test_a_check_that_ends_past_the_deadline_is_no_success
+    self.assertIsInstance(got, TimeoutError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0} is not an instance of <class 'TimeoutError'> : {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0}
+
+======================================================================
+FAIL: test_a_last_recv_past_the_deadline_is_no_success (prototypes.engine_split.test_wire_receipt.Budget.test_a_last_recv_past_the_deadline_is_no_success) (finish=1.0, op=2)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 272, in test_a_last_recv_past_the_deadline_is_no_success
+    self.assertIsInstance(got, TimeoutError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True} is not an instance of <class 'TimeoutError'> : {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True}
+
+======================================================================
+FAIL: test_a_last_recv_past_the_deadline_is_no_success (prototypes.engine_split.test_wire_receipt.Budget.test_a_last_recv_past_the_deadline_is_no_success) (finish=1.0, op=1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 272, in test_a_last_recv_past_the_deadline_is_no_success
+    self.assertIsInstance(got, TimeoutError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0} is not an instance of <class 'TimeoutError'> : {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0}
+
+======================================================================
+FAIL: test_a_last_recv_past_the_deadline_is_no_success (prototypes.engine_split.test_wire_receipt.Budget.test_a_last_recv_past_the_deadline_is_no_success) (finish=1.5, op=2)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 272, in test_a_last_recv_past_the_deadline_is_no_success
+    self.assertIsInstance(got, TimeoutError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True} is not an instance of <class 'TimeoutError'> : {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True}
+
+======================================================================
+FAIL: test_a_last_recv_past_the_deadline_is_no_success (prototypes.engine_split.test_wire_receipt.Budget.test_a_last_recv_past_the_deadline_is_no_success) (finish=1.5, op=1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 272, in test_a_last_recv_past_the_deadline_is_no_success
+    self.assertIsInstance(got, TimeoutError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0} is not an instance of <class 'TimeoutError'> : {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0}
+
+======================================================================
+FAIL: test_read_exact_past_the_deadline_with_nothing_left_to_read (prototypes.engine_split.test_wire_receipt.Budget.test_read_exact_past_the_deadline_with_nothing_left_to_read)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 292, in test_read_exact_past_the_deadline_with_nothing_left_to_read
+    with self.assertRaises(TimeoutError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+AssertionError: TimeoutError not raised
+
+======================================================================
+FAIL: test_an_unbound_set_hold_is_outcome_unknown (prototypes.engine_split.test_wire_receipt.Hold.test_an_unbound_set_hold_is_outcome_unknown) (case='generic')
+The service answers {'ok': false, 'error': 'HOLD'} for any exception, also one raised
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD'} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'HOLD'}
+
+======================================================================
+FAIL: test_an_unbound_set_hold_is_outcome_unknown (prototypes.engine_split.test_wire_receipt.Hold.test_an_unbound_set_hold_is_outcome_unknown) (case='no error')
+The service answers {'ok': false, 'error': 'HOLD'} for any exception, also one raised
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False}
+
+======================================================================
+FAIL: test_an_unbound_set_hold_is_outcome_unknown (prototypes.engine_split.test_wire_receipt.Hold.test_an_unbound_set_hold_is_outcome_unknown) (case='no id')
+The service answers {'ok': false, 'error': 'HOLD'} for any exception, also one raised
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3}
+
+======================================================================
+FAIL: test_an_unbound_set_hold_is_outcome_unknown (prototypes.engine_split.test_wire_receipt.Hold.test_an_unbound_set_hold_is_outcome_unknown) (case='other id')
+The service answers {'ok': false, 'error': 'HOLD'} for any exception, also one raised
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '32323232323232323232323232323232'} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '32323232323232323232323232323232'}
+
+======================================================================
+FAIL: test_an_unbound_set_hold_is_outcome_unknown (prototypes.engine_split.test_wire_receipt.Hold.test_an_unbound_set_hold_is_outcome_unknown) (case='pending, other id')
+The service answers {'ok': false, 'error': 'HOLD'} for any exception, also one raised
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'EXTERNAL_REVIEW_REQUIRED', 'assessment': 'COMMITTED_PENDING_HOLD', 'anchored_version': 0, 'request_id': '32323232323232323232323232323232'} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'EXTERNAL_REVIEW_REQUIRED', 'assessment': 'COMMITTED_PENDING_HOLD', 'anchored_version': 0, 'request_id': '32323232323232323232323232323232'}
+
+======================================================================
+FAIL: test_an_unbound_set_hold_is_outcome_unknown (prototypes.engine_split.test_wire_receipt.Hold.test_an_unbound_set_hold_is_outcome_unknown) (case='id only')
+The service answers {'ok': false, 'error': 'HOLD'} for any exception, also one raised
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'request_id': '31313131313131313131313131313131'} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'HOLD', 'request_id': '31313131313131313131313131313131'}
+
+======================================================================
+FAIL: test_malformed_holds (prototypes.engine_split.test_wire_receipt.Hold.test_malformed_holds) (case='unknown reason')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'COMMITTED', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131'} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'COMMITTED', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131'}
+
+======================================================================
+FAIL: test_malformed_holds (prototypes.engine_split.test_wire_receipt.Hold.test_malformed_holds) (case='no reason')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131'} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131'}
+
+======================================================================
+FAIL: test_malformed_holds (prototypes.engine_split.test_wire_receipt.Hold.test_malformed_holds) (case='no code')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131'} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131'}
+
+======================================================================
+FAIL: test_malformed_holds (prototypes.engine_split.test_wire_receipt.Hold.test_malformed_holds) (case='empty code')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': '', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131'} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'HOLD', 'assessment': '', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131'}
+
+======================================================================
+FAIL: test_malformed_holds (prototypes.engine_split.test_wire_receipt.Hold.test_malformed_holds) (case='code type')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 1, 'anchored_version': 3, 'request_id': '31313131313131313131313131313131'} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'HOLD', 'assessment': 1, 'anchored_version': 3, 'request_id': '31313131313131313131313131313131'}
+
+======================================================================
+FAIL: test_malformed_holds (prototypes.engine_split.test_wire_receipt.Hold.test_malformed_holds) (case='no version')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'request_id': '31313131313131313131313131313131'} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'request_id': '31313131313131313131313131313131'}
+
+======================================================================
+FAIL: test_malformed_holds (prototypes.engine_split.test_wire_receipt.Hold.test_malformed_holds) (case='bool version')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': True, 'request_id': '31313131313131313131313131313131'} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': True, 'request_id': '31313131313131313131313131313131'}
+
+======================================================================
+FAIL: test_malformed_holds (prototypes.engine_split.test_wire_receipt.Hold.test_malformed_holds) (case='negative version')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': -1, 'request_id': '31313131313131313131313131313131'} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': -1, 'request_id': '31313131313131313131313131313131'}
+
+======================================================================
+FAIL: test_malformed_holds (prototypes.engine_split.test_wire_receipt.Hold.test_malformed_holds) (case='committed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131', 'already_committed': True} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131', 'already_committed': True}
+
+======================================================================
+FAIL: test_malformed_holds (prototypes.engine_split.test_wire_receipt.Hold.test_malformed_holds) (case='unknown reason')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'COMMITTED', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': False, 'error': 'COMMITTED', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3}
+
+======================================================================
+FAIL: test_malformed_holds (prototypes.engine_split.test_wire_receipt.Hold.test_malformed_holds) (case='no reason')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': False, 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3}
+
+======================================================================
+FAIL: test_malformed_holds (prototypes.engine_split.test_wire_receipt.Hold.test_malformed_holds) (case='no code')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'anchored_version': 3} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': False, 'error': 'HOLD', 'anchored_version': 3}
+
+======================================================================
+FAIL: test_malformed_holds (prototypes.engine_split.test_wire_receipt.Hold.test_malformed_holds) (case='empty code')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': '', 'anchored_version': 3} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': False, 'error': 'HOLD', 'assessment': '', 'anchored_version': 3}
+
+======================================================================
+FAIL: test_malformed_holds (prototypes.engine_split.test_wire_receipt.Hold.test_malformed_holds) (case='code type')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 1, 'anchored_version': 3} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': False, 'error': 'HOLD', 'assessment': 1, 'anchored_version': 3}
+
+======================================================================
+FAIL: test_malformed_holds (prototypes.engine_split.test_wire_receipt.Hold.test_malformed_holds) (case='no version')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD'} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD'}
+
+======================================================================
+FAIL: test_malformed_holds (prototypes.engine_split.test_wire_receipt.Hold.test_malformed_holds) (case='bool version')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': True} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': True}
+
+======================================================================
+FAIL: test_malformed_holds (prototypes.engine_split.test_wire_receipt.Hold.test_malformed_holds) (case='negative version')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': -1} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': -1}
+
+======================================================================
+FAIL: test_malformed_holds (prototypes.engine_split.test_wire_receipt.Hold.test_malformed_holds) (case='committed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'already_committed': True} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'already_committed': True}
+
+======================================================================
+FAIL: test_malformed_holds (prototypes.engine_split.test_wire_receipt.Hold.test_malformed_holds) (case="someone's id")
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131'} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131'}
+
+======================================================================
+FAIL: test_pending_review_needs_the_pending_assessment (prototypes.engine_split.test_wire_receipt.Hold.test_pending_review_needs_the_pending_assessment) (case='match')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'EXTERNAL_REVIEW_REQUIRED', 'assessment': 'MATCH', 'anchored_version': 0, 'request_id': '31313131313131313131313131313131'} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'EXTERNAL_REVIEW_REQUIRED', 'assessment': 'MATCH', 'anchored_version': 0, 'request_id': '31313131313131313131313131313131'}
+
+======================================================================
+FAIL: test_pending_review_needs_the_pending_assessment (prototypes.engine_split.test_wire_receipt.Hold.test_pending_review_needs_the_pending_assessment) (case='none')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'EXTERNAL_REVIEW_REQUIRED', 'anchored_version': 0, 'request_id': '31313131313131313131313131313131'} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'EXTERNAL_REVIEW_REQUIRED', 'anchored_version': 0, 'request_id': '31313131313131313131313131313131'}
+
+======================================================================
+FAIL: test_pending_review_needs_the_pending_assessment (prototypes.engine_split.test_wire_receipt.Hold.test_pending_review_needs_the_pending_assessment) (case='status')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'EXTERNAL_REVIEW_REQUIRED', 'assessment': 'COMMITTED_PENDING_HOLD', 'anchored_version': 0} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': False, 'error': 'EXTERNAL_REVIEW_REQUIRED', 'assessment': 'COMMITTED_PENDING_HOLD', 'anchored_version': 0}
+
+======================================================================
+FAIL: test_a_parser_recursion_error_is_a_classified_error (prototypes.engine_split.test_wire_receipt.Json.test_a_parser_recursion_error_is_a_classified_error) (case='set')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 99, in assertUnknown
+    self.assertIsInstance(got.__cause__, wire.WriterError, repr(got.__cause__))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: RecursionError('model') is not an instance of <class 'eq3_wire.WriterError'> : RecursionError('model')
+
+======================================================================
+FAIL: test_a_parser_recursion_error_is_a_classified_error (prototypes.engine_split.test_wire_receipt.Json.test_a_parser_recursion_error_is_a_classified_error) (case='status')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: RecursionError('model') is not an instance of <class 'eq3_wire.WriterError'> : RecursionError('model')
+
+======================================================================
+FAIL: test_a_set_reply_that_is_not_strict_json_is_outcome_unknown (prototypes.engine_split.test_wire_receipt.Json.test_a_set_reply_that_is_not_strict_json_is_outcome_unknown) (case='NaN')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131', 'x': nan} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131', 'x': nan}
+
+======================================================================
+FAIL: test_a_set_reply_that_is_not_strict_json_is_outcome_unknown (prototypes.engine_split.test_wire_receipt.Json.test_a_set_reply_that_is_not_strict_json_is_outcome_unknown) (case='Infinity')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131', 'x': inf} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131', 'x': inf}
+
+======================================================================
+FAIL: test_a_set_reply_that_is_not_strict_json_is_outcome_unknown (prototypes.engine_split.test_wire_receipt.Json.test_a_set_reply_that_is_not_strict_json_is_outcome_unknown) (case='-Infinity')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131', 'x': -inf} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131', 'x': -inf}
+
+======================================================================
+FAIL: test_a_set_reply_that_is_not_strict_json_is_outcome_unknown (prototypes.engine_split.test_wire_receipt.Json.test_a_set_reply_that_is_not_strict_json_is_outcome_unknown) (case='float overflow')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131', 'x': inf} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131', 'x': inf}
+
+======================================================================
+FAIL: test_a_set_reply_that_is_not_strict_json_is_outcome_unknown (prototypes.engine_split.test_wire_receipt.Json.test_a_set_reply_that_is_not_strict_json_is_outcome_unknown) (case='float')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131', 'x': 1.0} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131', 'x': 1.0}
+
+======================================================================
+FAIL: test_a_set_reply_that_is_not_strict_json_is_outcome_unknown (prototypes.engine_split.test_wire_receipt.Json.test_a_set_reply_that_is_not_strict_json_is_outcome_unknown) (case='no json')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 99, in assertUnknown
+    self.assertIsInstance(got.__cause__, wire.WriterError, repr(got.__cause__))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: JSONDecodeError('Expecting value: line 1 column 1 (char 0)') is not an instance of <class 'eq3_wire.WriterError'> : JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
+
+======================================================================
+FAIL: test_a_set_reply_that_is_not_strict_json_is_outcome_unknown (prototypes.engine_split.test_wire_receipt.Json.test_a_set_reply_that_is_not_strict_json_is_outcome_unknown) (case='trailing')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 99, in assertUnknown
+    self.assertIsInstance(got.__cause__, wire.WriterError, repr(got.__cause__))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: JSONDecodeError('Extra data: line 1 column 182 (char 181)') is not an instance of <class 'eq3_wire.WriterError'> : JSONDecodeError('Extra data: line 1 column 182 (char 181)')
+
+======================================================================
+FAIL: test_a_set_reply_that_is_not_strict_json_is_outcome_unknown (prototypes.engine_split.test_wire_receipt.Json.test_a_set_reply_that_is_not_strict_json_is_outcome_unknown) (case='raw UTF-8')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131', 'x': 'é'} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'request_id': '31313131313131313131313131313131', 'x': 'é'}
+
+======================================================================
+FAIL: test_a_set_reply_that_is_not_strict_json_is_outcome_unknown (prototypes.engine_split.test_wire_receipt.Json.test_a_set_reply_that_is_not_strict_json_is_outcome_unknown) (case='UTF-16')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True}
+
+======================================================================
+FAIL: test_a_status_reply_that_is_not_strict_json_is_refused (prototypes.engine_split.test_wire_receipt.Json.test_a_status_reply_that_is_not_strict_json_is_refused) (case='NaN')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'x': nan} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'x': nan}
+
+======================================================================
+FAIL: test_a_status_reply_that_is_not_strict_json_is_refused (prototypes.engine_split.test_wire_receipt.Json.test_a_status_reply_that_is_not_strict_json_is_refused) (case='Infinity')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'x': inf} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'x': inf}
+
+======================================================================
+FAIL: test_a_status_reply_that_is_not_strict_json_is_refused (prototypes.engine_split.test_wire_receipt.Json.test_a_status_reply_that_is_not_strict_json_is_refused) (case='-Infinity')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'x': -inf} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'x': -inf}
+
+======================================================================
+FAIL: test_a_status_reply_that_is_not_strict_json_is_refused (prototypes.engine_split.test_wire_receipt.Json.test_a_status_reply_that_is_not_strict_json_is_refused) (case='float overflow')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'x': inf} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'x': inf}
+
+======================================================================
+FAIL: test_a_status_reply_that_is_not_strict_json_is_refused (prototypes.engine_split.test_wire_receipt.Json.test_a_status_reply_that_is_not_strict_json_is_refused) (case='float')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'x': 1.0} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'x': 1.0}
+
+======================================================================
+FAIL: test_a_status_reply_that_is_not_strict_json_is_refused (prototypes.engine_split.test_wire_receipt.Json.test_a_status_reply_that_is_not_strict_json_is_refused) (case='no json')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: JSONDecodeError('Expecting value: line 1 column 1 (char 0)') is not an instance of <class 'eq3_wire.WriterError'> : JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
+
+======================================================================
+FAIL: test_a_status_reply_that_is_not_strict_json_is_refused (prototypes.engine_split.test_wire_receipt.Json.test_a_status_reply_that_is_not_strict_json_is_refused) (case='trailing')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: JSONDecodeError('Extra data: line 1 column 117 (char 116)') is not an instance of <class 'eq3_wire.WriterError'> : JSONDecodeError('Extra data: line 1 column 117 (char 116)')
+
+======================================================================
+FAIL: test_a_status_reply_that_is_not_strict_json_is_refused (prototypes.engine_split.test_wire_receipt.Json.test_a_status_reply_that_is_not_strict_json_is_refused) (case='raw UTF-8')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'x': 'é'} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': False, 'error': 'HOLD', 'assessment': 'DIVERGENCE_HOLD', 'anchored_version': 3, 'x': 'é'}
+
+======================================================================
+FAIL: test_a_status_reply_that_is_not_strict_json_is_refused (prototypes.engine_split.test_wire_receipt.Json.test_a_status_reply_that_is_not_strict_json_is_refused) (case='UTF-16')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0}
+
+======================================================================
+FAIL: test_an_error_after_the_commit_is_outcome_unknown_and_recoverable (prototypes.engine_split.test_wire_receipt.RealWriter.test_an_error_after_the_commit_is_outcome_unknown_and_recoverable)
+Why the generic HOLD may not read as a refusal: here the write IS committed.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 359, in test_an_error_after_the_commit_is_outcome_unknown_and_recoverable
+    with self.assertRaises(wire.OutcomeUnknown) as ctx:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: OutcomeUnknown not raised
+
+======================================================================
+FAIL: test_the_unbound_hold_of_the_service_is_outcome_unknown (prototypes.engine_split.test_wire_receipt.RealWriter.test_the_unbound_hold_of_the_service_is_outcome_unknown)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 347, in test_the_unbound_hold_of_the_service_is_outcome_unknown
+    with self.assertRaises(wire.OutcomeUnknown) as ctx:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: OutcomeUnknown not raised
+
+======================================================================
+FAIL: test_a_contradictory_success_is_refused (prototypes.engine_split.test_wire_receipt.Success.test_a_contradictory_success_is_refused) (case='error')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True, 'error': 'HOLD'} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True, 'error': 'HOLD'}
+
+======================================================================
+FAIL: test_a_contradictory_success_is_refused (prototypes.engine_split.test_wire_receipt.Success.test_a_contradictory_success_is_refused) (case='assessment')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True, 'assessment': 'FORK_HOLD'} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True, 'assessment': 'FORK_HOLD'}
+
+======================================================================
+FAIL: test_a_contradictory_success_is_refused (prototypes.engine_split.test_wire_receipt.Success.test_a_contradictory_success_is_refused) (case='error')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0, 'error': 'HOLD'} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0, 'error': 'HOLD'}
+
+======================================================================
+FAIL: test_a_status_receipt_is_no_set_receipt_and_vice_versa (prototypes.engine_split.test_wire_receipt.Success.test_a_status_receipt_is_no_set_receipt_and_vice_versa) (case='status')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0}
+
+======================================================================
+FAIL: test_a_status_receipt_is_no_set_receipt_and_vice_versa (prototypes.engine_split.test_wire_receipt.Success.test_a_status_receipt_is_no_set_receipt_and_vice_versa) (case='bare')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True}
+
+======================================================================
+FAIL: test_a_status_receipt_is_no_set_receipt_and_vice_versa (prototypes.engine_split.test_wire_receipt.Success.test_a_status_receipt_is_no_set_receipt_and_vice_versa) (case='both')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'bytes': 0, 'request_id': '31313131313131313131313131313131', 'already_committed': True} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'bytes': 0, 'request_id': '31313131313131313131313131313131', 'already_committed': True}
+
+======================================================================
+FAIL: test_a_status_receipt_is_no_set_receipt_and_vice_versa (prototypes.engine_split.test_wire_receipt.Success.test_a_status_receipt_is_no_set_receipt_and_vice_versa) (case='set')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True}
+
+======================================================================
+FAIL: test_a_status_receipt_is_no_set_receipt_and_vice_versa (prototypes.engine_split.test_wire_receipt.Success.test_a_status_receipt_is_no_set_receipt_and_vice_versa) (case='bare')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True}
+
+======================================================================
+FAIL: test_a_status_receipt_is_no_set_receipt_and_vice_versa (prototypes.engine_split.test_wire_receipt.Success.test_a_status_receipt_is_no_set_receipt_and_vice_versa) (case='both')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'bytes': 0, 'request_id': '31313131313131313131313131313131', 'already_committed': True} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'bytes': 0, 'request_id': '31313131313131313131313131313131', 'already_committed': True}
+
+======================================================================
+FAIL: test_set_success_binds_the_request_id (prototypes.engine_split.test_wire_receipt.Success.test_set_success_binds_the_request_id) (case='missing')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'already_committed': True} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'already_committed': True}
+
+======================================================================
+FAIL: test_set_success_binds_the_request_id (prototypes.engine_split.test_wire_receipt.Success.test_set_success_binds_the_request_id) (case='other')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '32323232323232323232323232323232', 'already_committed': True} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '32323232323232323232323232323232', 'already_committed': True}
+
+======================================================================
+FAIL: test_set_success_binds_the_request_id (prototypes.engine_split.test_wire_receipt.Success.test_set_success_binds_the_request_id) (case='null')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': None, 'already_committed': True} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': None, 'already_committed': True}
+
+======================================================================
+FAIL: test_set_success_binds_the_request_id (prototypes.engine_split.test_wire_receipt.Success.test_set_success_binds_the_request_id) (case='zero')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '00000000000000000000000000000000', 'already_committed': True} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '00000000000000000000000000000000', 'already_committed': True}
+
+======================================================================
+FAIL: test_set_success_binds_the_target (prototypes.engine_split.test_wire_receipt.Success.test_set_success_binds_the_target) (case='missing')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 1, 'request_id': '31313131313131313131313131313131', 'already_committed': True} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': 1, 'request_id': '31313131313131313131313131313131', 'already_committed': True}
+
+======================================================================
+FAIL: test_set_success_binds_the_target (prototypes.engine_split.test_wire_receipt.Success.test_set_success_binds_the_target) (case='other')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 1, 'digest': '0000000000000000000000000000000000000000000000000000000000000000', 'request_id': '31313131313131313131313131313131', 'already_committed': True} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': 1, 'digest': '0000000000000000000000000000000000000000000000000000000000000000', 'request_id': '31313131313131313131313131313131', 'already_committed': True}
+
+======================================================================
+FAIL: test_set_success_binds_the_target (prototypes.engine_split.test_wire_receipt.Success.test_set_success_binds_the_target) (case='upper')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 1, 'digest': 'DDA18A0E21AE47C53B4309434CBC02AE8BF764FA83A6DEFBB719431242722AA7', 'request_id': '31313131313131313131313131313131', 'already_committed': True} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': 1, 'digest': 'DDA18A0E21AE47C53B4309434CBC02AE8BF764FA83A6DEFBB719431242722AA7', 'request_id': '31313131313131313131313131313131', 'already_committed': True}
+
+======================================================================
+FAIL: test_set_success_binds_the_target (prototypes.engine_split.test_wire_receipt.Success.test_set_success_binds_the_target) (case='null')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 1, 'digest': None, 'request_id': '31313131313131313131313131313131', 'already_committed': True} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': 1, 'digest': None, 'request_id': '31313131313131313131313131313131', 'already_committed': True}
+
+======================================================================
+FAIL: test_set_success_names_a_committed_version (prototypes.engine_split.test_wire_receipt.Success.test_set_success_names_a_committed_version) (case='missing')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True}
+
+======================================================================
+FAIL: test_set_success_names_a_committed_version (prototypes.engine_split.test_wire_receipt.Success.test_set_success_names_a_committed_version) (case='bool')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': True, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': True, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True}
+
+======================================================================
+FAIL: test_set_success_names_a_committed_version (prototypes.engine_split.test_wire_receipt.Success.test_set_success_names_a_committed_version) (case='zero')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 0, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': 0, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True}
+
+======================================================================
+FAIL: test_set_success_names_a_committed_version (prototypes.engine_split.test_wire_receipt.Success.test_set_success_names_a_committed_version) (case='negative')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': -1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': -1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True}
+
+======================================================================
+FAIL: test_set_success_names_a_committed_version (prototypes.engine_split.test_wire_receipt.Success.test_set_success_names_a_committed_version) (case='string')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': '1', 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': '1', 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True}
+
+======================================================================
+FAIL: test_set_success_names_a_committed_version (prototypes.engine_split.test_wire_receipt.Success.test_set_success_names_a_committed_version) (case='null')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': None, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': None, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True}
+
+======================================================================
+FAIL: test_set_success_names_a_committed_version (prototypes.engine_split.test_wire_receipt.Success.test_set_success_names_a_committed_version) (case='beyond SQLite')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 9223372036854775808, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': 9223372036854775808, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': True}
+
+======================================================================
+FAIL: test_set_success_says_committed (prototypes.engine_split.test_wire_receipt.Success.test_set_success_says_committed) (case='missing')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131'} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131'}
+
+======================================================================
+FAIL: test_set_success_says_committed (prototypes.engine_split.test_wire_receipt.Success.test_set_success_says_committed) (case='false')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': False} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': False}
+
+======================================================================
+FAIL: test_set_success_says_committed (prototypes.engine_split.test_wire_receipt.Success.test_set_success_says_committed) (case='one')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 97, in assertUnknown
+    self.assertIsInstance(got, wire.OutcomeUnknown, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': 1} is not an instance of <class 'eq3_wire.OutcomeUnknown'> : {'ok': True, 'version': 1, 'digest': 'dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7', 'request_id': '31313131313131313131313131313131', 'already_committed': 1}
+
+======================================================================
+FAIL: test_status_success_fields (prototypes.engine_split.test_wire_receipt.Success.test_status_success_fields) (case='no version')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0}
+
+======================================================================
+FAIL: test_status_success_fields (prototypes.engine_split.test_wire_receipt.Success.test_status_success_fields) (case='version=None')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': None, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': None, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0}
+
+======================================================================
+FAIL: test_status_success_fields (prototypes.engine_split.test_wire_receipt.Success.test_status_success_fields) (case='version=True')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': True, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': True, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0}
+
+======================================================================
+FAIL: test_status_success_fields (prototypes.engine_split.test_wire_receipt.Success.test_status_success_fields) (case='version=-1')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': -1, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': -1, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0}
+
+======================================================================
+FAIL: test_status_success_fields (prototypes.engine_split.test_wire_receipt.Success.test_status_success_fields) (case="version='0'")
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': '0', 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': '0', 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0}
+
+======================================================================
+FAIL: test_status_success_fields (prototypes.engine_split.test_wire_receipt.Success.test_status_success_fields) (case='version=9223372036854775808')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 9223372036854775808, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': 9223372036854775808, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 0}
+
+======================================================================
+FAIL: test_status_success_fields (prototypes.engine_split.test_wire_receipt.Success.test_status_success_fields) (case='no bytes')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'}
+
+======================================================================
+FAIL: test_status_success_fields (prototypes.engine_split.test_wire_receipt.Success.test_status_success_fields) (case='bytes=None')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': None} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': None}
+
+======================================================================
+FAIL: test_status_success_fields (prototypes.engine_split.test_wire_receipt.Success.test_status_success_fields) (case='bytes=True')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': True} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': True}
+
+======================================================================
+FAIL: test_status_success_fields (prototypes.engine_split.test_wire_receipt.Success.test_status_success_fields) (case='bytes=-1')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': -1} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': -1}
+
+======================================================================
+FAIL: test_status_success_fields (prototypes.engine_split.test_wire_receipt.Success.test_status_success_fields) (case="bytes='0'")
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': '0'} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': '0'}
+
+======================================================================
+FAIL: test_status_success_fields (prototypes.engine_split.test_wire_receipt.Success.test_status_success_fields) (case='bytes=8388609')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 8388609} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': 0, 'digest': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'bytes': 8388609}
+
+======================================================================
+FAIL: test_status_success_fields (prototypes.engine_split.test_wire_receipt.Success.test_status_success_fields) (case='no digest')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 0, 'bytes': 0} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': 0, 'bytes': 0}
+
+======================================================================
+FAIL: test_status_success_fields (prototypes.engine_split.test_wire_receipt.Success.test_status_success_fields) (case='digest=None')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 0, 'digest': None, 'bytes': 0} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': 0, 'digest': None, 'bytes': 0}
+
+======================================================================
+FAIL: test_status_success_fields (prototypes.engine_split.test_wire_receipt.Success.test_status_success_fields) (case="digest='x'")
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 0, 'digest': 'x', 'bytes': 0} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': 0, 'digest': 'x', 'bytes': 0}
+
+======================================================================
+FAIL: test_status_success_fields (prototypes.engine_split.test_wire_receipt.Success.test_status_success_fields) (case="digest='AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'")
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 0, 'digest': 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 'bytes': 0} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': 0, 'digest': 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 'bytes': 0}
+
+======================================================================
+FAIL: test_status_success_fields (prototypes.engine_split.test_wire_receipt.Success.test_status_success_fields) (case="digest='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'")
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 0, 'digest': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'bytes': 0} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': 0, 'digest': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'bytes': 0}
+
+======================================================================
+FAIL: test_status_success_fields (prototypes.engine_split.test_wire_receipt.Success.test_status_success_fields) (case="digest='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\n'")
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 0, 'digest': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n', 'bytes': 0} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': 0, 'digest': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n', 'bytes': 0}
+
+======================================================================
+FAIL: test_status_success_fields (prototypes.engine_split.test_wire_receipt.Success.test_status_success_fields) (case='digest=7')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/engine_split/test_wire_receipt.py", line 105, in assertRefusedStatus
+    self.assertIsInstance(got, wire.WriterError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'version': 0, 'digest': 7, 'bytes': 0} is not an instance of <class 'eq3_wire.WriterError'> : {'ok': True, 'version': 0, 'digest': 7, 'bytes': 0}
+
+----------------------------------------------------------------------
+Ran 24 tests in 0.179s
+
+FAILED (failures=102)

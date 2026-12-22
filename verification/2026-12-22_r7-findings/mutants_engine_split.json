@@ -1,0 +1,429 @@
+{
+  "python": "3.13.18",
+  "equivalent": [],
+  "mutants": [
+    {
+      "mutant": "M01 no pending-intent check",
+      "killed": true,
+      "failing_tests": [
+        "test_candidate_capability_refuses_without_prepared_intent"
+      ]
+    },
+    {
+      "mutant": "M02 intent comparison off",
+      "killed": true,
+      "failing_tests": [
+        "test_candidate_capability_refuses_a_proposal_other_than_the_prepared_one",
+        "test_candidate_capability_refuses_an_intent_with_any_field_that_does_not_fit"
+      ]
+    },
+    {
+      "mutant": "M23 in-transaction intent comparison off",
+      "killed": true,
+      "failing_tests": [
+        "test_candidate_capability_refuses_an_intent_with_any_field_that_does_not_fit"
+      ]
+    },
+    {
+      "mutant": "M03 target digest not compared",
+      "killed": true,
+      "failing_tests": [
+        "test_candidate_capability_refuses_an_intent_with_any_field_that_does_not_fit"
+      ]
+    },
+    {
+      "mutant": "M04 request id not compared",
+      "killed": true,
+      "failing_tests": [
+        "test_candidate_capability_refuses_an_intent_with_any_field_that_does_not_fit"
+      ]
+    },
+    {
+      "mutant": "M05 post-commit check off",
+      "killed": true,
+      "failing_tests": [
+        "test_a_concurrent_commit_of_the_same_intent_is_not_a_success"
+      ]
+    },
+    {
+      "mutant": "M19 no re-check inside the write transaction",
+      "killed": true,
+      "failing_tests": [
+        "test_abort_between_intent_check_and_write_is_honoured"
+      ]
+    },
+    {
+      "mutant": "M20 intent base not checked against the anchor position",
+      "killed": true,
+      "failing_tests": [
+        "test_capability_checks_the_intent_base_against_the_anchor_position"
+      ]
+    },
+    {
+      "mutant": "M21 adjudicate drops evidence",
+      "killed": true,
+      "failing_tests": [
+        "test_adjudicate_passes_evidence_to_the_anchor",
+        "test_persistent_and_attested_anchors_match_research"
+      ]
+    },
+    {
+      "mutant": "M22 coordinator mints its own capability",
+      "killed": true,
+      "failing_tests": [
+        "test_engine_internals_are_used_only_inside_the_engine_module"
+      ]
+    },
+    {
+      "mutant": "M06 public apply alias",
+      "killed": true,
+      "failing_tests": [
+        "1 violation",
+        "test_allowlist_is_complete_and_excludes_lab_and_provisioning",
+        "test_closure_over_the_full_tree_is_clean_without_baseline",
+        "test_public_surface_is_the_reviewed_read_only_set"
+      ]
+    },
+    {
+      "mutant": "M07 key as public attribute",
+      "killed": true,
+      "failing_tests": [
+        "test_public_surface_is_the_reviewed_read_only_set"
+      ]
+    },
+    {
+      "mutant": "M08 coordinator skips anchor prepare",
+      "killed": true,
+      "failing_tests": [
+        "test_adjudicate_passes_evidence_to_the_anchor",
+        "test_answers_and_tables_equal_research_v0715",
+        "test_fault_matrix_matches_research",
+        "test_handler_reaches_the_anchored_core_and_refuses_other_uids",
+        "test_persistent_and_attested_anchors_match_research",
+        "test_real_separate_uid_client_against_the_candidate_service",
+        "test_research_reads_what_the_candidate_wrote_and_back",
+        "test_same_target_committed_by_another_proposal_is_a_conflict_not_a_commit",
+        "test_tampered_history_is_refused",
+        "test_verified_history_is_the_authenticated_receipt_chain"
+      ]
+    },
+    {
+      "mutant": "M09 coordinator writes around the capability",
+      "killed": true,
+      "failing_tests": [
+        "test_engine_internals_are_used_only_inside_the_engine_module"
+      ]
+    },
+    {
+      "mutant": "M10 capability binding not checked",
+      "killed": true,
+      "failing_tests": [
+        "test_capability_is_bound_to_its_engine_and_anchor"
+      ]
+    },
+    {
+      "mutant": "M11 serve without anchor",
+      "killed": true,
+      "failing_tests": [
+        "test_serve_holds_without_an_anchor"
+      ]
+    },
+    {
+      "mutant": "M12 handler ignores peer UID",
+      "killed": true,
+      "failing_tests": [
+        "test_handler_reaches_the_anchored_core_and_refuses_other_uids",
+        "test_real_separate_uid_client_against_the_candidate_service"
+      ]
+    },
+    {
+      "mutant": "M13 WAL gate boundary",
+      "killed": true,
+      "failing_tests": [
+        "test_wal_gate_equals_the_research_function"
+      ]
+    },
+    {
+      "mutant": "M14 runtime approval window",
+      "killed": true,
+      "failing_tests": [
+        "test_runtime_gate_is_the_research_file_with_two_imports_changed"
+      ]
+    },
+    {
+      "mutant": "M15 wire imports the service (cycle)",
+      "killed": true,
+      "failing_tests": [
+        "test_engine_split"
+      ]
+    },
+    {
+      "mutant": "M16 writer imports state_store",
+      "killed": true,
+      "failing_tests": [
+        "1 violation",
+        "4 violation",
+        "test_closure_over_the_full_tree_is_clean_without_baseline",
+        "test_legacy_lab_and_provisioning_are_not_importable_from_the_build",
+        "test_runtime_witness_on_the_allowlist_build"
+      ]
+    },
+    {
+      "mutant": "M18 proposal hash not compared",
+      "killed": true,
+      "failing_tests": [
+        "test_candidate_capability_refuses_an_intent_with_any_field_that_does_not_fit"
+      ]
+    },
+    {
+      "mutant": "M24 built-in _sqlite3 not classified",
+      "killed": true,
+      "failing_tests": [
+        "test_candidate_inventory_reports_built_in_and_the_gate_holds_classified"
+      ]
+    },
+    {
+      "mutant": "M25 coordinator ignores the anchor intent when diagnosing commit",
+      "killed": true,
+      "failing_tests": [
+        "test_same_target_committed_by_another_proposal_is_a_conflict_not_a_commit"
+      ]
+    },
+    {
+      "mutant": "M26 refused activated socket stays open",
+      "killed": true,
+      "failing_tests": [
+        "test_root_bound_socket_in_a_root_directory_is_accepted_and_nothing_else",
+        "test_socket_must_listen_on_the_configured_path",
+        "test_socket_owned_by_the_service_uid_is_refused"
+      ]
+    },
+    {
+      "mutant": "M17 writer core trusts unbound capability",
+      "killed": true,
+      "failing_tests": [
+        "test_capability_is_bound_to_its_engine_and_anchor"
+      ]
+    },
+    {
+      "mutant": "R01 success for another request id",
+      "killed": true,
+      "failing_tests": [
+        "test_set_success_binds_the_request_id"
+      ]
+    },
+    {
+      "mutant": "R02 success for another target",
+      "killed": true,
+      "failing_tests": [
+        "test_set_success_binds_the_target"
+      ]
+    },
+    {
+      "mutant": "R03 success without already_committed",
+      "killed": true,
+      "failing_tests": [
+        "test_set_success_says_committed"
+      ]
+    },
+    {
+      "mutant": "R04 success at version 0",
+      "killed": true,
+      "failing_tests": [
+        "test_set_success_names_a_committed_version"
+      ]
+    },
+    {
+      "mutant": "R05 boolean version",
+      "killed": true,
+      "failing_tests": [
+        "test_malformed_holds",
+        "test_set_success_names_a_committed_version",
+        "test_status_success_fields"
+      ]
+    },
+    {
+      "mutant": "R06 version beyond SQLite",
+      "killed": true,
+      "failing_tests": [
+        "test_set_success_names_a_committed_version",
+        "test_status_success_fields"
+      ]
+    },
+    {
+      "mutant": "R07 open SET success",
+      "killed": true,
+      "failing_tests": [
+        "test_a_contradictory_success_is_refused",
+        "test_a_status_receipt_is_no_set_receipt_and_vice_versa"
+      ]
+    },
+    {
+      "mutant": "R08 open STATUS success",
+      "killed": true,
+      "failing_tests": [
+        "test_a_contradictory_success_is_refused",
+        "test_a_status_receipt_is_no_set_receipt_and_vice_versa"
+      ]
+    },
+    {
+      "mutant": "R09 STATUS digest format",
+      "killed": true,
+      "failing_tests": [
+        "test_status_success_fields"
+      ]
+    },
+    {
+      "mutant": "R10 STATUS size unbounded",
+      "killed": true,
+      "failing_tests": [
+        "test_status_success_fields"
+      ]
+    },
+    {
+      "mutant": "R11 unbound SET HOLD returned",
+      "killed": true,
+      "failing_tests": [
+        "test_an_unbound_set_hold_is_outcome_unknown"
+      ]
+    },
+    {
+      "mutant": "R12 HOLD of another request returned",
+      "killed": true,
+      "failing_tests": [
+        "test_an_unbound_set_hold_is_outcome_unknown",
+        "test_malformed_holds"
+      ]
+    },
+    {
+      "mutant": "R13 open HOLD reason",
+      "killed": true,
+      "failing_tests": [
+        "test_malformed_holds"
+      ]
+    },
+    {
+      "mutant": "R14 HOLD that says committed",
+      "killed": true,
+      "failing_tests": [
+        "test_malformed_holds"
+      ]
+    },
+    {
+      "mutant": "R15 HOLD metadata unchecked",
+      "killed": true,
+      "failing_tests": [
+        "test_an_unbound_set_hold_is_outcome_unknown",
+        "test_malformed_holds"
+      ]
+    },
+    {
+      "mutant": "R16 pending review without its assessment",
+      "killed": true,
+      "failing_tests": [
+        "test_pending_review_needs_the_pending_assessment"
+      ]
+    },
+    {
+      "mutant": "R17 JSON constants",
+      "killed": true,
+      "failing_tests": [
+        "test_a_set_reply_that_is_not_strict_json_is_outcome_unknown",
+        "test_a_status_reply_that_is_not_strict_json_is_refused"
+      ]
+    },
+    {
+      "mutant": "R18 JSON floats",
+      "killed": true,
+      "failing_tests": [
+        "test_a_set_reply_that_is_not_strict_json_is_outcome_unknown",
+        "test_a_status_reply_that_is_not_strict_json_is_refused"
+      ]
+    },
+    {
+      "mutant": "R19 duplicate JSON keys",
+      "killed": true,
+      "failing_tests": [
+        "test_a_set_reply_that_is_not_strict_json_is_outcome_unknown",
+        "test_a_status_reply_that_is_not_strict_json_is_refused"
+      ]
+    },
+    {
+      "mutant": "R20 JSON encoding guessed",
+      "killed": true,
+      "failing_tests": [
+        "test_a_set_reply_that_is_not_strict_json_is_outcome_unknown",
+        "test_a_status_reply_that_is_not_strict_json_is_refused"
+      ]
+    },
+    {
+      "mutant": "R21 recursion error escapes",
+      "killed": true,
+      "failing_tests": [
+        "test_a_parser_recursion_error_is_a_classified_error"
+      ]
+    },
+    {
+      "mutant": "R22 late last recv accepted",
+      "killed": true,
+      "failing_tests": [
+        "test_read_exact_past_the_deadline_with_nothing_left_to_read"
+      ]
+    },
+    {
+      "mutant": "R23 late check accepted",
+      "killed": true,
+      "failing_tests": [
+        "test_a_check_that_ends_past_the_deadline_is_no_success"
+      ]
+    },
+    {
+      "mutant": "R24 reply not checked",
+      "killed": true,
+      "failing_tests": [
+        "test_a_contradictory_success_is_refused",
+        "test_a_status_receipt_is_no_set_receipt_and_vice_versa",
+        "test_an_error_after_the_commit_is_outcome_unknown_and_recoverable",
+        "test_an_unbound_set_hold_is_outcome_unknown",
+        "test_malformed_holds",
+        "test_pending_review_needs_the_pending_assessment",
+        "test_set_success_binds_the_request_id",
+        "test_set_success_binds_the_target",
+        "test_set_success_names_a_committed_version",
+        "test_set_success_says_committed",
+        "test_status_success_fields",
+        "test_the_unbound_hold_of_the_service_is_outcome_unknown"
+      ]
+    },
+    {
+      "mutant": "R25 socket timeout not renewed per recv",
+      "killed": true,
+      "failing_tests": [
+        "(no end within 30 s)"
+      ]
+    },
+    {
+      "mutant": "R26 failed SET keeps its error type",
+      "killed": true,
+      "failing_tests": [
+        "test_a_contradictory_success_is_refused",
+        "test_a_last_recv_past_the_deadline_is_no_success",
+        "test_a_parser_recursion_error_is_a_classified_error",
+        "test_a_set_reply_that_is_not_strict_json_is_outcome_unknown",
+        "test_a_status_receipt_is_no_set_receipt_and_vice_versa",
+        "test_an_error_after_the_commit_is_outcome_unknown_and_recoverable",
+        "test_an_unbound_set_hold_is_outcome_unknown",
+        "test_malformed_holds",
+        "test_pending_review_needs_the_pending_assessment",
+        "test_set_eof_after_send_is_outcome_unknown",
+        "test_set_invalid_reply_is_outcome_unknown",
+        "test_set_success_binds_the_request_id",
+        "test_set_success_binds_the_target",
+        "test_set_success_names_a_committed_version",
+        "test_set_success_says_committed",
+        "test_set_timeout_is_outcome_unknown",
+        "test_the_unbound_hold_of_the_service_is_outcome_unknown"
+      ]
+    }
+  ]
+}

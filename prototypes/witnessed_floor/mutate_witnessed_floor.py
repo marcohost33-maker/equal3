@@ -7,7 +7,7 @@ other prototypes are linked, unchanged); the test module runs there and must exi
 and must pass, so a broken environment cannot count as a kill. Exit 0 means every mutant outside
 EQUIVALENT was killed. Stdlib only, POSIX (symlinks). Release decision: NO-GO.
 """
-import json, os, shutil, subprocess, sys, tempfile
+import json, os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -15,6 +15,8 @@ ROOT = Path(__file__).resolve().parents[2]
 EQUIVALENT = set()
 F, C, W = 'eq3_witness_floor.py', 'eq3_commit_log.py', 'eq3_witnessed_writer.py'
 LW, LN = '../witness_lab/witness.py', '../witness_lab/note.py'   # lab witness, used by the tests
+FAST = ('CommitLogFormat', 'Forks', 'JointRollback', 'Protocol', 'QuorumBound', 'Structure', 'WitnessedWriter')
+SLOW = ('HttpWitnesses', 'HttpDeadline', 'UnixRelay', 'RelayedWitnesses', 'HttpBudget')
 M = [
  ('W01 quorum bound not strict', F, "2 * quorum > witnesses + faults", "2 * quorum >= witnesses + faults"),
  ('W02 availability bound dropped', F, "\\\n        and quorum <= witnesses - faults", ""),
@@ -35,13 +37,13 @@ M = [
  ('W17 409 body parsed with int()', F, "        return n.parse_decimal(text[:-1])\n    except n.NoteError:", "        return int(text[:-1])\n    except ValueError:"),
  ('W18 floor accepts a log of another origin', F, "if not isinstance(log, CommitLog) or log.origin != self.origin:", "if not isinstance(log, CommitLog):"),
  ('W19 any log key type accepted', F, "if not isinstance(log_signer, n.Signer) or log_signer.sig_type != n.TYPE_ED25519:", "if not isinstance(log_signer, n.Signer):"),
- ('W20 writer serves without the floor', W, "                if floor.code != WITNESSED:", "                if False:"),
- ('W21 ok replies not bound to the floor', W, "            if reply.get('ok') is True and not self._covered(log, op, rid, reply):", "            if False:"),
+ ('W20 writer serves without the floor', W, "        if floor.code != WITNESSED:", "        if False:"),
+ ('W21 ok replies not bound to the floor', W, "        if reply.get('ok') is True and not self._covered(log, op, rid, reply):", "        if False:"),
  ('W22 STATUS bound by version only', W, "            return reply.get('version') == log.head_version and reply.get('digest') == log.head_digest.hex()", "            return reply.get('version') == log.head_version"),
  ('W23 idempotent success not looked up', W, "        return (reply.get('already_committed') is True and committed is not None\n                and (committed[0], committed[1].hex()) == (reply.get('version'), reply.get('digest')))", "        return reply.get('already_committed') is True"),
- ('W24 commit base not checked', W, "            if reply.get('error') == 'EXTERNAL_REVIEW_REQUIRED' and not self._based_on_floor(log, rid):", "            if False:"),
+ ('W24 commit base not checked', W, "        if reply.get('error') == 'EXTERNAL_REVIEW_REQUIRED' and not self._based_on_floor(log, rid):", "        if False:"),
  ('W25 commit base checked by size only', W, "\n                and grown.root_at(log.size) == log.root)", ")"),
- ('W26 states other than MATCH sent to witnesses', W, "            if assessment.code == 'MATCH':", "            if True:"),
+ ('W26 states other than MATCH sent to witnesses', W, "        if assessment.code != 'MATCH':", "        if False:"),
  ('W27 floor not bound to the store', W, "        if not floor.origin.endswith('/' + report['store_id']):", "        if False:"),
  ('W28 leaf without the target digest', C, "\n            + _fixed(entry.digest, 32, 'digest'))", ")"),
  ('W29 no genesis leaf', C, "        self._tree.append(genesis_leaf(sid, genesis_digest))\n", ""),
@@ -53,11 +55,26 @@ M = [
  ('W35 upper bound from the send time', F, "low, high = sent - self._max_skew, received + self._max_skew", "low, high = sent - self._max_skew, sent + self._max_skew"),
  ('W36 writer releases without the wait', W, "                self._floor.release(floor)", "                pass"),
  ('W37 release wait of one skew', F, "return result.finished + 2 * self._max_skew + 1", "return result.finished + self._max_skew + 1"),
+ ('W62 release wait on the wall clock only', F, "max(deadline - self._clock(), elapsed_at - self._monotonic())", "deadline - self._clock()"),
+ ('W63 release wait on the monotonic clock only', F, "max(deadline - self._clock(), elapsed_at - self._monotonic())", "elapsed_at - self._monotonic()"),
+ ('W64 wall clock set back: waits it out', F, "            if left > wait:", "            if False:"),
+ ('W65 writer lets the reply out after a clock step', W, "                return self._held('CLOCK_STEP_HOLD', assessment, rid, floor)", "                pass"),
+ ('W66 evidence of earlier rounds forgotten', F, "            seen = list(self._evidence_seen.values())", "            seen = []"),
+ ('W67 evidence kept only while the round runs', F, "            round_.answers.put(outcome)", "            round_.answers.put(outcome)\n            if round_.closed:\n                self._evidence_seen.clear()"),
+ ('W68 witnesses asked in turn', F, "            threading.Thread(target=self._work, args=(endpoint,), daemon=True).start()", "            self._work(endpoint)"),
+ ('W69 no grace: every round waits for the slowest', F, "                deadline = min(deadline, time.monotonic() + self._grace)", "                pass"),
+ ('W70 one thread per round', F, "            if name in self._working:\n                return\n", ""),
+ ('W71 round without a time limit', F, "timeout=max(0, deadline - time.monotonic())", "timeout=20"),
+ ('W72 round limits unchecked', F, "    if type(value) not in (int, float) or not low <= value <= MAX_TIMEOUT:", "    if False:"),
+ ('W73 inner core asked in a state without a floor round', W, "        if assessment.code != 'MATCH':\n            return self._held(assessment.code, assessment, rid if op == SET else None)\n", "        if assessment.code != 'MATCH':\n            return self._core.dispatch(op, rid, body)\n"),
+ ('W74 log not compared with the anchor', W, "        if (log.head_version, log.head_digest.hex()) != (anchored.version, anchored.digest):", "        if False:"),
+ ('W75 queue without a limit', W, "self._lock.acquire(timeout=QUEUE_BUDGET)", "self._lock.acquire()"),
+ ('W76 lock not released after a request', W, "            self._lock.release()", "            pass"),
  ('W38 release wait not remembered', F, "        self._released = (result.size, result.root)", "        pass"),
  ('W39 release of a held result', F, "or result.code != WITNESSED or", "or"),
- ('W40 in-memory floor not consulted', F, "        below = self._below_high(log)", "        below = None"),
+ ('W40 in-memory floor not consulted', F, "        below = self._below_seen(log)", "        below = None"),
  ('W41 in-memory floor never raised', F, "                self._high = (log.size, log.root)", "                pass"),
- ('W42 in-memory floor ignores forks', F, "        if log.root_at(size) != root:", "        if False:"),
+ ('W42 in-memory floor ignores forks', F, "            elif log.root_at(size) != root:", "            elif False:"),
  ('W43 co-located witnesses not counted as faults', F, "        if faults < len(co_located):", "        if False:"),
  ('W44 HTTP deadline not armed', F, "        timer.start()", "        pass"),
  ('W45 max_skew of zero accepted', F, "not 1 <= max_skew <= 3600", "not 0 <= max_skew <= 3600"),
@@ -67,6 +84,19 @@ M = [
  ('W48 HTTP sockets not held for the deadline', F, "                held.append(sock)", "                pass"),
  ('W49 TLS socket not held', F, "                sock = hold(self._tls.wrap_socket(", "                sock = (self._tls.wrap_socket("),
  ('W50 deadline cuts only the connection socket', F, "                sockets = list(held)", "                sockets = [conn.sock] if conn.sock is not None else []"),
+ # EQ3-R7-02 (cross-family review, 2026-12-08)
+ ('W51 late reply accepted when the timer is late', F, "            left()                    # complete, but too late", "            pass                      # complete, but too late"),
+ ('W52 HTTP timeout not validated', F, "        if type(timeout) not in (int, float) or not 0 < timeout <= MAX_TIMEOUT:", "        if False:"),
+ ('W53 boolean HTTP timeout accepted', F, "        if type(timeout) not in (int, float) or not", "        if not isinstance(timeout, (int, float)) or not"),
+ ('W54 name lookup not bounded', F, "        thread.join(left())", "        thread.join()"),
+ ('W55 hanging lookups pile up', F, "            if self._lookup is not None and self._lookup.is_alive():", "            if False:"),
+ ('W56 full timeout for every address', F, "left() / (len(addresses) - i)", "self._timeout"),
+ ('W57 first address may use the whole budget', F, "left() / (len(addresses) - i)", "left()"),
+ ('W58 errors after the deadline keep their type', F, "            left()                    # past the deadline every error is the deadline's\n", ""),
+ # the writer has no network under the OS policy (AF_UNIX relay)
+ ('W59 relay ignored', F, "        if self._relay is not None:\n", "        if False:\n"),
+ ('W60 relay path not validated', F, "        if unix_socket is not None and (type(unix_socket)", "        if False and (type(unix_socket)"),
+ ('W61 relay connect without the budget', F, "                sock.settimeout(left())\n                sock.connect(self._relay)", "                sock.connect(self._relay)"),
 ]
 
 
@@ -85,12 +115,24 @@ def run(tag, fname=None, old=None, new=None):
             f = t / 'prototypes/witnessed_floor' / fname
             src = f.read_text()
             assert src.count(old) == 1, (tag, src.count(old))
-            f.write_text(src.replace(old, new))
-        r = subprocess.run([sys.executable, '-B', '-m', 'unittest', 'prototypes/witnessed_floor/test_witnessed_floor.py'],
-                           cwd=t, capture_output=True, text=True, timeout=900, env=dict(os.environ, PYTHONDONTWRITEBYTECODE='1'))
-        failed = [l.split('(')[0].replace('FAIL: ', '').replace('ERROR: ', '').strip()
-                  for l in r.stderr.splitlines() if l.startswith(('FAIL:', 'ERROR:'))]
-        return r.returncode, failed, r.stderr[-2000:]
+            mutated = src.replace(old, new)
+            compile(mutated, fname, 'exec')     # a syntax error would be 'killed' by every test
+            f.write_text(mutated)
+        # the model classes first, then the HTTP classes with their real waits; a class group that
+        # fails ends the run of its mutant (a kill needs one failing test, not the full list)
+        ran = []
+        for classes in ((), FAST, SLOW) if fname is None else (FAST, SLOW):
+            r = subprocess.run([sys.executable, '-B', '-m', 'unittest', '--failfast', *(a for c in classes for a in ('-k', c + '.')),
+                                'prototypes/witnessed_floor/test_witnessed_floor.py'],
+                               cwd=t, capture_output=True, text=True, timeout=900, env=dict(os.environ, PYTHONDONTWRITEBYTECODE='1'))
+            failed = [l.split('(')[0].replace('FAIL: ', '').replace('ERROR: ', '').strip()
+                      for l in r.stderr.splitlines() if l.startswith(('FAIL:', 'ERROR:'))]
+            if r.returncode != 0:
+                return r.returncode, failed, r.stderr[-2000:]
+            ran.append(int(re.search(r'^Ran (\d+) test', r.stderr, re.M).group(1)))
+        if fname is None and ran[0] != ran[1] + ran[2]:
+            return 1, [], 'FAST and SLOW select %d + %d of %d tests' % (ran[1], ran[2], ran[0])
+        return 0, [], ''
 
 
 def main():

@@ -19,7 +19,8 @@ From the C2SP editor's copies (github.com/C2SP/C2SP @ `fea9004`, fetched 2026-10
 
 ## Results
 
-`test_witness_lab.py`, 43 tests. The first 33 were run as root and non-root on Linux (locally and in
+`test_witness_lab.py`, 46 tests (three since 2026-12-22: a witness never starts on a missing or foreign
+database unless told to create one). The first 33 were run as root and non-root on Linux (locally and in
 CI run 40931419436 for the R12 tests) and on Windows (Python 3.14.4). The six freshness tests
 (2026-11-18) were run on Linux as root, Python 3.13.18, cryptography 50.0.1 (not the locked 46.0.4);
 CI runs them non-root with the locked version. Three more came with the Codex follow-ups of

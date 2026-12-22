@@ -9,7 +9,8 @@ a client SET that fails after its frame may have reached the writer is reported 
 OutcomeUnknown, never as an error that reads as "refused" or "not committed".
 
 DeadlineTests   the seven cases of the cross-family candidate (GPT, 2026-12-03, review bundle
-                SHA-256 65d301db...136a), bodies unchanged; a shim gives socket.AF_UNIX on
+                SHA-256 65d301db...136a), bodies unchanged except that test_valid_client_response
+                now answers with a valid STATUS receipt (EQ3-R7-01); a shim gives socket.AF_UNIX on
                 Windows, where the client is only driven through a patched socket constructor
 Model           own cases on the same model clock: outcome classification, timeout bounds,
                 read_exact compatibility, reply budget after an error
@@ -23,6 +24,8 @@ Only eq3_wire (a leaf) is imported, so this module also runs where test_engine_s
 from __future__ import annotations
 
 from contextlib import contextmanager
+import hashlib
+import json
 import math
 import os
 from pathlib import Path
@@ -92,6 +95,13 @@ class SocketModel:
         pass
 
 
+# valid receipts (EQ3-R7-01 refuses anything less); REPLY below stays the short frame whose length
+# the slow-peer timings are built on, and is only used where the budget ends the call first
+STATUS_REPLY = json.dumps({'ok': True, 'version': 0, 'digest': hashlib.sha256(b'').hexdigest(), 'bytes': 0}).encode()
+SET_REPLY = json.dumps({'ok': True, 'version': 1, 'digest': hashlib.sha256(b'new').hexdigest(),
+                        'request_id': '31' * 16, 'already_committed': True}).encode()
+
+
 class DeadlineTests(unittest.TestCase):
     def test_fragmented_header_cannot_exceed_budget(self):
         clock = Clock()
@@ -130,10 +140,10 @@ class DeadlineTests(unittest.TestCase):
 
     def test_valid_client_response(self):
         clock = Clock()
-        data = b'{"ok":true}'
-        sock = SocketModel(clock, struct.pack('>I', len(data))+data, 0.01)
+        data = STATUS_REPLY
+        sock = SocketModel(clock, struct.pack('>I', len(data))+data, 0.01, chunk=64)
         with unix_shim(), patch('time.monotonic', clock.monotonic), patch.object(wire.socket, 'socket', return_value=sock):
-            self.assertEqual(wire.client_request('unused', op=wire.STATUS, timeout=1), {'ok': True})
+            self.assertEqual(wire.client_request('unused', op=wire.STATUS, timeout=1), json.loads(STATUS_REPLY))
 
     def test_real_socket_read_timeout(self):
         left, right = socket.socketpair()
@@ -249,9 +259,9 @@ class Model(unittest.TestCase):
 
     def test_set_valid_reply_is_returned(self):
         clock = Clock()
-        sock = RecordingModel(clock, struct.pack('>I', len(REPLY)) + REPLY, 0.01)
+        sock = RecordingModel(clock, struct.pack('>I', len(SET_REPLY)) + SET_REPLY, 0.01, chunk=64)
         self.assertEqual(self.call(sock, clock, op=wire.SET, request_id=RID, target=b'new', timeout=1),
-                         {'ok': True})
+                         json.loads(SET_REPLY))
 
     def refused_before_socket(self, timeout):
         with unix_shim(), patch.object(wire.socket, 'socket', side_effect=SocketConstructed) as c:
@@ -273,19 +283,19 @@ class Model(unittest.TestCase):
         for valid in (86400, 86400.0):
             with self.subTest(valid=valid):
                 clock = Clock()
-                sock = RecordingModel(clock, struct.pack('>I', len(REPLY)) + REPLY, 0.01)
+                sock = RecordingModel(clock, struct.pack('>I', len(STATUS_REPLY)) + STATUS_REPLY, 0.01)
                 try:
                     got = self.call(sock, clock, op=wire.STATUS, timeout=valid)
                 except wire.WriterError as exc:
                     self.fail('timeout %r refused: %s' % (valid, exc))
-                self.assertEqual(got, {'ok': True})
+                self.assertEqual(got, json.loads(STATUS_REPLY))
                 self.assertTrue(sock.timeouts)
                 self.assertTrue(all(0 < t <= 86400 for t in sock.timeouts), sock.timeouts)
 
     def test_small_timeout_accepted(self):
         clock = Clock()
-        sock = RecordingModel(clock, struct.pack('>I', len(REPLY)) + REPLY, 0.001)
-        self.assertEqual(self.call(sock, clock, op=wire.STATUS, timeout=0.5), {'ok': True})
+        sock = RecordingModel(clock, struct.pack('>I', len(STATUS_REPLY)) + STATUS_REPLY, 0.001)
+        self.assertEqual(self.call(sock, clock, op=wire.STATUS, timeout=0.5), json.loads(STATUS_REPLY))
 
     def test_read_exact_without_deadline_keeps_old_behaviour(self):
         clock = Clock()

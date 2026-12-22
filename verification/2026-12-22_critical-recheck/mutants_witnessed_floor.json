@@ -1,0 +1,614 @@
+{
+ "python": "3.13.18",
+ "equivalent": [],
+ "results": [
+  {
+   "mutant": "W01 quorum bound not strict",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_bound_predicate_exhaustive"
+   ]
+  },
+  {
+   "mutant": "W02 availability bound dropped",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_bound_predicate_exhaustive"
+   ]
+  },
+  {
+   "mutant": "W03 constructor skips the bound",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_constructor_refuses_unsafe_and_ambiguous_configurations"
+   ]
+  },
+  {
+   "mutant": "W04 duplicate witness names accepted",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_constructor_refuses_unsafe_and_ambiguous_configurations"
+   ]
+  },
+  {
+   "mutant": "W05 log key accepted as witness key",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_constructor_refuses_unsafe_and_ambiguous_configurations"
+   ]
+  },
+  {
+   "mutant": "W06 rollback evidence ignored",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_the_witnessed_core_holds_with_authenticated_evidence"
+   ]
+  },
+  {
+   "mutant": "W07 fork evidence ignored",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_fork_past_the_witnessed_size"
+   ]
+  },
+  {
+   "mutant": "W08 cosignature not verified",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_forged_misdirected_and_malformed_cosignatures_do_not_count"
+   ]
+  },
+  {
+   "mutant": "W09 cosignature matched by name only",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_lines_of_other_keys_under_the_witness_name_are_ignored"
+   ]
+  },
+  {
+   "mutant": "W10 freshness lower bound ignored",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_replay_right_after_the_acknowledgement_is_stale"
+   ]
+  },
+  {
+   "mutant": "W11 freshness upper bound ignored",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_freshness_window_is_bound_to_each_request"
+   ]
+  },
+  {
+   "mutant": "W12 evidence without the log signature",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_spoofed_larger_409_is_not_evidence"
+   ]
+  },
+  {
+   "mutant": "W13 evidence equal size counted as larger",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_fork_with_the_same_request_id_and_another_value"
+   ]
+  },
+  {
+   "mutant": "W14 fork root not compared",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_fork_past_the_witnessed_size"
+   ]
+  },
+  {
+   "mutant": "W15 409 at the local size taken as evidence",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_first_contact_lagging_catch_up_and_hints"
+   ]
+  },
+  {
+   "mutant": "W16 catch-up without consistency proof",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_fork_past_the_witnessed_size"
+   ]
+  },
+  {
+   "mutant": "W17 409 body parsed with int()",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_no_answer_of_one_witness_aborts_the_round"
+   ]
+  },
+  {
+   "mutant": "W18 floor accepts a log of another origin",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_constructor_refuses_unsafe_and_ambiguous_configurations"
+   ]
+  },
+  {
+   "mutant": "W19 any log key type accepted",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_constructor_refuses_unsafe_and_ambiguous_configurations"
+   ]
+  },
+  {
+   "mutant": "W20 writer serves without the floor",
+   "file": "eq3_witnessed_writer.py",
+   "killed": true,
+   "failing_tests": [
+    "test_fork_past_the_witnessed_size"
+   ]
+  },
+  {
+   "mutant": "W21 ok replies not bound to the floor",
+   "file": "eq3_witnessed_writer.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_status_reply_must_name_the_witnessed_head"
+   ]
+  },
+  {
+   "mutant": "W22 STATUS bound by version only",
+   "file": "eq3_witnessed_writer.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_status_reply_of_the_same_version_but_another_state_is_held"
+   ]
+  },
+  {
+   "mutant": "W23 idempotent success not looked up",
+   "file": "eq3_witnessed_writer.py",
+   "killed": true,
+   "failing_tests": [
+    "test_an_idempotent_success_must_be_in_the_witnessed_log"
+   ]
+  },
+  {
+   "mutant": "W24 commit base not checked",
+   "file": "eq3_witnessed_writer.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_commit_on_a_base_ahead_of_the_witnessed_tree_is_flagged"
+   ]
+  },
+  {
+   "mutant": "W25 commit base checked by size only",
+   "file": "eq3_witnessed_writer.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_commit_on_a_same_size_fork_is_flagged"
+   ]
+  },
+  {
+   "mutant": "W26 states other than MATCH sent to witnesses",
+   "file": "eq3_witnessed_writer.py",
+   "killed": true,
+   "failing_tests": [
+    "test_answers_equal_the_candidate_while_witnessed"
+   ]
+  },
+  {
+   "mutant": "W27 floor not bound to the store",
+   "file": "eq3_witnessed_writer.py",
+   "killed": true,
+   "failing_tests": [
+    "test_the_floor_must_belong_to_this_store"
+   ]
+  },
+  {
+   "mutant": "W28 leaf without the target digest",
+   "file": "eq3_commit_log.py",
+   "killed": true,
+   "failing_tests": [
+    "test_every_field_changes_the_root"
+   ]
+  },
+  {
+   "mutant": "W29 no genesis leaf",
+   "file": "eq3_commit_log.py",
+   "killed": true,
+   "failing_tests": [
+    "test_derived_from_the_engine_in_one_verified_read"
+   ]
+  },
+  {
+   "mutant": "W30 head digest not compared",
+   "file": "eq3_commit_log.py",
+   "killed": true,
+   "failing_tests": [
+    "test_malformed_histories_and_origins_are_refused"
+   ]
+  },
+  {
+   "mutant": "W31 origin not bound to the store",
+   "file": "eq3_commit_log.py",
+   "killed": true,
+   "failing_tests": [
+    "test_malformed_histories_and_origins_are_refused"
+   ]
+  },
+  {
+   "mutant": "W32 history density not checked",
+   "file": "eq3_commit_log.py",
+   "killed": true,
+   "failing_tests": [
+    "test_malformed_histories_and_origins_are_refused"
+   ]
+  },
+  {
+   "mutant": "W33 commit base may grow by more than one leaf",
+   "file": "eq3_witnessed_writer.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_commit_on_a_base_ahead_of_the_witnessed_tree_is_flagged"
+   ]
+  },
+  {
+   "mutant": "W34 freshness as a maximum age (first design)",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_replay_right_after_the_acknowledgement_is_stale"
+   ]
+  },
+  {
+   "mutant": "W35 upper bound from the send time",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_freshness_window_is_bound_to_each_request"
+   ]
+  },
+  {
+   "mutant": "W36 writer releases without the wait",
+   "file": "eq3_witnessed_writer.py",
+   "killed": true,
+   "failing_tests": [
+    "test_replay_right_after_the_acknowledgement_is_stale"
+   ]
+  },
+  {
+   "mutant": "W37 release wait of one skew",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_wall_clock_set_back_a_little_lengthens_the_wait"
+   ]
+  },
+  {
+   "mutant": "W62 release wait on the wall clock only",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_the_release_wait_survives_a_step_of_the_wall_clock"
+   ]
+  },
+  {
+   "mutant": "W63 release wait on the monotonic clock only",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_wall_clock_set_back_a_little_lengthens_the_wait"
+   ]
+  },
+  {
+   "mutant": "W64 wall clock set back: waits it out",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_wall_clock_set_back_during_the_wait_holds_instead_of_waiting_for_hours"
+   ]
+  },
+  {
+   "mutant": "W65 writer lets the reply out after a clock step",
+   "file": "eq3_witnessed_writer.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_reply_during_a_clock_step_is_held_and_the_next_one_waits_in_full"
+   ]
+  },
+  {
+   "mutant": "W66 evidence of earlier rounds forgotten",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_evidence_that_comes_after_the_round_is_kept"
+   ]
+  },
+  {
+   "mutant": "W67 evidence kept only while the round runs",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_evidence_that_comes_after_the_round_is_kept"
+   ]
+  },
+  {
+   "mutant": "W68 witnesses asked in turn",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_all_witnesses_are_asked_at_the_same_time"
+   ]
+  },
+  {
+   "mutant": "W69 no grace: every round waits for the slowest",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_f_silent_witnesses_cost_the_grace_and_not_the_timeout"
+   ]
+  },
+  {
+   "mutant": "W70 one thread per round",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_f_silent_witnesses_cost_the_grace_and_not_the_timeout"
+   ]
+  },
+  {
+   "mutant": "W71 round without a time limit",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_f_silent_witnesses_cost_the_grace_and_not_the_timeout"
+   ]
+  },
+  {
+   "mutant": "W72 round limits unchecked",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_round_limits_are_checked"
+   ]
+  },
+  {
+   "mutant": "W73 inner core asked in a state without a floor round",
+   "file": "eq3_witnessed_writer.py",
+   "killed": true,
+   "failing_tests": [
+    "test_no_commit_without_a_floor_round_when_a_review_ends_in_between"
+   ]
+  },
+  {
+   "mutant": "W74 log not compared with the anchor",
+   "file": "eq3_witnessed_writer.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_commit_that_no_review_has_seen_is_not_shown_to_witnesses"
+   ]
+  },
+  {
+   "mutant": "W75 queue without a limit",
+   "file": "eq3_witnessed_writer.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_request_waits_only_so_long_for_the_ones_before_it"
+   ]
+  },
+  {
+   "mutant": "W76 lock not released after a request",
+   "file": "eq3_witnessed_writer.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_request_waits_only_so_long_for_the_ones_before_it"
+   ]
+  },
+  {
+   "mutant": "W38 release wait not remembered",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_release_needs_a_witnessed_result_and_waits_once_per_checkpoint"
+   ]
+  },
+  {
+   "mutant": "W39 release of a held result",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_release_needs_a_witnessed_result_and_waits_once_per_checkpoint"
+   ]
+  },
+  {
+   "mutant": "W40 in-memory floor not consulted",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_the_same_process_holds_from_memory"
+   ]
+  },
+  {
+   "mutant": "W41 in-memory floor never raised",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_the_same_process_holds_from_memory"
+   ]
+  },
+  {
+   "mutant": "W42 in-memory floor ignores forks",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_the_same_process_holds_from_memory"
+   ]
+  },
+  {
+   "mutant": "W43 co-located witnesses not counted as faults",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_constructor_refuses_unsafe_and_ambiguous_configurations"
+   ]
+  },
+  {
+   "mutant": "W44 HTTP deadline not armed",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_cut_off_status_line_is_reported_as_the_deadline"
+   ]
+  },
+  {
+   "mutant": "W45 max_skew of zero accepted",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_constructor_refuses_unsafe_and_ambiguous_configurations"
+   ]
+  },
+  {
+   "mutant": "W46 lab witness signs after COMMIT",
+   "file": "../witness_lab/witness.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_cosignature_delayed_past_a_newer_round_does_not_count"
+   ]
+  },
+  {
+   "mutant": "W47 decimal converted before the length check",
+   "file": "../witness_lab/note.py",
+   "killed": true,
+   "failing_tests": [
+    "test_no_answer_of_one_witness_aborts_the_round"
+   ]
+  },
+  {
+   "mutant": "W48 HTTP sockets not held for the deadline",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_cut_off_status_line_is_reported_as_the_deadline"
+   ]
+  },
+  {
+   "mutant": "W49 TLS socket not held",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_dripping_body_over_tls_is_cut_off"
+   ]
+  },
+  {
+   "mutant": "W50 deadline cuts only the connection socket",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_dripping_body_is_cut_off_after_the_response_took_the_socket"
+   ]
+  },
+  {
+   "mutant": "W51 late reply accepted when the timer is late",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_late_reply_is_dropped_when_the_timer_does_not_fire"
+   ]
+  },
+  {
+   "mutant": "W52 HTTP timeout not validated",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_the_timeout_is_a_number_of_seconds"
+   ]
+  },
+  {
+   "mutant": "W53 boolean HTTP timeout accepted",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_the_timeout_is_a_number_of_seconds"
+   ]
+  },
+  {
+   "mutant": "W54 name lookup not bounded",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_hanging_name_lookup_ends_at_the_budget"
+   ]
+  },
+  {
+   "mutant": "W55 hanging lookups pile up",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_hanging_name_lookup_ends_at_the_budget"
+   ]
+  },
+  {
+   "mutant": "W56 full timeout for every address",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_silent_first_address_leaves_time_for_the_next"
+   ]
+  },
+  {
+   "mutant": "W57 first address may use the whole budget",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_silent_first_address_leaves_time_for_the_next"
+   ]
+  },
+  {
+   "mutant": "W58 errors after the deadline keep their type",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_cut_off_status_line_is_reported_as_the_deadline"
+   ]
+  },
+  {
+   "mutant": "W59 relay ignored",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_rollback_hold_with_evidence_fetched_over_http"
+   ]
+  },
+  {
+   "mutant": "W60 relay path not validated",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_relay_paths"
+   ]
+  },
+  {
+   "mutant": "W61 relay connect without the budget",
+   "file": "eq3_witness_floor.py",
+   "killed": true,
+   "failing_tests": [
+    "test_a_relay_that_accepts_nothing_is_cut_off"
+   ]
+  }
+ ]
+}

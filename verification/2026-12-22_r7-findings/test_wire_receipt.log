@@ -1,0 +1,32 @@
+test_a_check_that_ends_past_the_deadline_is_no_success (prototypes.engine_split.test_wire_receipt.Budget.test_a_check_that_ends_past_the_deadline_is_no_success) ... ok
+test_a_last_recv_past_the_deadline_is_no_success (prototypes.engine_split.test_wire_receipt.Budget.test_a_last_recv_past_the_deadline_is_no_success) ... ok
+test_a_last_recv_within_the_deadline_is_returned (prototypes.engine_split.test_wire_receipt.Budget.test_a_last_recv_within_the_deadline_is_returned) ... ok
+test_read_exact_past_the_deadline_with_nothing_left_to_read (prototypes.engine_split.test_wire_receipt.Budget.test_read_exact_past_the_deadline_with_nothing_left_to_read) ... ok
+test_an_unbound_set_hold_is_outcome_unknown (prototypes.engine_split.test_wire_receipt.Hold.test_an_unbound_set_hold_is_outcome_unknown)
+The service answers {'ok': false, 'error': 'HOLD'} for any exception, also one raised ... ok
+test_bound_holds_are_returned (prototypes.engine_split.test_wire_receipt.Hold.test_bound_holds_are_returned) ... ok
+test_malformed_holds (prototypes.engine_split.test_wire_receipt.Hold.test_malformed_holds) ... ok
+test_pending_review_needs_the_pending_assessment (prototypes.engine_split.test_wire_receipt.Hold.test_pending_review_needs_the_pending_assessment) ... ok
+test_status_holds_are_returned (prototypes.engine_split.test_wire_receipt.Hold.test_status_holds_are_returned) ... ok
+test_the_hold_vocabulary_is_open (prototypes.engine_split.test_wire_receipt.Hold.test_the_hold_vocabulary_is_open)
+The witnessed writer adds codes and a summary; a HOLD never grants anything. ... ok
+test_a_parser_recursion_error_is_a_classified_error (prototypes.engine_split.test_wire_receipt.Json.test_a_parser_recursion_error_is_a_classified_error) ... ok
+test_a_set_reply_that_is_not_strict_json_is_outcome_unknown (prototypes.engine_split.test_wire_receipt.Json.test_a_set_reply_that_is_not_strict_json_is_outcome_unknown) ... ok
+test_a_status_reply_that_is_not_strict_json_is_refused (prototypes.engine_split.test_wire_receipt.Json.test_a_status_reply_that_is_not_strict_json_is_refused) ... ok
+test_an_error_after_the_commit_is_outcome_unknown_and_recoverable (prototypes.engine_split.test_wire_receipt.RealWriter.test_an_error_after_the_commit_is_outcome_unknown_and_recoverable)
+Why the generic HOLD may not read as a refusal: here the write IS committed. ... ok
+test_every_reply_of_a_write_cycle_passes (prototypes.engine_split.test_wire_receipt.RealWriter.test_every_reply_of_a_write_cycle_passes) ... ok
+test_the_unbound_hold_of_the_service_is_outcome_unknown (prototypes.engine_split.test_wire_receipt.RealWriter.test_the_unbound_hold_of_the_service_is_outcome_unknown) ... ok
+test_a_contradictory_success_is_refused (prototypes.engine_split.test_wire_receipt.Success.test_a_contradictory_success_is_refused) ... ok
+test_a_status_receipt_is_no_set_receipt_and_vice_versa (prototypes.engine_split.test_wire_receipt.Success.test_a_status_receipt_is_no_set_receipt_and_vice_versa) ... ok
+test_set_success_binds_the_request_id (prototypes.engine_split.test_wire_receipt.Success.test_set_success_binds_the_request_id) ... ok
+test_set_success_binds_the_target (prototypes.engine_split.test_wire_receipt.Success.test_set_success_binds_the_target) ... ok
+test_set_success_names_a_committed_version (prototypes.engine_split.test_wire_receipt.Success.test_set_success_names_a_committed_version) ... ok
+test_set_success_says_committed (prototypes.engine_split.test_wire_receipt.Success.test_set_success_says_committed) ... ok
+test_status_success_fields (prototypes.engine_split.test_wire_receipt.Success.test_status_success_fields) ... ok
+test_the_receipts_of_the_contract_are_returned (prototypes.engine_split.test_wire_receipt.Success.test_the_receipts_of_the_contract_are_returned) ... ok
+
+----------------------------------------------------------------------
+Ran 24 tests in 0.129s
+
+OK

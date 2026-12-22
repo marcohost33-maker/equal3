@@ -1,0 +1,6 @@
+$ on ed31806/d775b43 (before)
+needed 5 s, really waited 1 s
+rc=1
+$ after the fix
+needed 5 s, really waited 5 s
+rc=0

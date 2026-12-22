@@ -1,0 +1,28 @@
+# Equal3 witness relay socket (research prototype, release NO-GO). One instance per witness:
+# eq3-witness@w1.socket listens on /run/eq3-witness-w1.sock for eq3-witness@w1.service.
+#
+# Why it exists: eq3-writer.service has no network (PrivateNetwork=yes, AF_UNIX only), but the
+# witnessed floor (ADR-004) must reach its witnesses, or it holds forever (UNWITNESSED_HOLD). The
+# writer's HttpTransport connects to this path instead (unix_socket=). A path-bound AF_UNIX socket
+# is reachable from a private network namespace.
+#
+# SocketMode=0666: the writer has a dynamic UID and no supplementary group, and there is no secret
+# behind this socket; it leads to one fixed witness, which is a public service. What it gives to
+# another local process is that one connection target and the chance to use up the relay's
+# connection slots (availability: the floor then holds).
+
+[Unit]
+Description=Equal3 witness relay socket %i (research prototype, release NO-GO)
+Before=eq3-writer.service
+
+[Socket]
+ListenStream=/run/eq3-witness-%i.sock
+SocketUser=root
+SocketGroup=root
+SocketMode=0666
+RemoveOnStop=yes
+Accept=no
+
+# Enabling an instance makes the writer pull it in, so the writer never starts without its witnesses.
+[Install]
+WantedBy=sockets.target eq3-writer.service

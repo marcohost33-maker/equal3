@@ -13,6 +13,10 @@
   [ADR-005](ADR-005_native-research-versions.md), [AUDIT_V0723](../reports/audits/AUDIT_V0723.md),
   self-audit). Item 3 (the lab above) is not part of v0.7.23, and the review outside this channel is open;
   the gate stays open.
+  **2026-12-22:** item 3 **adopted as research v0.7.24**
+  ([AUDIT_V0724](../reports/audits/AUDIT_V0724.md), self-audit): the writer entry `writer_service_v0724`
+  refuses to start without the policy. The review outside this channel and an operated deployment are
+  open; the gate stays open.
 - Addresses: roadmap **P0-2** ("restrict the production interface to the attested writer, enforce OS
   access rights (separate UID), exclude all legacy modules from the production start path;
   adversarial bypass test") and release gate `legacy_bypass_elimination`.

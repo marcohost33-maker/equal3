@@ -849,6 +849,90 @@ class Service(Tmp):
 
 
 
+class StartAndStop(Tmp):
+    """Findings of the review of 2026-12-22: start-up files, answers to exceptions, shutdown."""
+
+    def test_files_checked_at_start_cannot_block_it(self):
+        """A FIFO in place of a file is refused at once; open() without O_NONBLOCK would wait for a writer."""
+        for name, mode in (('key', 0o600), ('pub', 0o644), ('policy', 0o600)):
+            os.mkfifo(self.dir / name); os.chmod(self.dir / name, mode)
+        code = ('import sys; sys.path[:0] = %r\n'
+                'import eq3_writer_service as s\nfrom pathlib import Path\nd = Path(sys.argv[1])\n'
+                'if sys.argv[2] == "pub": s.os.lstat = lambda p, real=s.os.lstat: real(p) if str(p).endswith("pub") else real("/")\n'
+                '{"key": lambda: s.private_file(d / "key", name="key"),\n'
+                ' "pub": lambda: s.root_provisioned_public_key(d / "pub"),\n'
+                ' "policy": lambda: s.bounded_file(d / "policy", 64, name="policy")}[sys.argv[2]]()\n') % [str(HERE), str(RESEARCH)]
+        for name in ('key', 'pub', 'policy'):
+            with self.subTest(name):
+                r = subprocess.run([sys.executable, '-c', code, str(self.dir), name], capture_output=True, text=True,
+                                   timeout=20)
+                self.assertRegex(r.stderr.strip().splitlines()[-1], 'WriterError: .*(regular file|root provisioned)')
+
+    def test_policy_files_are_read_up_to_a_limit(self):
+        path = self.dir / 'policy'
+        path.write_bytes(b'p' * 64)
+        self.assertEqual(service.bounded_file(path, 64, name='policy'), b'p' * 64)
+        path.write_bytes(b'p' * 65)
+        with self.assertRaisesRegex(wire.WriterError, 'too large'):
+            service.bounded_file(path, 64, name='policy')
+        (self.dir / 'link').symlink_to(path)
+        with self.assertRaises(OSError):
+            service.bounded_file(self.dir / 'link', 64, name='policy')
+
+    @unittest.skipUnless(os.geteuid() == 0, 'needs root to own the key')
+    def test_public_key_needs_a_root_controlled_directory_chain(self):
+        upper = self.dir / 'u'; keys = upper / 'keys'
+        keys.mkdir(parents=True); keys.chmod(0o755); upper.chmod(0o755)
+        (keys / 'pub').write_bytes(b'k' * 32); (keys / 'pub').chmod(0o644)
+        self.assertEqual(service.root_provisioned_public_key(keys / 'pub'), b'k' * 32)
+        os.chown(upper, 65534, 65534)              # its owner can replace `keys` as a whole
+        with self.assertRaisesRegex(wire.WriterError, 'root-owned'):
+            service.root_provisioned_public_key(keys / 'pub')
+
+    def running(self, dispatch):
+        path = self.dir / 'w.sock'
+        server = service.Server(str(path), service.Handler)
+        server.core = type('Core', (), {'dispatch': staticmethod(dispatch)})
+        server.writer_uid = os.geteuid()
+        thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': 0.01})
+        thread.start()
+
+        def stop():
+            server.shutdown(); thread.join(); server.server_close()
+        return path, stop
+
+    @unittest.skipUnless(sys.platform == 'linux', 'SO_PEERCRED')
+    def test_every_exception_of_the_core_is_answered_with_a_hold(self):
+        for error in (sqlite3.OperationalError('database is locked'), RuntimeError('any'), KeyError('k')):
+            def dispatch(op, request_id, body, error=error):
+                raise error
+            with self.subTest(type(error).__name__):
+                path, stop = self.running(dispatch)
+                try:
+                    self.assertEqual(wire.client_request(path, op=wire.STATUS), {'ok': False, 'error': 'HOLD'})
+                    with self.assertRaises(wire.OutcomeUnknown):
+                        wire.client_request(path, op=wire.SET, request_id=b'1' * 16, target=b'x')
+                finally:
+                    stop()
+                    path.unlink()
+
+    @unittest.skipUnless(sys.platform == 'linux', 'SO_PEERCRED')
+    def test_server_close_waits_for_the_request_being_served(self):
+        entered, go, done = threading.Event(), threading.Event(), threading.Event()
+
+        def dispatch(op, request_id, body):
+            entered.set(); go.wait(20); done.set()
+            return {'ok': False, 'error': 'HOLD'}
+        path, stop = self.running(dispatch)
+        client = threading.Thread(target=wire.client_request, args=(path,), kwargs={'op': wire.STATUS})
+        client.start()
+        self.assertTrue(entered.wait(10))
+        threading.Timer(0.2, go.set).start()
+        stop()
+        self.assertTrue(done.is_set())
+        client.join()
+
+
 class ActivatedSocket(Tmp):
     """root_provisioned_socket(): negative first; the positive case needs root (chown to 0)."""
     GID = 4242
@@ -883,9 +967,10 @@ class ActivatedSocket(Tmp):
             with self.assertRaisesRegex(wire.WriterError, 'descriptor required'):
                 service.root_provisioned_socket(bad, self.dir / 's', self.GID)
         fd = os.open(self.dir, os.O_RDONLY)
-        self.addCleanup(os.close, fd)
         with self.assertRaisesRegex(wire.WriterError, 'not a socket'):
             service.root_provisioned_socket(fd, self.dir / 's', self.GID)
+        with self.assertRaises(OSError):            # closed, as for every other refusal
+            os.fstat(fd)
 
     def test_socket_must_listen_on_the_configured_path(self):
         self.assertRefusedAndClosed(self.listener(self.dir / 'a', listen=False), self.dir / 'a', 'listening')

@@ -1,0 +1,23 @@
+...F..F....................
+======================================================================
+FAIL: test_an_unknown_outcome_does_not_send_the_caller_to_status (test_wire_receipt_v0724.Budget.test_an_unknown_outcome_does_not_send_the_caller_to_status)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_wire_receipt_v0724.py", line 298, in test_an_unknown_outcome_does_not_send_the_caller_to_status
+    self.assertNotIn('STATUS', str(wire.OutcomeUnknown(RID)))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'STATUS' unexpectedly found in 'SET outcome unknown: ask STATUS or repeat with the same request_id'
+
+======================================================================
+FAIL: test_the_default_timeout_outlasts_a_witnessed_writer (test_wire_receipt_v0724.Budget.test_the_default_timeout_outlasts_a_witnessed_writer)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_wire_receipt_v0724.py", line 294, in test_the_default_timeout_outlasts_a_witnessed_writer
+    self.assertGreaterEqual(default, 10 + 3 + 5)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 5 not greater than or equal to 18
+
+----------------------------------------------------------------------
+Ran 27 tests in 0.284s
+
+FAILED (failures=2)

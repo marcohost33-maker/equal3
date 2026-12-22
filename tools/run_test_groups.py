@@ -50,8 +50,8 @@ import time
 from pathlib import Path
 
 # (name, modules, reported count). The first 12 groups carry the counts reported by the v0.7.22
-# audit (anchor_wire: the v0.7.21 run); engine_split is new in v0.7.23 and carries the count of
-# reports/readmes/README_V0723.md. REPORTED_IN names the version whose report gives the count.
+# audit (anchor_wire: the v0.7.21 run); engine_split carries the count of reports/readmes/README_V0723.md,
+# the last three that of README_V0724.md. REPORTED_IN names the version whose report gives the count.
 GROUPS = (
     ('witness', ('test_commit_request_binding_v0722', 'test_external_commit_witness_v0720',
                  'test_commit_floor_expiry_v0721'), 29),
@@ -69,9 +69,18 @@ GROUPS = (
     ('anchor_base', ('test_anchor_protocol', 'test_anchor_v077', 'test_anchor_v078', 'test_anchor_v079'), 63),
     ('anchor_wire', ('test_anchor_wire',), 28),
     ('engine_split', ('test_engine_split_v0723',), 32),
+    ('engine_split_v0724', ('test_engine_split_v0724',
+        'test_wire_receipt_v0724', 'test_wire_budget_v0724'), 113),
+    ('witnessed_floor', ('test_merkle_log_v0724',
+        'test_witness_lab_v0724', 'test_witnessed_floor_v0724'), 146),
+    ('writer_os_policy', ('test_writer_os_policy_v0724',), 19),
 )
-REPORTED_IN = {'engine_split': '0.7.23'}   # every other group: '0.7.22'
-REPORTED_TOTAL = 462
+REPORTED_IN = {'engine_split': '0.7.23', 'engine_split_v0724': '0.7.24', 'witnessed_floor': '0.7.24',
+               'writer_os_policy': '0.7.24'}
+# every other group: '0.7.22'
+REPORTED_TOTAL = 740
+# In no group: needs systemd as PID 1. The CI root job runs it by name, a skip fails there.
+OWN_CI_STEP = ('test_systemd_units_v0724',)
 DEFAULT_TIMEOUT = 300.0
 TAIL_CHARS = 4000
 POLL_S = 0.05
@@ -317,7 +326,7 @@ def main(argv=None) -> int:
                        help='test id (module.Class.test) allowed to skip; any other skip fails')
     ap.add_argument('--expect-total', type=int)
     ap.add_argument('--expect-reported', action='store_true',
-                    help='every group must run exactly its reported count (v0.7.22 report; engine_split: v0.7.23)')
+                    help='every group must run exactly its reported count (report named in REPORTED_IN)')
     ap.add_argument('--expect-sqlite', metavar='VERSION',
                     help='the interpreter must load this SQLite version (guards against a silent fallback)')
     args = ap.parse_args(argv)

@@ -1,0 +1,38 @@
+{
+  "version": "0.7.24-research",
+  "release": "NO_GO",
+  "date": "2026-12-22",
+  "produced": "native (in this repository, docs/ADR-005); self-audit only, external review open",
+  "writer_entry_import_closure": "PASS: writer_service_v0724, 16 modules, 0 violations, no baseline",
+  "writer_distribution_allowlist": "PASS: DISTRIBUTION_V0724.txt, 16 files, legacy/lab/provisioning not importable",
+  "joint_rollback_lab": "PASS: held by the v0.7.24 writer with lab witnesses; served by v0.7.23 (negative control)",
+  "same_uid_adversary_lab": "PASS: every tested route refused; signals and resource limits open (availability)",
+  "systemd_units": "PASS: 3 of 3 with the shipped units",
+  "full_regression": "PASS: 16 groups, 740/740 as root without skips; 740 as UID 65534 with 26 root-only skips",
+  "mutation_run": "PASS: 157 of 157 hand mutants killed by a failing test",
+  "p0_open": [
+    "independent_monotone_witness",
+    "legacy_bypass_elimination",
+    "patched_sqlite_runtime",
+    "independent_observer_and_recovery",
+    "kms_keys_encryption",
+    "hardware_vfs_powerloss",
+    "privacy_regulatory_review",
+    "independent_security_review"
+  ],
+  "p0_notes": {
+    "independent_monotone_witness": "witnessed floor (ADR-004) adopted and tested with lab witnesses on one host; no witness is operated by anyone else, the anchor is the research anchor",
+    "legacy_bypass_elimination": "items 1 to 4 of ADR-003 adopted; no operated deployment, no external review; legacy tree still in research/ (excluded from the writer build only)"
+  },
+  "evidence": [
+    "evidence/v0.7.24/test_evidence.json",
+    "evidence/v0.7.24/adoption.json",
+    "evidence/v0.7.24/changes_after_rename.diff",
+    "evidence/v0.7.24/import_closure.log",
+    "evidence/v0.7.24/negative_first.log",
+    "evidence/v0.7.24/systemd_units.log",
+    "evidence/v0.7.24/test_groups_root.json",
+    "evidence/v0.7.24/test_groups_uid65534.json",
+    "evidence/v0.7.24/mutants.json"
+  ]
+}

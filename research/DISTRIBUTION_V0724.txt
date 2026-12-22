@@ -1,0 +1,22 @@
+# Allowlist of the writer distribution (ADR-003 item 4), research v0.7.24.
+# One repository path per line. A build copies exactly these files into one directory.
+# Not included, so the writer build cannot import them: state_store and every other v0.7.22 module, the
+# v0.7.23 modules that v0.7.24 replaces, eq3_provision (genesis creation), and every *_lab module.
+# cryptography (runtime gate, note signatures) comes from the Python environment, pinned in
+# tools/requirements-ci.lock.
+research/anchored_writer_v0724.py
+research/commit_coordinator_v0724.py
+research/commit_log_v0724.py
+research/eq3_anchor_types.py
+research/eq3_runtime_evidence.py
+research/eq3_runtime_gate.py
+research/eq3_wal_gate.py
+research/equal3.py
+research/merkle_log_v0724.py
+research/os_hardening_v0724.py
+research/state_engine_v0724.py
+research/tlog_note_v0724.py
+research/witness_floor_v0724.py
+research/witnessed_writer_v0724.py
+research/writer_service_v0724.py
+research/writer_wire_v0724.py

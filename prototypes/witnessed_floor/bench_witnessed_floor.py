@@ -83,9 +83,10 @@ def build(tmp: Path, history: int, witnessed: bool, clock: VirtualClock):
     endpoints = []
     for i in range(4):
         w = witness_mod.Witness(tmp / ('w%d-%d.sqlite' % (i, history)), n.Signer('bench.example/w%d' % i,
-                                n.TYPE_COSIGNATURE_V1), {origin: [signer.verifier]}, clock=clock)
+                                n.TYPE_COSIGNATURE_V1), {origin: [signer.verifier]}, clock=clock, create=True)
         endpoints.append(wf.WitnessEndpoint(w.signer.verifier, LocalTransport(w)))
-    floor = wf.WitnessFloor(signer, endpoints, quorum=3, faults=1, max_skew=MAX_SKEW, clock=clock, sleep=clock.sleep)
+    floor = wf.WitnessFloor(signer, endpoints, quorum=3, faults=1, max_skew=MAX_SKEW, clock=clock, sleep=clock.sleep,
+                            monotonic=clock)
     return ww.WitnessedWriterCore(engine, cap, anchor, floor), anchor, engine, cap
 
 
