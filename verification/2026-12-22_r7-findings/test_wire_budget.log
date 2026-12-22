@@ -1,0 +1,39 @@
+test_client_connect_send_and_response_share_budget (prototypes.engine_split.test_wire_budget.DeadlineTests.test_client_connect_send_and_response_share_budget) ... ok
+test_fragmented_header_cannot_exceed_budget (prototypes.engine_split.test_wire_budget.DeadlineTests.test_fragmented_header_cannot_exceed_budget) ... ok
+test_header_and_body_share_budget (prototypes.engine_split.test_wire_budget.DeadlineTests.test_header_and_body_share_budget) ... ok
+test_invalid_client_timeout (prototypes.engine_split.test_wire_budget.DeadlineTests.test_invalid_client_timeout) ... ok
+test_real_socket_read_timeout (prototypes.engine_split.test_wire_budget.DeadlineTests.test_real_socket_read_timeout) ... ok
+test_valid_client_response (prototypes.engine_split.test_wire_budget.DeadlineTests.test_valid_client_response) ... ok
+test_valid_fragmented_request (prototypes.engine_split.test_wire_budget.DeadlineTests.test_valid_fragmented_request) ... ok
+test_budgets_are_the_documented_values (prototypes.engine_split.test_wire_budget.Model.test_budgets_are_the_documented_values) ... ok
+test_imports_from_this_tree (prototypes.engine_split.test_wire_budget.Model.test_imports_from_this_tree) ... ok
+test_more_invalid_timeouts (prototypes.engine_split.test_wire_budget.Model.test_more_invalid_timeouts) ... ok
+test_nan_timeout_refused_before_socket (prototypes.engine_split.test_wire_budget.Model.test_nan_timeout_refused_before_socket) ... ok
+test_read_exact_expired_deadline_raises_before_recv (prototypes.engine_split.test_wire_budget.Model.test_read_exact_expired_deadline_raises_before_recv) ... ok
+test_read_exact_refuses_a_bad_deadline (prototypes.engine_split.test_wire_budget.Model.test_read_exact_refuses_a_bad_deadline) ... ok
+test_read_exact_without_deadline_keeps_old_behaviour (prototypes.engine_split.test_wire_budget.Model.test_read_exact_without_deadline_keeps_old_behaviour) ... ok
+test_read_request_restores_the_reply_budget_after_an_error (prototypes.engine_split.test_wire_budget.Model.test_read_request_restores_the_reply_budget_after_an_error) ... ok
+test_set_eof_after_send_is_outcome_unknown (prototypes.engine_split.test_wire_budget.Model.test_set_eof_after_send_is_outcome_unknown) ... ok
+test_set_invalid_reply_is_outcome_unknown (prototypes.engine_split.test_wire_budget.Model.test_set_invalid_reply_is_outcome_unknown) ... ok
+test_set_refused_connect_is_not_outcome_unknown (prototypes.engine_split.test_wire_budget.Model.test_set_refused_connect_is_not_outcome_unknown)
+Nothing was sent, so the writer cannot have committed: a plain error is truthful. ... ok
+test_set_timeout_is_outcome_unknown (prototypes.engine_split.test_wire_budget.Model.test_set_timeout_is_outcome_unknown) ... ok
+test_set_valid_reply_is_returned (prototypes.engine_split.test_wire_budget.Model.test_set_valid_reply_is_returned) ... ok
+test_small_timeout_accepted (prototypes.engine_split.test_wire_budget.Model.test_small_timeout_accepted) ... ok
+test_status_timeout_is_a_plain_timeout (prototypes.engine_split.test_wire_budget.Model.test_status_timeout_is_a_plain_timeout) ... ok
+test_timeout_86400_accepted (prototypes.engine_split.test_wire_budget.Model.test_timeout_86400_accepted) ... ok
+test_client_against_a_real_unix_listener (prototypes.engine_split.test_wire_budget.RealSocket.test_client_against_a_real_unix_listener)
+connect + send + reply over a bound AF_UNIX socket; the listener trickles the reply. ... ok
+test_client_send_to_a_peer_that_never_reads_ends_at_the_budget (prototypes.engine_split.test_wire_budget.RealSocket.test_client_send_to_a_peer_that_never_reads_ends_at_the_budget)
+The largest SET to a peer that neither reads nor replies: send and reply wait share the ... ok
+test_client_slow_reply_to_set_ends_at_the_budget_as_outcome_unknown (prototypes.engine_split.test_wire_budget.RealSocket.test_client_slow_reply_to_set_ends_at_the_budget_as_outcome_unknown) ... ok
+test_client_slow_reply_to_status_ends_at_the_budget (prototypes.engine_split.test_wire_budget.RealSocket.test_client_slow_reply_to_status_ends_at_the_budget) ... ok
+test_largest_body_passes_within_the_budget (prototypes.engine_split.test_wire_budget.RealSocket.test_largest_body_passes_within_the_budget) ... ok
+test_slow_body_after_a_slow_header_shares_one_budget (prototypes.engine_split.test_wire_budget.RealSocket.test_slow_body_after_a_slow_header_shares_one_budget) ... ok
+test_slow_but_valid_request_within_the_budget_passes (prototypes.engine_split.test_wire_budget.RealSocket.test_slow_but_valid_request_within_the_budget_passes) ... ok
+test_slow_loris_header_ends_at_the_budget (prototypes.engine_split.test_wire_budget.RealSocket.test_slow_loris_header_ends_at_the_budget) ... ok
+
+----------------------------------------------------------------------
+Ran 31 tests in 16.589s
+
+OK

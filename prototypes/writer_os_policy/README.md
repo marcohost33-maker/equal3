@@ -53,11 +53,12 @@ read-only review in the same maintenance channel (not an independent party) foun
 |---|---|
 | `eq3_os_hardening.py` | `harden_process()`: refuse root/group 0/capabilities, require a non-dumpable start and no_new_privs (fail closed) |
 | `eq3-writer.service`, `eq3-writer.socket` | systemd units with the policy; `ExecStart` is a placeholder |
+| `eq3-witness@.socket`, `eq3-witness@.service` | since 2026-12-22: one relay per witness (`systemd-socket-proxyd`). The writer has no network, the witnessed floor (ADR-004) needs its witnesses; the writer connects to `/run/eq3-witness-<n>.sock`. The relay is untrusted: TLS and the cosignature check end in the writer |
 | `eq3_launch_lab.py` | lab launcher: Linux namespace backend (`Lab`, `Policy`) and systemd backend (`SystemdLab`, `render_unit`) |
 | `lab_writer_main.py` | lab composition root of the writer (provisions a store with a random key, volatile lab anchor, synthetic runtime approval; all named in its `EQ3-READY` line) |
 | `lab_adversary.py` | the adversary: same UID, GID and groups as the writer, its own legacy API; 13 probes, and a start-up race mode |
 | `lab_report.py` | evidence run: every scenario once, one JSON report |
-| `test_writer_os_policy.py` | the pass/fail check (21 tests) |
+| `test_writer_os_policy.py` | the pass/fail check (24 tests) |
 
 ## Result (namespace backend, local root run 2026-12-03; systemd backend in the CI root lane)
 
@@ -75,6 +76,11 @@ read-only review in the same maintenance channel (not an independent party) foun
 SQLite follows symlinks when it canonicalises a path, so `sqlite3.connect('/proc/<pid>/root/…')`
 opens the adversary's own view of the path. That is not a protection: the copy-and-rename route
 reaches the same state.
+
+**Witness relay** (2026-12-22). In an empty network namespace, as the service UID, the floor's
+`HttpTransport` fails over TCP and gets its answer through the relay socket and the real
+`systemd-socket-proxyd`. In the CI root lane the same client also runs from the rendered
+`eq3-writer.service` itself, against the rendered relay units.
 
 ## Limits (what the lab does not show)
 

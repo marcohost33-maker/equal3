@@ -1,0 +1,131 @@
+FF.F.FFFFFFFFFFF
+======================================================================
+FAIL: test_a_hanging_name_lookup_ends_at_the_budget (prototypes.witnessed_floor.test_witnessed_floor.HttpBudget.test_a_hanging_name_lookup_ends_at_the_budget)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/witnessed_floor/test_witnessed_floor.py", line 1384, in test_a_hanging_name_lookup_ends_at_the_budget
+    self.assertLess(time.monotonic() - start, 1.5)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 3.000836751999998 not less than 1.5
+
+======================================================================
+FAIL: test_a_late_reply_is_dropped_when_the_timer_does_not_fire (prototypes.witnessed_floor.test_witnessed_floor.HttpBudget.test_a_late_reply_is_dropped_when_the_timer_does_not_fire)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/witnessed_floor/test_witnessed_floor.py", line 1360, in test_a_late_reply_is_dropped_when_the_timer_does_not_fire
+    self.assertIsInstance(got, TimeoutError, repr(got))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: (200, b'xxxxx') is not an instance of <class 'TimeoutError'> : (200, b'xxxxx')
+
+======================================================================
+FAIL: test_a_silent_first_address_leaves_time_for_the_next (prototypes.witnessed_floor.test_witnessed_floor.HttpBudget.test_a_silent_first_address_leaves_time_for_the_next)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/witnessed_floor/test_witnessed_floor.py", line 1424, in test_a_silent_first_address_leaves_time_for_the_next
+    self.assertEqual(got, (200, b'xxxxx'))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: TimeoutError('witness request exceeded 2.0 s') != (200, b'xxxxx')
+
+======================================================================
+FAIL: test_several_silent_addresses_share_one_budget (prototypes.witnessed_floor.test_witnessed_floor.HttpBudget.test_several_silent_addresses_share_one_budget)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/witnessed_floor/test_witnessed_floor.py", line 1418, in test_several_silent_addresses_share_one_budget
+    self.assertLess(elapsed, 1.2)                 # five times 0.4 s before the fix
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+AssertionError: 2.0017582739999966 not less than 1.2
+
+======================================================================
+FAIL: test_the_timeout_is_a_number_of_seconds (prototypes.witnessed_floor.test_witnessed_floor.HttpBudget.test_the_timeout_is_a_number_of_seconds) (timeout=0)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/witnessed_floor/test_witnessed_floor.py", line 1351, in test_the_timeout_is_a_number_of_seconds
+    with self.assertRaises(wf.FloorConfigError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: FloorConfigError not raised
+
+======================================================================
+FAIL: test_the_timeout_is_a_number_of_seconds (prototypes.witnessed_floor.test_witnessed_floor.HttpBudget.test_the_timeout_is_a_number_of_seconds) (timeout=0.0)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/witnessed_floor/test_witnessed_floor.py", line 1351, in test_the_timeout_is_a_number_of_seconds
+    with self.assertRaises(wf.FloorConfigError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: FloorConfigError not raised
+
+======================================================================
+FAIL: test_the_timeout_is_a_number_of_seconds (prototypes.witnessed_floor.test_witnessed_floor.HttpBudget.test_the_timeout_is_a_number_of_seconds) (timeout=-1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/witnessed_floor/test_witnessed_floor.py", line 1351, in test_the_timeout_is_a_number_of_seconds
+    with self.assertRaises(wf.FloorConfigError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: FloorConfigError not raised
+
+======================================================================
+FAIL: test_the_timeout_is_a_number_of_seconds (prototypes.witnessed_floor.test_witnessed_floor.HttpBudget.test_the_timeout_is_a_number_of_seconds) (timeout=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/witnessed_floor/test_witnessed_floor.py", line 1351, in test_the_timeout_is_a_number_of_seconds
+    with self.assertRaises(wf.FloorConfigError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: FloorConfigError not raised
+
+======================================================================
+FAIL: test_the_timeout_is_a_number_of_seconds (prototypes.witnessed_floor.test_witnessed_floor.HttpBudget.test_the_timeout_is_a_number_of_seconds) (timeout=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/witnessed_floor/test_witnessed_floor.py", line 1351, in test_the_timeout_is_a_number_of_seconds
+    with self.assertRaises(wf.FloorConfigError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: FloorConfigError not raised
+
+======================================================================
+FAIL: test_the_timeout_is_a_number_of_seconds (prototypes.witnessed_floor.test_witnessed_floor.HttpBudget.test_the_timeout_is_a_number_of_seconds) (timeout='1')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/witnessed_floor/test_witnessed_floor.py", line 1351, in test_the_timeout_is_a_number_of_seconds
+    with self.assertRaises(wf.FloorConfigError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: FloorConfigError not raised
+
+======================================================================
+FAIL: test_the_timeout_is_a_number_of_seconds (prototypes.witnessed_floor.test_witnessed_floor.HttpBudget.test_the_timeout_is_a_number_of_seconds) (timeout=nan)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/witnessed_floor/test_witnessed_floor.py", line 1351, in test_the_timeout_is_a_number_of_seconds
+    with self.assertRaises(wf.FloorConfigError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: FloorConfigError not raised
+
+======================================================================
+FAIL: test_the_timeout_is_a_number_of_seconds (prototypes.witnessed_floor.test_witnessed_floor.HttpBudget.test_the_timeout_is_a_number_of_seconds) (timeout=inf)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/witnessed_floor/test_witnessed_floor.py", line 1351, in test_the_timeout_is_a_number_of_seconds
+    with self.assertRaises(wf.FloorConfigError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: FloorConfigError not raised
+
+======================================================================
+FAIL: test_the_timeout_is_a_number_of_seconds (prototypes.witnessed_floor.test_witnessed_floor.HttpBudget.test_the_timeout_is_a_number_of_seconds) (timeout=86400.5)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/witnessed_floor/test_witnessed_floor.py", line 1351, in test_the_timeout_is_a_number_of_seconds
+    with self.assertRaises(wf.FloorConfigError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: FloorConfigError not raised
+
+======================================================================
+FAIL: test_the_timeout_is_a_number_of_seconds (prototypes.witnessed_floor.test_witnessed_floor.HttpBudget.test_the_timeout_is_a_number_of_seconds) (timeout=10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/equal3/prototypes/witnessed_floor/test_witnessed_floor.py", line 1351, in test_the_timeout_is_a_number_of_seconds
+    with self.assertRaises(wf.FloorConfigError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: FloorConfigError not raised
+
+----------------------------------------------------------------------
+Ran 7 tests in 7.667s
+
+FAILED (failures=14)

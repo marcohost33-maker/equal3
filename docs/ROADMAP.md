@@ -90,6 +90,11 @@ research record; that decision does not change the NO-GO status and does not cre
     The floor's trust base now names the witness property it relies on: timestamps taken
     atomically with the witness's state (tlog-cosignature semantics).
   - 52 tests, 50 of 50 mutants killed, run in CI; engine change: read-only `verified_history()`.
+  - 2026-12-22, cross-family review R7 (issue #8) and one own finding, fixed in the prototypes
+    ([verification/2026-12-22_r7-findings](../verification/2026-12-22_r7-findings/README.md)): the
+    witness request deadline is absolute (name lookup and all addresses included); the RPC client
+    accepts only reply forms bound to its request; the floor reaches its witnesses through local
+    relays, because the writer's OS policy leaves it no network. 72 tests, 61 of 61 mutants.
   - Limits:
     - clocks (a clock set back with the state readmits replayed cosignatures; witness clocks must
       stay within `max_skew`) and witness implementations (timestamps under the state lock);

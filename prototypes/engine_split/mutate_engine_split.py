@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Hand mutants of the ADR-003 candidate; each must make test_engine_split.py fail.
+"""Hand mutants of the ADR-003 candidate; each must make test_engine_split.py fail, or, for the
+R mutants of the client (EQ3-RPC-01, EQ3-R7-01), test_wire_receipt.py or the model-clock classes of
+test_wire_budget.py (its slow-peer class needs 17 s of real time and runs once in CI).
 
 Usage (from the repository root): python prototypes/engine_split/mutate_engine_split.py [OUT.json]
 Each mutant is applied to a temporary copy of this directory (research/ and tools/ are linked,
@@ -7,6 +9,7 @@ unchanged); the test module runs there and must exit non-zero. Exit 0 here means
 outside EQUIVALENT was killed. Stdlib only, POSIX (symlinks).
 """
 import json, os, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 EQUIVALENT = set()
@@ -38,8 +41,64 @@ M = [
  ('M26 refused activated socket stays open', 'eq3_writer_service.py', "    except BaseException:\n        inherited.close()\n        raise\n    return inherited\n", "    except BaseException:\n        raise\n    return inherited\n"),
  ('M17 writer core trusts unbound capability', 'eq3_anchored_writer.py', "        except AnchorHold as exc:\n            raise WriterError('commit capability", "        except ZeroDivisionError as exc:\n            raise WriterError('commit capability"),
 ]
-results = []
-for name, fname, old, new in M:
+WIRE = 'eq3_wire.py'
+R = [
+ ('R01 success for another request id', "data['request_id'] != request_id.hex()\n                or ", "False\n                or "),
+ ('R02 success for another target', "or data['digest'] != hashlib.sha256(target).hexdigest()", "or not _is_digest(data['digest'])"),
+ ('R03 success without already_committed', "or data['already_committed'] is not True or ", "or "),
+ ('R04 success at version 0', "not _is_version(data['version'], 1)", "not _is_version(data['version'])"),
+ ('R05 boolean version', "type(value) is int and minimum", "isinstance(value, int) and minimum"),
+ ('R06 version beyond SQLite', "minimum <= value <= MAX_VERSION", "minimum <= value"),
+ ('R07 open SET success', "data.keys() != SET_RECEIPT or", "not data.keys() >= SET_RECEIPT or"),
+ ('R08 open STATUS success', "data.keys() != STATUS_RECEIPT or", "not data.keys() >= STATUS_RECEIPT or"),
+ ('R09 STATUS digest format', "HEX_DIGEST.fullmatch(value)", "HEX_DIGEST.match(value)"),
+ ('R10 STATUS size unbounded', "not 0 <= data['bytes'] <= MAX_REQUEST", "not 0 <= data['bytes']"),
+ ('R11 unbound SET HOLD returned', "    if op == SET and 'request_id' not in data:", "    if False:"),
+ ('R12 HOLD of another request returned', "    if data.get('request_id', request_id.hex()) != request_id.hex():", "    if False:"),
+ ('R13 open HOLD reason', "reason not in ('HOLD', 'EXTERNAL_REVIEW_REQUIRED') or ", ""),
+ ('R14 HOLD that says committed', " or 'already_committed' in data:", ":"),
+ ('R15 HOLD metadata unchecked', "    if type(code) is not str or not code or not _is_version(data.get('anchored_version')):", "    if False:"),
+ ('R16 pending review without its assessment', "    if reason == 'EXTERNAL_REVIEW_REQUIRED' and (", "    if False and ("),
+ ('R17 JSON constants', "parse_constant=_not_in_protocol, ", ""),
+ ('R18 JSON floats', ", parse_float=_not_in_protocol)", ")"),
+ ('R19 duplicate JSON keys', "object_pairs_hook=_unique,", "object_pairs_hook=dict,"),
+ ('R20 JSON encoding guessed', "raw.decode('ascii')", "raw"),
+ ('R21 recursion error escapes', "except (ValueError, RecursionError) as exc:", "except ValueError as exc:"),
+ ('R22 late last recv accepted', "    if deadline is not None:\n        _check_deadline(deadline)\n", ""),
+ ('R23 late check accepted', "            _check_deadline(deadline)       # an answer", "            pass                            # an answer"),
+ ('R24 reply not checked', "check_reply(_read_reply(s, deadline), op, request_id, target)", "_read_reply(s, deadline)"),
+ ('R25 socket timeout not renewed per recv', "        if deadline is not None:\n            _arm(sock, deadline)\n", ""),
+ ('R26 failed SET keeps its error type', "            if op == SET:\n                raise OutcomeUnknown", "            if False:\n                raise OutcomeUnknown"),
+]
+SPLIT_TESTS = [['prototypes/engine_split/test_engine_split.py']]
+WIRE_TESTS = [['prototypes/engine_split/test_wire_receipt.py'],
+              ['-k', 'Model', '-k', 'DeadlineTests', 'prototypes/engine_split/test_wire_budget.py']]
+
+
+def tests(directory, commands):
+    limit = 30 if commands is WIRE_TESTS else 120     # seconds; the wire tests need about 2
+    code, failed = 0, set()
+    for args in commands:
+        try:
+            r = subprocess.run([sys.executable, '-B', '-m', 'unittest', *args], cwd=directory,
+                               capture_output=True, text=True, timeout=limit)
+        except subprocess.TimeoutExpired:      # a read without a budget never returns (R25)
+            return 124, sorted(failed | {'(no end within %d s)' % limit})
+        code = code or r.returncode
+        failed |= {l.split('(')[0].replace('FAIL: ', '').replace('ERROR: ', '').strip()
+                   for l in r.stderr.splitlines() if l.startswith(('FAIL:', 'ERROR:'))}
+    return code, sorted(failed)
+
+
+# the unmutated tests must pass first, so a broken environment cannot count as a kill
+if tests(ROOT, SPLIT_TESTS)[0] or tests(ROOT, WIRE_TESTS)[0]:
+    sys.exit('the unmutated tests fail; no mutant can be judged')
+print('unmutated tests pass')
+MUTANTS = [(SPLIT_TESTS, *m) for m in M] + [(WIRE_TESTS, name, WIRE, old, new) for name, old, new in R]
+
+
+def judge(mutant):
+    commands, name, fname, old, new = mutant
     with tempfile.TemporaryDirectory(prefix='eq3mut-') as t:
         t = Path(t)
         (t / 'prototypes').mkdir()
@@ -50,12 +109,14 @@ for name, fname, old, new in M:
         src = f.read_text()
         assert src.count(old) == 1, (name, src.count(old))
         f.write_text(src.replace(old, new))
-        r = subprocess.run([sys.executable, '-B', '-m', 'unittest', 'prototypes/engine_split/test_engine_split.py'],
-                           cwd=t, capture_output=True, text=True, timeout=600)
-        failed = [l.split('(')[0].replace('FAIL: ', '').replace('ERROR: ', '').strip()
-                  for l in r.stderr.splitlines() if l.startswith(('FAIL:', 'ERROR:'))]
-        results.append({'mutant': name, 'killed': r.returncode != 0, 'failing_tests': failed})
-        print('%-48s %s %s' % (name, 'KILLED ' if r.returncode else 'SURVIVED', ', '.join(failed)[:150]))
+        code, failed = tests(t, commands)
+    return {'mutant': name, 'killed': code != 0, 'failing_tests': failed}
+
+
+with ThreadPoolExecutor(max_workers=max(1, min(8, os.cpu_count() or 1))) as pool:
+    results = list(pool.map(judge, MUTANTS))
+for r in results:
+    print('%-48s %s %s' % (r['mutant'], 'KILLED ' if r['killed'] else 'SURVIVED', ', '.join(r['failing_tests'])[:150]))
 out = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 if out:
     out.write_text(json.dumps({'python': sys.version.split()[0], 'equivalent': sorted(EQUIVALENT),

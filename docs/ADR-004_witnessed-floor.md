@@ -149,7 +149,12 @@ connected to the writer. Three questions were open:
   [done, `Protocol`, `HttpDeadline`]
 - Same answers as the candidate while witnessed; every ok reply covered; swaps during the round
   detected, including a base ahead of the witnessed tree. [done, `WitnessedWriter`]
-- Mutation run with every mutant killed. [done, 50 of 50, CI gate]
+- One absolute deadline per witness request, name lookup and all addresses included. [done,
+  `HttpBudget`, 2026-12-22]
+- Witnesses reachable under the writer's OS policy (ADR-003 item 3: no network, AF_UNIX only),
+  through an untrusted local relay per witness. [done, `UnixRelay`, and
+  `prototypes/writer_os_policy`, 2026-12-22]
+- Mutation run with every mutant killed. [done, 61 of 61, CI gate]
 - **Open:**
   - operated witnesses in other administrative domains (at least N − f);
   - gossip and monitors (NR-11);
@@ -188,6 +193,11 @@ All three were reproduced against `4bfcfa8`, fixed and tested; mutants W46 to W5
 are killed. Item 1 is also why the witness assumption in item 5 is now explicit. Details:
 [prototypes/witnessed_floor/README.md](../prototypes/witnessed_floor/README.md#review-by-another-model-family-codex-2026-12-07)
 and [verification/2026-12-07_codex-review-pr6](../verification/2026-12-07_codex-review-pr6/README.md).
+
+The cross-family review R7 of `main` (2026-12-08, issue #8) found that a witness request could exceed
+its deadline (P2). Reproduced on `ed31806` and fixed on 2026-12-22, with the two parts that the review
+had left as a residual risk (hanging name lookup, several addresses)
+([verification/2026-12-22_r7-findings](../verification/2026-12-22_r7-findings/README.md)).
 
 ## References
 

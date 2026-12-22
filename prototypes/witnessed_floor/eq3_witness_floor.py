@@ -66,6 +66,8 @@ import note as n
 from eq3_commit_log import CommitLog
 
 MAX_RESPONSE = 64 * 1024
+MAX_TIMEOUT = 86400     # seconds; a larger, infinite or NaN request timeout is refused
+MAX_UNIX_PATH = 107     # sun_path is 108 bytes with the terminating NUL (Linux)
 WITNESSED = 'WITNESSED'
 ROLLBACK_HOLD = 'WITNESSED_ROLLBACK_HOLD'
 FORK_HOLD = 'WITNESSED_FORK_HOLD'
@@ -331,17 +333,32 @@ class WitnessFloor:
 class HttpTransport:
     """tlog-witness over HTTP(S): POST <base>/add-checkpoint, GET <base>/<sha256(origin)>/checkpoint.
 
-    `timeout` is a deadline for the whole request, not per socket operation: when it expires, a
-    timer shuts down every socket of the request (the TLS socket too), so a witness that drips bytes
-    is cut off in the TLS handshake, the headers or the body, also after http.client has handed the
-    socket over to the response (`Connection: close`, close-delimited bodies). The transport opens
-    the connection itself for that reason. Name resolution and the TCP connect run before a socket
-    exists; they are bounded only by the socket timeout (per address). `context` (https only)
+    `timeout` is a budget for the whole request on the monotonic clock, name lookup and connect
+    included (finding EQ3-R7-02, cross-family review 2026-12-08). Three things keep it:
+    - An answer that is complete after the deadline is dropped, whatever happened before.
+    - A timer shuts down every socket of the request (the TLS socket too) at the deadline, so a
+      witness that drips bytes is cut off in the TLS handshake, the headers or the body, also after
+      http.client has handed the socket over to the response (`Connection: close`, close-delimited
+      bodies). The transport opens the connection itself for that reason. The timer only ends the
+      waiting; the first rule does not depend on when its thread runs.
+    - getaddrinfo() has no timeout, so it runs in its own daemon thread. A lookup that hangs is
+      abandoned at the deadline and keeps its one thread; until it returns, further requests of
+      this transport fail at once. The addresses found share the remaining time evenly.
+    `unix_socket` is the path of a local relay that forwards the byte stream to the witness (for
+    example systemd-socket-proxyd). The OS policy of ADR-003 item 3 gives the writer no network
+    (PrivateNetwork=yes, AF_UNIX only), so under it a relay is the only way out. The transport then
+    makes no name lookup and no TCP connection; `base_url` still names the witness for the Host
+    header and, for https, for the certificate check, which stays end to end. The relay is trusted
+    with availability only: it can withhold and replay answers like the network can.
+    `context` (https only)
     replaces the default TLS context, for example to pin a witness's CA. One connection per request
     (`Connection: close`); tlog-witness recommends keep-alive, which this prototype skips.
     """
 
-    def __init__(self, base_url: str, *, timeout: float = 5.0, context: ssl.SSLContext | None = None):
+    def __init__(self, base_url: str, *, timeout: float = 5.0, context: ssl.SSLContext | None = None,
+                 unix_socket: str | None = None):
+        if type(timeout) not in (int, float) or not 0 < timeout <= MAX_TIMEOUT:
+            raise FloorConfigError('timeout must be a number of seconds in (0, %d]' % MAX_TIMEOUT)
         url = urllib.parse.urlsplit(base_url)
         if url.scheme not in ('http', 'https') or not url.hostname or url.query or url.fragment:
             raise FloorConfigError('witness URL must be http(s)://host[:port][/prefix]')
@@ -349,6 +366,11 @@ class HttpTransport:
         self._port = url.port or (443 if url.scheme == 'https' else 80)
         self._prefix = url.path.rstrip('/')
         self._timeout = timeout
+        self._lookup, self._lookup_lock = None, threading.Lock()   # the last name lookup's thread
+        if unix_socket is not None and (type(unix_socket) is not str or not unix_socket.startswith('/')
+                                        or '\x00' in unix_socket or len(unix_socket.encode('utf-8', 'surrogateescape')) > MAX_UNIX_PATH):
+            raise FloorConfigError('the relay socket must be an absolute path of at most %d bytes' % MAX_UNIX_PATH)
+        self._relay = unix_socket
         self._tls = None
         if url.scheme == 'https':
             self._tls = context
@@ -356,8 +378,64 @@ class HttpTransport:
                 self._tls = ssl.create_default_context()
                 self._tls.set_alpn_protocols(['http/1.1'])
 
+    def _addresses(self, left: Callable[[], float]) -> list:
+        """The (address, port) pairs of the witness, within the time left."""
+        try:
+            found = socket.getaddrinfo(self._host, self._port, type=socket.SOCK_STREAM, flags=socket.AI_NUMERICHOST)
+            return [entry[4][:2] for entry in found]     # a literal address: no lookup, cannot block
+        except socket.gaierror:
+            pass
+        answer = []
+
+        def look_up():
+            try:
+                answer.append(socket.getaddrinfo(self._host, self._port, type=socket.SOCK_STREAM))
+            except Exception as exc:   # handed to the request that asked
+                answer.append(exc)
+        with self._lookup_lock:
+            if self._lookup is not None and self._lookup.is_alive():
+                raise TimeoutError('an earlier lookup of the witness name still hangs')
+            thread = threading.Thread(target=look_up, daemon=True)
+            thread.start()
+            self._lookup = thread
+        thread.join(left())
+        if not answer:
+            raise TimeoutError('witness name lookup exceeded the request budget')
+        if isinstance(answer[0], Exception):
+            raise answer[0]
+        return [entry[4][:2] for entry in answer[0]]
+
+    def _connect(self, left: Callable[[], float]) -> socket.socket:
+        if self._relay is not None:
+            sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            try:
+                sock.settimeout(left())
+                sock.connect(self._relay)
+            except BaseException:
+                sock.close()
+                raise
+            return sock
+        addresses = self._addresses(left)
+        error = OSError('the witness name has no address')
+        for i, address in enumerate(addresses):
+            try:
+                return socket.create_connection(address, left() / (len(addresses) - i))
+            except OSError as exc:     # the next address may answer; TimeoutError is an OSError
+                error = exc
+        raise error
+
     def _request(self, method: str, path: str, body: bytes | None = None) -> Tuple[int, bytes]:
+        deadline = time.monotonic() + self._timeout
         held, lock, expired = [], threading.Lock(), threading.Event()
+
+        def late():
+            return TimeoutError('witness request exceeded %.1f s' % self._timeout)
+
+        def left():
+            remaining = deadline - time.monotonic()
+            if expired.is_set() or not remaining > 0:
+                raise late()
+            return remaining
 
         def cut(sock):
             try:
@@ -379,21 +457,18 @@ class HttpTransport:
             for sock in sockets:
                 cut(sock)
 
-        def late():
-            return TimeoutError('witness request exceeded %.1f s' % self._timeout)
-
         cls = http.client.HTTPSConnection if self._tls is not None else http.client.HTTPConnection
         conn, response = cls(self._host, self._port, timeout=self._timeout), None
         timer = threading.Timer(self._timeout, expire)
         timer.daemon = True
         timer.start()
         try:
-            sock = hold(socket.create_connection((self._host, self._port), self._timeout))
+            sock = hold(self._connect(left))
+            sock.settimeout(left())
             if self._tls is not None:
                 sock = hold(self._tls.wrap_socket(sock, server_hostname=self._host, do_handshake_on_connect=False))
                 sock.do_handshake()
-            if expired.is_set():
-                raise late()
+            left()
             conn.sock = sock
             headers = {'Connection': 'close'}
             if body is not None:
@@ -401,12 +476,10 @@ class HttpTransport:
             conn.request(method, self._prefix + path, body=body, headers=headers)
             response = conn.getresponse()
             data = response.read(MAX_RESPONSE + 1)
-            if expired.is_set():
-                raise late()
+            left()                    # complete, but too late: dropped, also if the timer has not run yet
             return response.status, data
         except Exception:
-            if expired.is_set():
-                raise late() from None
+            left()                    # past the deadline every error is the deadline's
             raise
         finally:
             timer.cancel()

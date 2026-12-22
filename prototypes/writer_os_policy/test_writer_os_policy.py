@@ -22,16 +22,22 @@ Ablation     each measure closes a specific route: without it that route reopens
 Tripwire     the writer refuses to start without no_new_privs, when it was dumpable at entry, as root
 UnitFile     eq3-writer.service / .socket carry the policy; systemd-analyze verify and security
 Rendering    the lab copies of the units differ only in the replaced directives
+WitnessRelay  the policy leaves the writer no network, the witnessed floor (ADR-004) needs witnesses:
+             a process in its own network namespace reaches one only through the relay socket
 SystemdBackend  the writer started by systemd from the rendered units, attacked as its dynamic UID
 """
 from __future__ import annotations
 
 import os
 from pathlib import Path
+import http.server
+import json
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 
 HERE = Path(__file__).resolve().parent
@@ -50,6 +56,9 @@ APPLICATION = ('rpc_status_as_service_uid',)   # refused by the service's peer-U
 PINNED_OPEN = ('signal_zero',)                 # documented limit: availability
 UNIT_TEXT = (HERE / 'eq3-writer.service').read_text()
 SOCKET_TEXT = (HERE / 'eq3-writer.socket').read_text()
+RELAY_TEXT = (HERE / 'eq3-witness@.service').read_text()
+RELAY_SOCKET_TEXT = (HERE / 'eq3-witness@.socket').read_text()
+SOCKET_PROXYD = '/usr/lib/systemd/systemd-socket-proxyd'
 
 
 def require_root_linux(case):
@@ -349,10 +358,15 @@ class UnitFile(unittest.TestCase):
             service.write_text(UNIT_TEXT.replace('/opt/eq3/writer/bin/python3', sys.executable))
             sock = Path(tmp) / 'eq3-writer.socket'
             sock.write_text(SOCKET_TEXT)
+            relay = Path(tmp) / 'eq3-witness@w1.service'
+            relay.write_text(RELAY_TEXT)
+            relay_sock = Path(tmp) / 'eq3-witness@w1.socket'
+            relay_sock.write_text(RELAY_SOCKET_TEXT)
             bare = Path(tmp) / 'eq3-bare.service'
             bare.write_text(f'[Service]\nExecStart={sys.executable} -I -B /nonexistent.py\n'
                             'DynamicUser=yes\nStateDirectory=eq3-writer\n')
-            verify = subprocess.run(['systemd-analyze', 'verify', '--man=no', str(sock), str(service)],
+            verify = subprocess.run(['systemd-analyze', 'verify', '--man=no', str(sock), str(service),
+                                     str(relay_sock), str(relay)],
                                     capture_output=True, text=True, timeout=60)
             self.assertEqual(verify.returncode, 0, verify.stderr)
 
@@ -364,6 +378,22 @@ class UnitFile(unittest.TestCase):
             self.assertNotEqual(exposure(bare).returncode, 0)
             rated = exposure(service)
             self.assertEqual(rated.returncode, 0, rated.stdout[-1500:])
+
+    def test_the_relay_units_forward_one_socket_to_one_witness(self):
+        sock = {(k, v) for s, k, v in unit_directives(RELAY_SOCKET_TEXT) if s == 'Socket'}
+        for required in (('ListenStream', '/run/eq3-witness-%i.sock'), ('SocketUser', 'root'),
+                         ('SocketGroup', 'root'), ('Accept', 'no')):
+            self.assertIn(required, sock)
+        d = unit_directives(RELAY_TEXT)
+        service = {(k, v) for s, k, v in d if s == 'Service'}
+        for required in (('ExecStart', SOCKET_PROXYD + ' ${WITNESS}'), ('DynamicUser', 'yes'),
+                         ('NoNewPrivileges', 'yes'), ('CapabilityBoundingSet', ''),
+                         ('RestrictAddressFamilies', 'AF_UNIX AF_INET AF_INET6')):
+            self.assertIn(required, service)
+        keys = [k for _, k, _ in d]
+        # it must have the network, and it must not share the writer's state or identity
+        for forbidden in ('PrivateNetwork', 'IPAddressDeny', 'StateDirectory', 'User', 'Group'):
+            self.assertNotIn(forbidden, keys)
 
 
 class Rendering(unittest.TestCase):
@@ -394,6 +424,149 @@ class Rendering(unittest.TestCase):
             lablib.render_unit(UNIT_TEXT + 'ExecStart=/bin/true\n', {'ExecStart': '/bin/true'})
         with self.assertRaises(lablib.LabError):
             lablib.render_unit(UNIT_TEXT, {'ExecStart': '/bin/true', 'RuntimeDirectory': 'x'})
+
+
+RELAY_CLIENT = """import json, sys
+sys.path.insert(0, sys.argv[1])
+import eq3_witness_floor as wf
+out = {}
+for name, path in (('tcp', None), ('relay', sys.argv[3])):
+    try:
+        status, body = wf.HttpTransport(sys.argv[2], timeout=5, unix_socket=path).add_checkpoint(b'old 0\\n\\n')
+        out[name] = [status, body.decode()]
+    except OSError as exc:
+        out[name] = type(exc).__name__
+print('RELAY ' + json.dumps(out), flush=True)
+"""
+
+
+class WitnessRelay(unittest.TestCase):
+    """The writer's unit has PrivateNetwork=yes and AF_UNIX only. The floor's transport then reaches
+    a witness through eq3-witness@.socket and systemd-socket-proxyd, and in no other way."""
+
+    def setUp(self):
+        require_root_linux(self)
+        if not os.path.exists(SOCKET_PROXYD):
+            if os.environ.get('EQ3_REQUIRE_SYSTEMD') == '1':
+                self.fail('systemd-socket-proxyd missing although EQ3_REQUIRE_SYSTEMD=1')
+            self.skipTest('systemd-socket-proxyd not installed')
+
+        class Answer(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers['Content-Length']))
+                self.send_response(200)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Answer)
+        self.addCleanup(self.server.server_close)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.shutdown)
+        self.address = '127.0.0.1:%d' % self.server.server_port
+        parent = Path(os.environ.get('EQ3_SYSTEMD_LAB_PARENT', '/srv'))   # visible inside the unit
+        parent.mkdir(mode=0o755, exist_ok=True)
+        self.root = Path(tempfile.mkdtemp(prefix='eq3-relay-', dir=parent))
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+        os.chmod(self.root, 0o755)
+        code = self.root / 'code'
+        code.mkdir(mode=0o755)
+        for name in ('witnessed_floor/eq3_witness_floor.py', 'witnessed_floor/eq3_commit_log.py',
+                     'witness_lab/note.py', 'merkle_audit_log/merkle_log.py'):
+            shutil.copyfile(HERE.parent / name, code / Path(name).name)
+            os.chmod(code / Path(name).name, 0o644)
+        self.client = code / 'relay_client.py'
+        self.client.write_text(RELAY_CLIENT)
+        os.chmod(self.client, 0o644)
+        self.code = code
+
+    def assertOnlyTheRelay(self, text):
+        lines = [l for l in text.splitlines() if l.startswith('RELAY ')]
+        self.assertEqual(len(lines), 1, text[-3000:])
+        out = json.loads(lines[0][len('RELAY '):])
+        self.assertEqual(out['relay'], [200, 'old 0\n\n'], text[-3000:])
+        self.assertIsInstance(out['tcp'], str, 'the client has a network, so this shows nothing')
+
+    def test_through_socket_proxyd_from_an_empty_network_namespace(self):
+        path = self.root / 'w1.sock'
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.addCleanup(listener.close)
+        listener.bind(str(path))
+        os.chmod(path, 0o666)
+        listener.listen(16)
+        # the socket-activation protocol: descriptor 3, LISTEN_FDS=1, LISTEN_PID = the program's own pid
+        activate = ('import os, sys\nfd = int(sys.argv[1])\n'
+                    'if fd != 3:\n    os.dup2(fd, 3)\nos.set_inheritable(3, True)\n'
+                    'os.setgroups([]); os.setresgid(65533, 65533, 65533); os.setresuid(65533, 65533, 65533)\n'
+                    'os.environ.update(LISTEN_FDS="1", LISTEN_PID=str(os.getpid()))\n'
+                    'os.execv(sys.argv[2], sys.argv[2:])\n')
+        proxy = subprocess.Popen([sys.executable, '-I', '-c', activate, str(listener.fileno()), SOCKET_PROXYD, self.address],
+                                 pass_fds=(listener.fileno(),), stderr=subprocess.PIPE)
+
+        def stop():
+            proxy.terminate()
+            proxy.communicate(timeout=10)
+        self.addCleanup(stop)
+
+        def no_network():
+            os.unshare(os.CLONE_NEWNET)         # what PrivateNetwork=yes does; loopback stays down
+            os.setgroups([])
+            os.setresgid(SERVICE_UID, SERVICE_UID, SERVICE_UID)
+            os.setresuid(SERVICE_UID, SERVICE_UID, SERVICE_UID)
+        out = subprocess.run([sys.executable, '-I', '-B', str(self.client), str(self.code),
+                              'http://' + self.address, str(path)], capture_output=True, text=True,
+                             timeout=60, preexec_fn=no_network, cwd='/')
+        self.assertOnlyTheRelay(out.stdout + out.stderr)
+
+    def test_the_rendered_units_under_systemd(self):
+        if not lablib.systemd_is_pid1():
+            if os.environ.get('EQ3_REQUIRE_SYSTEMD') == '1':
+                self.fail('systemd is not PID 1 although EQ3_REQUIRE_SYSTEMD=1')
+            self.skipTest('systemd is not PID 1 on this host')
+        name = 'eq3-relaylab-' + os.urandom(4).hex()
+        path = f'/run/{name}-w1.sock'
+        conf = self.root / 'witness.conf'
+        conf.write_text(f'WITNESS={self.address}\n')
+        env = {'LD_LIBRARY_PATH': os.environ['LD_LIBRARY_PATH']} if os.environ.get('LD_LIBRARY_PATH') else None
+        units = {
+            f'{name}-w1.socket': lablib.render_unit(RELAY_SOCKET_TEXT, {'ListenStream': path, 'Description': 'relay lab'}),
+            f'{name}-w1.service': lablib.render_unit(RELAY_TEXT, {
+                'EnvironmentFile': str(conf), 'Requires': f'{name}-w1.socket', 'After': f'{name}-w1.socket',
+                'Description': 'relay lab'}),
+            # the writer's own unit, running the client instead of the writer
+            f'{name}.service': lablib.render_unit(UNIT_TEXT, {
+                'ExecStart': f'{sys.executable} -I -B {self.client} {self.code} http://{self.address} {path}',
+                'StateDirectory': name, 'Type': 'oneshot', 'Requires': f'{name}-w1.socket',
+                'After': f'{name}-w1.socket', 'Description': 'relay lab'}, environment=env)}
+
+        def systemctl(*args):
+            return subprocess.run(['systemctl', *args], capture_output=True, text=True, timeout=60)
+
+        def clean():
+            for unit in reversed(list(units)):
+                systemctl('stop', unit)
+                systemctl('reset-failed', unit)
+                (lablib.SystemdLab.UNIT_DIR / unit).unlink(missing_ok=True)
+            systemctl('daemon-reload')
+            link = Path('/var/lib') / name
+            if link.is_symlink():
+                link.unlink()
+            shutil.rmtree(Path('/var/lib/private') / name, ignore_errors=True)
+        self.addCleanup(clean)
+        for unit, text in units.items():
+            (lablib.SystemdLab.UNIT_DIR / unit).write_text(text)
+        systemctl('daemon-reload')
+        started = systemctl('start', f'{name}-w1.socket')
+        self.assertEqual(started.returncode, 0, started.stderr)
+        run = systemctl('start', f'{name}.service')          # oneshot: returns when the client has ended
+        subprocess.run(['journalctl', '--sync'], capture_output=True, timeout=30)
+        log = subprocess.run(['journalctl', '--no-pager', '-o', 'cat', '-u', f'{name}.service',
+                              '-u', f'{name}-w1.service'], capture_output=True, text=True, timeout=30).stdout
+        self.assertEqual(run.returncode, 0, log[-3000:] + run.stderr)
+        self.assertOnlyTheRelay(log)
 
 
 class SystemdBackend(ProbeAssertions, unittest.TestCase):

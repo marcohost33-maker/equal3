@@ -37,6 +37,18 @@ All research versions keep the release decision **NO-GO**. Version history of th
 
 ## [Unreleased] — repository tooling, research content unchanged
 
+### Fixed (2026-12-22, cross-family review R7, issue #8, on `ed31806`)
+- EQ3-R7-01, `prototypes/engine_split/eq3_wire.py`: the client accepted any JSON object with a boolean
+  `ok`. `check_reply` now accepts only the writer's own reply forms, bound to the operation, the
+  request id and the target; strict JSON; no success past the deadline. 24 tests, 26 mutants.
+- EQ3-R7-02, `prototypes/witnessed_floor/eq3_witness_floor.py`: one absolute deadline per witness
+  request, name lookup and all addresses included; timeouts validated.
+- Own finding: the writer's OS policy (no network) and the witnessed floor (TCP) could not work
+  together. `HttpTransport(unix_socket=...)` and the relay units
+  `prototypes/writer_os_policy/eq3-witness@.socket/.service`.
+- Tests: witnessed floor 72 (was 52), OS-policy lab 24 (was 21); mutation gates 61 of 61 and 52 of
+  52. Evidence: `verification/2026-12-22_r7-findings/`.
+
 ### Fixed (2026-12-07, Codex review of PR #6 at `4bfcfa8`)
 - Lab witness (`prototypes/witness_lab/witness.py`): the cosignature, timestamp included, is now
   made inside the `BEGIN IMMEDIATE` transaction, before COMMIT; the monitoring GET signs under the

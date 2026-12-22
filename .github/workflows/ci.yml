@@ -121,6 +121,14 @@ jobs:
           python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_wire_budget.py > "$log" 2>&1 || { cat "$log"; exit 1; }
           cat "$log"
           if grep -q "skipped" "$log"; then echo "a skip is a failure on Linux"; exit 1; fi
+      # EQ3-R7-01: the client accepts only the writer's own reply forms, bound to this request.
+      - name: ADR-003 candidate, writer reply validation (EQ3-R7-01), no skips
+        if: ${{ !cancelled() }}
+        run: |
+          log="$RUNNER_TEMP/wire-receipt.log"
+          python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_wire_receipt.py > "$log" 2>&1 || { cat "$log"; exit 1; }
+          cat "$log"
+          if grep -q "skipped" "$log"; then echo "a skip is a failure on Linux"; exit 1; fi
       - name: ADR-003 candidate, writer closure over the full tree is clean without a baseline
         if: ${{ !cancelled() }}
         run: |

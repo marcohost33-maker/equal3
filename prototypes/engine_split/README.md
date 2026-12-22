@@ -37,7 +37,7 @@ Measured on 2026-11-26 (Linux, Python 3.13.18, SQLite 3.53.1; as root and as UID
 | `eq3_coordinator.py` | `anchor_protocol.CoordinatedStore`, `position_for_genesis` | same assessment codes and HOLD rules; commits through the capability |
 | `eq3_anchor_lab.py` | `anchor_protocol.MemoryCASAnchor` | volatile test double; **not** in the distribution, forbidden in the closure check |
 | `eq3_anchored_writer.py` | `anchored_writer_v0715.py` | built from `(engine, capability, anchor)`; same `dispatch` answers |
-| `eq3_wire.py` | `writer_service_v0714.py`: frame constants, reader, client | leaf; the service can import the anchored writer without a cycle. Since 2026-12-04 (EQ3-RPC-01) the limits are total budgets on the monotonic clock instead of a timeout per recv: request header + body 4 s together, reply write 4 s as before, client connect + send + reply within one `timeout` in (0, 86400] s; a SET without a valid reply after sending raises `OutcomeUnknown`. Wire format unchanged |
+| `eq3_wire.py` | `writer_service_v0714.py`: frame constants, reader, client | leaf; the service can import the anchored writer without a cycle. Since 2026-12-04 (EQ3-RPC-01) the limits are total budgets on the monotonic clock instead of a timeout per recv: request header + body 4 s together, reply write 4 s as before, client connect + send + reply within one `timeout` in (0, 86400] s; a SET without a valid reply after sending raises `OutcomeUnknown`. Since 2026-12-22 (EQ3-R7-01) the client accepts a reply only if it is one of the writer's own reply forms and belongs to this request (`check_reply`). Wire format unchanged |
 | `eq3_wal_gate.py` | `anchor_wire.sqlite_wal_reset_safe` | leaf; in the research tree this import closes the 6-module cycle |
 | `eq3_runtime_gate.py` | `runtime_gate_v0711.py` | byte-identical except two imports (pinned by a test) |
 | `eq3_runtime_evidence.py` | `runtime_evidence_v0710.py` | a built-in `_sqlite3` gives a classified HOLD instead of `AttributeError`; 11 changed lines, pinned |
@@ -49,9 +49,10 @@ Measured on 2026-11-26 (Linux, Python 3.13.18, SQLite 3.53.1; as root and as UID
 
 ```sh
 python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_engine_split.py   # 38 tests (3 root-only)
-python prototypes/engine_split/mutate_engine_split.py                                             # 25 hand mutants
+python prototypes/engine_split/mutate_engine_split.py                                             # 52 hand mutants (26 of the wire client)
 python prototypes/engine_split/bench_engine_split.py                                              # cost per SET, exploratory
 python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_wire_budget.py    # 31 tests (1 Linux-only), RPC budgets
+python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_wire_receipt.py   # 24 tests, reply validation
 ```
 
 - **Wire budgets** (`test_wire_budget.py`, EQ3-RPC-01; imports only `eq3_wire`, so it also runs
@@ -64,6 +65,23 @@ python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_
   `OutcomeUnknown` means: ask STATUS or repeat the SET with the same request id (the writer
   answers a repeat from its receipt), never send the target under a new id. Not shown: a bound on
   the time `dispatch` takes, a fair slot admission, throughput on slow hardware.
+
+- **Reply validation** (`test_wire_receipt.py`, EQ3-R7-01, negative first: 102 of its cases were
+  accepted by the client of `ed31806`): before, any JSON object with a boolean `ok` was a success,
+  also a STATUS receipt for a SET, a receipt of another request, or `{"ok":true}` alone.
+  - Success: closed key set; a SET receipt must name this request id, the SHA-256 of this target,
+    a version from 1 and `already_committed: true` (the only success the anchored core sends).
+  - HOLD: the two reasons are a closed set, assessment codes and extra diagnosis fields are not. A
+    HOLD never carries `already_committed`; a SET HOLD with details must name this request id.
+  - JSON: ASCII, no duplicate keys, no NaN, Infinity or floats (`1e999` parses to infinity), no
+    unclassified parser error.
+  - A reply that ends or is checked past the deadline is no success.
+  - Whatever fails after a SET was sent is `OutcomeUnknown`, for STATUS a `WriterError`. An answer
+    such as `HOLD` without details after a commit is `OutcomeUnknown` too: ask STATUS.
+  - `OutcomeUnknown` can repeat for the same id when the id is bound to another target: bound the
+    retries, then ask STATUS.
+  - What this is not: authentication. The socket path and the peer UID are; a writer that lies
+    consistently is believed.
 
 - **LegacyBypass** (negative first): v0.7.22 commits without an anchor intent. The candidate
   refuses, each time before anything is written:
@@ -121,7 +139,8 @@ python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_
   the research file with two imports changed; the runtime evidence differs in exactly 11 lines.
 
 Mutation run: **25 of 25 killed** (26 of 26 since 2026-12-03: M26, a refused activated socket
-stays open). Since 2026-11-30 CI runs it in the non-root job as a gate
+stays open; 52 of 52 since 2026-12-22: R01 to R26 are mutants of the wire client, killed by
+`test_wire_receipt.py` or the model-clock classes of `test_wire_budget.py`). Since 2026-11-30 CI runs it in the non-root job as a gate
 (about 1 min): a surviving mutant that is not recorded as equivalent fails the build, so later
 changes cannot weaken the tests without notice.
 

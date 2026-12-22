@@ -192,6 +192,9 @@ Recorded on 2026-10-26 when this repository was assembled (details in the commit
     ([verification/2026-12-03_witnessed-floor](verification/2026-12-03_witnessed-floor/README.md),
     Codex review fixes of 2026-12-07 in
     [verification/2026-12-07_codex-review-pr6](verification/2026-12-07_codex-review-pr6/README.md)).
+  - 2026-12-22: 72 tests, 61 of 61 mutants after the cross-family review R7 (issue #8): absolute
+    request deadline, relays for a writer without network
+    ([verification/2026-12-22_r7-findings](verification/2026-12-22_r7-findings/README.md)).
   - Lab witnesses on one machine: no gate closed.
 - **2026-11-26, ADR-003 implementation candidate** ([prototypes/engine_split](prototypes/engine_split/README.md), P0-2):
   - The engine has no public mutator, and every commit is bound to the anchor's prepared intent.
