@@ -1,0 +1,9 @@
+$ EQ3_REQUIRE_SYSTEMD=1 python -m unittest -v test_systemd_units_v0724   # root, systemd 255 in a private namespace
+test_every_relay_has_its_own_user_and_cannot_take_over_another (test_systemd_units_v0724.Units.test_every_relay_has_its_own_user_and_cannot_take_over_another) ... ok
+test_the_shipped_units_serve_a_client_and_close_every_same_uid_route (test_systemd_units_v0724.Units.test_the_shipped_units_serve_a_client_and_close_every_same_uid_route) ... ok
+test_the_units_leave_the_writer_no_network (test_systemd_units_v0724.Units.test_the_units_leave_the_writer_no_network) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 7.498s
+
+OK

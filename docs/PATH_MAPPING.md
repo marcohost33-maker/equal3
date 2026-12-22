@@ -8,7 +8,7 @@ unmapped files in `research/`, `reports/` and `evidence/`.
 
 Files added in this repository by a native research version (v0.7.23 on) have no row here: they
 have no original path. They are listed, with every inherited file, by that version's manifest
-(`evidence/manifests/MANIFEST_V0723.sha256`), whose hash is pinned in the checker
+(`evidence/manifests/MANIFEST_V0723.sha256`, `MANIFEST_V0724.sha256`), whose hash is pinned in the checker
 ([ADR-005](ADR-005_native-research-versions.md)).
 
 ## Sources

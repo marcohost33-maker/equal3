@@ -1,0 +1,260 @@
+{
+ "version": "0.7.24-research",
+ "prototypes_at": "8dfde7e221a8c31f261fecdd597e650d4edbb988",
+ "files": [
+  {
+   "research": "research/state_engine_v0724.py",
+   "prototype": "prototypes/engine_split/eq3_engine.py",
+   "prototype_sha256": "99c94e4a489bb76edceefe76814b956cee6ef55a4749659a35dc91e8741354be",
+   "sha256": "3df8635c2d3dd8a0fdcb52d5548e7ca1961f248ba1a72a85716293647193c8bc",
+   "identical_after_rename": true,
+   "changed_lines": 0
+  },
+  {
+   "research": "research/writer_wire_v0724.py",
+   "prototype": "prototypes/engine_split/eq3_wire.py",
+   "prototype_sha256": "c4fb1b57793871b2facecdfd004084ca8d672b2e0f697a1b0ba87b8085ec08c6",
+   "sha256": "68c199ac6f26f749a59942407a0052cb19ac735502d0ba9c6f80fb84174a9dd9",
+   "identical_after_rename": true,
+   "changed_lines": 0
+  },
+  {
+   "research": "research/commit_coordinator_v0724.py",
+   "prototype": "prototypes/engine_split/eq3_coordinator.py",
+   "prototype_sha256": "6396b6bc3f22e6901a79d50547eff773f43672737caf8dd86b2d02044592464b",
+   "sha256": "5854cbd7cf4acaff1fc567d2915bc279d9b4e4b5e626177cb95e0a3262557704",
+   "identical_after_rename": true,
+   "changed_lines": 0
+  },
+  {
+   "research": "research/anchored_writer_v0724.py",
+   "prototype": "prototypes/engine_split/eq3_anchored_writer.py",
+   "prototype_sha256": "636701a4e0d410b87480efe00698079560751ba5d6e4c39f1c321c8e56086a68",
+   "sha256": "799d30085c96a243bb88fcd4b9c471e00e1ce1261e345013bba2d07f7cb37ed9",
+   "identical_after_rename": true,
+   "changed_lines": 0
+  },
+  {
+   "research": "research/writer_service_v0724.py",
+   "prototype": "prototypes/engine_split/eq3_writer_service.py",
+   "prototype_sha256": "95f155fe8f5cd7c2024784070297cee6e844cd138e86ba296767ece906d789b3",
+   "sha256": "692e599d650a2904dad11f69b66abf484544e399153f8c87e910b4c0b19f260f",
+   "identical_after_rename": false,
+   "changed_lines": 99
+  },
+  {
+   "research": "research/merkle_log_v0724.py",
+   "prototype": "prototypes/merkle_audit_log/merkle_log.py",
+   "prototype_sha256": "a2864425ea7efae847405ccba99d3334a7956c5b02cfa6261ec305651e5792f3",
+   "sha256": "bb61421802ad79d97a6e052a18411fb22be47f6c3267f133a8f3bfe1938601a2",
+   "identical_after_rename": true,
+   "changed_lines": 0
+  },
+  {
+   "research": "research/tlog_note_v0724.py",
+   "prototype": "prototypes/witness_lab/note.py",
+   "prototype_sha256": "cce1ef3108c1d3826c5e1aa430c672e7181b129b0016b58036fb7fc037847105",
+   "sha256": "4d093ae2b1588e954cb5ab950a8f6f654475805f73862e9b04b24c3ef88386f7",
+   "identical_after_rename": true,
+   "changed_lines": 0
+  },
+  {
+   "research": "research/commit_log_v0724.py",
+   "prototype": "prototypes/witnessed_floor/eq3_commit_log.py",
+   "prototype_sha256": "188c91f7b9f7c4e8ba29b4f842e5a4ef5dae918d1c939138c61b8f63fc237f1d",
+   "sha256": "92b3f7887f26a0d11cbe32b545a6dd95a6055cd0274159e1af544fb0daca5697",
+   "identical_after_rename": true,
+   "changed_lines": 0
+  },
+  {
+   "research": "research/witness_floor_v0724.py",
+   "prototype": "prototypes/witnessed_floor/eq3_witness_floor.py",
+   "prototype_sha256": "90411fa0dfca2b2ba8f55c1901600754f6e70b63c9bef5e336a7a2128fd95627",
+   "sha256": "bd832b5d035bb05c5a30a057b0083ad099abf51b9b4c9c77a660dccf7824756d",
+   "identical_after_rename": true,
+   "changed_lines": 0
+  },
+  {
+   "research": "research/witnessed_writer_v0724.py",
+   "prototype": "prototypes/witnessed_floor/eq3_witnessed_writer.py",
+   "prototype_sha256": "3195e82c0b9ebdca82d56f7f60ce148e2ce391ef7447c74a153a5840dc9a685a",
+   "sha256": "fc1ce8ec045a8c76a7baed750f6fd9e6c76b960a6ccd17d3f4c3652e2645a232",
+   "identical_after_rename": true,
+   "changed_lines": 0
+  },
+  {
+   "research": "research/os_hardening_v0724.py",
+   "prototype": "prototypes/writer_os_policy/eq3_os_hardening.py",
+   "prototype_sha256": "df2e99a562df4910f9377802d03c2eda1d95ef3e5493faa0ff05bbf8dcf8cb8b",
+   "sha256": "3c1f1f83d695492ed62062f743dd713ae6c889e5e451b588f26013944d206bb5",
+   "identical_after_rename": true,
+   "changed_lines": 0
+  },
+  {
+   "research": "research/witness_lab_v0724.py",
+   "prototype": "prototypes/witness_lab/witness.py",
+   "prototype_sha256": "061f1f4bec1f5cb619d28b615a58584d53136eacac6aa64ff9587f0a002a61e4",
+   "sha256": "3ce269d47bc7418bd0d8131d3eb974b4d1c6d6b5153b7e29609df2e05533e530",
+   "identical_after_rename": false,
+   "changed_lines": 3
+  },
+  {
+   "research": "research/http_witness_lab_v0724.py",
+   "prototype": "prototypes/witness_lab/http_witness.py",
+   "prototype_sha256": "efecf3f0c9606a332c5e9587b12c72aeafaa508dcc202ddef092ad6d4fb0b1fd",
+   "sha256": "c36315b4ee93b4c5c6cd5eb83ea9a59751cc009bf55b189fec7fbb03f3f98bf5",
+   "identical_after_rename": true,
+   "changed_lines": 0
+  },
+  {
+   "research": "research/log_lab_v0724.py",
+   "prototype": "prototypes/witness_lab/lab_log.py",
+   "prototype_sha256": "6bfe4db3f33d0786b7ba6a95b60c5cdbdae73e6f3867bec0499ae53d3b7ffe00",
+   "sha256": "4b2ba721447590bc6fbb20789910eb4bab8452717b37cda79fbc7399757f7f10",
+   "identical_after_rename": false,
+   "changed_lines": 4
+  },
+  {
+   "research": "research/floor_lab_v0724.py",
+   "prototype": "prototypes/witnessed_floor/floor_lab.py",
+   "prototype_sha256": "5c1631c534b2a84a0b495521bbab9e7b845b76ab7c820aeb3b1680dc5692a9b5",
+   "sha256": "9571217dc2395ffc7efe1602b23cde2fb0528665898468549f572cf65c128906",
+   "identical_after_rename": false,
+   "changed_lines": 55
+  },
+  {
+   "research": "research/launch_lab_v0724.py",
+   "prototype": "prototypes/writer_os_policy/eq3_launch_lab.py",
+   "prototype_sha256": "0740c235d9262b7a4cd4d3a63d9ad053a7b8bbd77b3b46e3a43f07a04edcb38a",
+   "sha256": "6630fb7a984dc7a799ffb8ab8caea7dd98c1008f5a868332c35c4f77ed4d0c97",
+   "identical_after_rename": false,
+   "changed_lines": 350
+  },
+  {
+   "research": "research/writer_main_lab_v0724.py",
+   "prototype": "prototypes/writer_os_policy/lab_writer_main.py",
+   "prototype_sha256": "b94b8530530b24b3bfa6659ebbb79258307e88e037f0eb2010c2f9b552dcf5c9",
+   "sha256": "ec52ba858e62b574b5b21aeabbd62a216623bd497e1bc748ec9d73fe8972c868",
+   "identical_after_rename": false,
+   "changed_lines": 123
+  },
+  {
+   "research": "research/adversary_lab_v0724.py",
+   "prototype": "prototypes/writer_os_policy/lab_adversary.py",
+   "prototype_sha256": "afca5e75b174cdc7b4738567b1156a43746f55f8f9684607aff1261440e035e8",
+   "sha256": "1ab2c14c4aca095f46befe64a3507b961bd455f2590e34e26261ae0dfb4fe7d8",
+   "identical_after_rename": false,
+   "changed_lines": 9
+  },
+  {
+   "research": "research/test_engine_split_v0724.py",
+   "prototype": "prototypes/engine_split/test_engine_split.py",
+   "prototype_sha256": "674d54b0cea480eae0dbb92c763a9b60e2b66c616a5f68ed64f88c7a5dce0a3a",
+   "sha256": "2f0171f2b7a1dcfc5acc01af45a43ae3e529dd01b43c5ba0d0b067882640928d",
+   "identical_after_rename": false,
+   "changed_lines": 237
+  },
+  {
+   "research": "research/test_wire_budget_v0724.py",
+   "prototype": "prototypes/engine_split/test_wire_budget.py",
+   "prototype_sha256": "85990f821517106e3c3017bc4ea5c9315077f6aff73b0165fdb4e85d15e518be",
+   "sha256": "c9a70a9656b714942f97356abecc6a95082790818efa1c3177e62e00de5851fa",
+   "identical_after_rename": false,
+   "changed_lines": 6
+  },
+  {
+   "research": "research/test_wire_receipt_v0724.py",
+   "prototype": "prototypes/engine_split/test_wire_receipt.py",
+   "prototype_sha256": "4216d1fbc5ea073e84bc93adedeb5864b9ffafac8980c592bc6fe0c435f14623",
+   "sha256": "0a95b5eeea6303542c7884901fb48b3234547bd976b98dd3b523ef677b1513db",
+   "identical_after_rename": false,
+   "changed_lines": 6
+  },
+  {
+   "research": "research/test_merkle_log_v0724.py",
+   "prototype": "prototypes/merkle_audit_log/test_merkle_log.py",
+   "prototype_sha256": "ed16d2377c68e1285f6786aa9668a1a9367f8d76d44c94d459b9a25355ae9ba2",
+   "sha256": "89bdaa06564a1bdd3dbfe88ea3ac5d24ae40f2f8322f43ad4e9d7f4cbec9fa25",
+   "identical_after_rename": true,
+   "changed_lines": 0
+  },
+  {
+   "research": "research/test_witness_lab_v0724.py",
+   "prototype": "prototypes/witness_lab/test_witness_lab.py",
+   "prototype_sha256": "a2284d3713635922d3eff488f5e1fa5683a302bf1719585daa1e9f3ba95d9dbe",
+   "sha256": "28e3087a12904099abef5ef813b2a1eed417e9e9a3b621ff75462e8c8d877d46",
+   "identical_after_rename": false,
+   "changed_lines": 2
+  },
+  {
+   "research": "research/test_witnessed_floor_v0724.py",
+   "prototype": "prototypes/witnessed_floor/test_witnessed_floor.py",
+   "prototype_sha256": "54f863686342d5d1c713ac967220f08331efd03ae080739318f486184f54eb42",
+   "sha256": "9430bd2accbcd3ad2b860883571d11964308c8cd3d826173c31678e5d7fde0f3",
+   "identical_after_rename": false,
+   "changed_lines": 69
+  },
+  {
+   "research": "research/test_writer_os_policy_v0724.py",
+   "prototype": "prototypes/writer_os_policy/test_writer_os_policy.py",
+   "prototype_sha256": "77e33b70495ca983c946eef9f53554cf282b98f4886115b72ed188a3bbfde688",
+   "sha256": "220dad6090c53ca8b57ffe3c03bfd73c5422a79a655259e8c6ba92b39a18552f",
+   "identical_after_rename": false,
+   "changed_lines": 579
+  },
+  {
+   "research": "research/eq3-writer.service",
+   "prototype": "prototypes/writer_os_policy/eq3-writer.service",
+   "prototype_sha256": "465470ef597d9464746e7d2ea78c453128ab7f839ab6b57166c4c098aeda193f",
+   "sha256": "465470ef597d9464746e7d2ea78c453128ab7f839ab6b57166c4c098aeda193f",
+   "identical_after_rename": true,
+   "changed_lines": 0
+  },
+  {
+   "research": "research/eq3-writer.socket",
+   "prototype": "prototypes/writer_os_policy/eq3-writer.socket",
+   "prototype_sha256": "c444278b870a76d2389f27d645b7025b87d2df21d9087661c1b03b3cab7366fc",
+   "sha256": "c444278b870a76d2389f27d645b7025b87d2df21d9087661c1b03b3cab7366fc",
+   "identical_after_rename": true,
+   "changed_lines": 0
+  },
+  {
+   "research": "research/eq3-witness@.service",
+   "prototype": "prototypes/writer_os_policy/eq3-witness@.service",
+   "prototype_sha256": "c57e9110e610053e6cde71f8954aae954046b1f567c5f8e41c2da5a35e7eaa60",
+   "sha256": "c57e9110e610053e6cde71f8954aae954046b1f567c5f8e41c2da5a35e7eaa60",
+   "identical_after_rename": true,
+   "changed_lines": 0
+  },
+  {
+   "research": "research/eq3-witness@.socket",
+   "prototype": "prototypes/writer_os_policy/eq3-witness@.socket",
+   "prototype_sha256": "29f8c498153c2fb25023320921cfb7bdc4fe8cc8c4b10484ceb1fe6a9bf9ba50",
+   "sha256": "29f8c498153c2fb25023320921cfb7bdc4fe8cc8c4b10484ceb1fe6a9bf9ba50",
+   "identical_after_rename": true,
+   "changed_lines": 0
+  }
+ ],
+ "new_files": [
+  {
+   "research": "research/mutate_v0724.py",
+   "what": "mutation runner of this version",
+   "sha256": "398fcf04bd779e7ddb9c24071c17634047c5379f8513a84b78c33a866dd375a3"
+  },
+  {
+   "research": "research/DISTRIBUTION_V0724.txt",
+   "what": "files of the writer build",
+   "sha256": "9ecb546b123e0ea0b416399cacb2de34bf982c9961fc8898ad1819607de41998"
+  },
+  {
+   "research": "research/systemd_lab_v0724.py",
+   "what": "the units of this version under systemd",
+   "sha256": "1b54f03ae06c0ddf5168b82831d469c8ab3047b604fc5af7421f460db322ac18"
+  },
+  {
+   "research": "research/test_systemd_units_v0724.py",
+   "what": "its tests",
+   "sha256": "b6bd4cc8639390dbeba1f6a5d670597144592b9592601800bbb60647ce86f2e3"
+  }
+ ]
+}

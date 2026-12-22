@@ -60,11 +60,14 @@ EXPECTED_MANIFEST_ENTRIES = 381
 IMPORTED_DIRS = ('research', 'reports', 'evidence')
 NATIVE_V0723_SHA256 = 'a5fd6a2d1b423ca9016bf40bbf89d8e1b41b115612f5d1fd42cc1c16f37776f1'
 NATIVE_V0723_ENTRIES = 439
+NATIVE_V0724_SHA256 = '51d7f33c4cc4bfaaed41f8b7d9c4a2b8914f24d76b326c3dca0b4bb78d1eb73e'
+NATIVE_V0724_ENTRIES = 490
 ALLOWED_UNMAPPED = frozenset({MAPPING_REL, 'evidence/README.md', 'reports/README.md'})
 # Native research versions, oldest first: (version, manifest path, pinned SHA-256, entries).
 # A new version appends a row; a row is never edited once the version is published.
 NATIVE_VERSIONS = (
     ('0.7.23', 'evidence/manifests/MANIFEST_V0723.sha256', NATIVE_V0723_SHA256, NATIVE_V0723_ENTRIES),
+    ('0.7.24', 'evidence/manifests/MANIFEST_V0724.sha256', NATIVE_V0724_SHA256, NATIVE_V0724_ENTRIES),
 )
 HEX64 = re.compile(r'^[0-9a-f]{64}$')
 MANIFEST_LINE = re.compile(r'^([0-9a-f]{64}) [ *](.+)$')

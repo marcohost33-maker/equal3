@@ -1,0 +1,9 @@
+$ python tools/check_import_closure.py --entry writer_service_v0724 --forbid "*_lab" --forbid "*_lab_*" --forbid eq3_provision
+entries: writer_service_v0724
+closure (16): anchored_writer_v0724, commit_coordinator_v0724, commit_log_v0724, eq3_anchor_types, eq3_runtime_evidence, eq3_runtime_gate, eq3_wal_gate, equal3, merkle_log_v0724, os_hardening_v0724, state_engine_v0724, tlog_note_v0724, witness_floor_v0724, witnessed_writer_v0724, writer_service_v0724, writer_wire_v0724
+PASS: 0 violation(s)
+rc=0
+$ python tools/runtime_import_witness.py --research-dir research --entry writer_service_v0724 --deny --forbid "*_lab" --forbid "*_lab_*" --forbid eq3_provision   # full tree, not the allowlist build
+loaded first-party (16): anchored_writer_v0724, commit_coordinator_v0724, commit_log_v0724, eq3_anchor_types, eq3_runtime_evidence, eq3_runtime_gate, eq3_wal_gate, equal3, merkle_log_v0724, os_hardening_v0724, state_engine_v0724, tlog_note_v0724, witness_floor_v0724, witnessed_writer_v0724, writer_service_v0724, writer_wire_v0724
+PASS: 0 violation(s); a witness of one run, not a sandbox
+rc=0

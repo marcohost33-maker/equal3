@@ -35,7 +35,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - name: Verify the v0.7.22 import (PATH_MAPPING.tsv, MANIFEST_V0722) and the native v0.7.23 manifest (ADR-005)
+      - name: Verify the v0.7.22 import (PATH_MAPPING.tsv, MANIFEST_V0722) and the native manifests (v0.7.23, v0.7.24; ADR-005)
         run: python tools/verify_provenance.py
       - name: Test the provenance checker
         run: python -m unittest -v tools/test_verify_provenance.py
@@ -61,6 +61,11 @@ jobs:
         run: >
           python tools/check_import_closure.py --entry eq3_writer_service
           --forbid '*_lab' --forbid eq3_provision
+      # Research v0.7.24 adds item 3 (OS policy) and the witnessed floor to the writer entry point.
+      - name: Import closure of the v0.7.24 writer entry point is clean without a baseline (P0-2)
+        run: >
+          python tools/check_import_closure.py --entry writer_service_v0724
+          --forbid '*_lab' --forbid '*_lab_*' --forbid eq3_provision
       - name: Test the RFC 9162 log prototype (ADR-002)
         run: python -m unittest -v prototypes/merkle_audit_log/test_merkle_log.py
 
@@ -68,8 +73,8 @@ jobs:
     # Groups, modules and the hang detector live in tools/run_test_groups.py (single source).
     # anchor_wire runs on every push/PR since 2026-10-27: it passed 10/10 in about 11 s on Linux
     # (verification/2026-10-27_linux/). A group over 300 s is killed and counts as a failure.
-    # Without root, exactly the 4 separate-UID isolation tests may skip (by test id); the root
-    # job below runs them. Dependencies install from a hash lock (tools/requirements-ci.lock).
+    # Without root, exactly the listed tests that need separate UIDs or namespaces may skip (by test
+    # id); the root job below runs them. Dependencies install from a hash lock (tools/requirements-ci.lock).
     name: research test groups (non-root)
     needs: provenance
     runs-on: ubuntu-24.04
@@ -84,14 +89,35 @@ jobs:
       - name: Install research dependency (hash-locked, wheels only)
         run: |
           python -m pip install --require-hashes --only-binary :all: -r tools/requirements-ci.lock
-      - name: All 13 groups, per-group counts as reported, only the 5 root-only tests may skip
+      - name: All 16 groups, per-group counts as reported, only the 26 root-only tests may skip
         run: >
-          python tools/run_test_groups.py --expect-total 462 --expect-reported
+          python tools/run_test_groups.py --expect-total 740 --expect-reported
           --allow-skip test_writer_service_v0714.WriterBoundaryTests.test_untrusted_public_key_and_parent
           --allow-skip test_writer_service_v0714.WriterBoundaryTests.test_runtime_gate_called_at_startup_and_failclosed
           --allow-skip test_writer_service_v0714.WriterBoundaryTests.test_real_linux_uid_boundary_separate_client
           --allow-skip test_anchor_v079.GroupSocketIsolationTests.test_separate_uid_can_connect_but_cannot_read_anchor
           --allow-skip test_engine_split_v0723.RootBoundary.test_real_separate_uid_client_against_the_candidate_service
+          --allow-skip test_engine_split_v0724.ActivatedSocket.test_root_bound_socket_in_a_root_directory_is_accepted_and_nothing_else
+          --allow-skip test_engine_split_v0724.ActivatedSocket.test_serve_closes_an_inherited_socket_it_refuses_to_start_with
+          --allow-skip test_engine_split_v0724.StartAndStop.test_public_key_needs_a_root_controlled_directory_chain
+          --allow-skip test_engine_split_v0724.RootBoundary.test_real_separate_uid_client_against_the_candidate_service
+          --allow-skip test_writer_os_policy_v0724.Ablation.test_with_no_new_privs_the_same_setuid_program_stays_unprivileged
+          --allow-skip test_writer_os_policy_v0724.Ablation.test_without_no_new_privs_code_inside_the_writer_gains_root
+          --allow-skip test_writer_os_policy_v0724.Ablation.test_without_non_dumpable_proc_routes_reopen_through_the_writers_namespace
+          --allow-skip test_writer_os_policy_v0724.Ablation.test_without_the_boundary_the_host_path_reopens
+          --allow-skip test_writer_os_policy_v0724.Hardened.test_a_writer_that_hardens_itself_only_after_execve_loses_the_race
+          --allow-skip test_writer_os_policy_v0724.Hardened.test_every_same_uid_route_is_closed_and_the_state_is_unchanged
+          --allow-skip test_writer_os_policy_v0724.Hardened.test_no_start_up_window
+          --allow-skip test_writer_os_policy_v0724.Hardened.test_the_client_path_still_reaches_the_anchored_core
+          --allow-skip test_writer_os_policy_v0724.Integrated.test_a_joint_rollback_is_held_without_a_network
+          --allow-skip test_writer_os_policy_v0724.Integrated.test_unreachable_relays_hold_and_come_back
+          --allow-skip test_writer_os_policy_v0724.Integrated.test_with_the_hosts_network_the_tcp_transports_work
+          --allow-skip test_writer_os_policy_v0724.Integrated.test_witnesses_over_tcp_are_unreachable_under_the_policy
+          --allow-skip test_writer_os_policy_v0724.Today.test_a_joint_rollback_is_served
+          --allow-skip test_writer_os_policy_v0724.Today.test_same_uid_process_commits_without_an_anchor_intent
+          --allow-skip test_writer_os_policy_v0724.Tripwire.test_writer_refuses_to_run_as_root
+          --allow-skip test_writer_os_policy_v0724.Tripwire.test_writer_refuses_to_start_from_a_readable_interpreter
+          --allow-skip test_writer_os_policy_v0724.Tripwire.test_writer_refuses_to_start_without_no_new_privs
           --json "$RUNNER_TEMP/test-groups-nonroot.json"
       - name: Witness lab (P0-3 prototype, needs cryptography)
         if: ${{ !cancelled() }}
@@ -195,11 +221,11 @@ jobs:
           sudo env "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" "$(command -v python)" -m venv /srv/eq3venv
           sudo env "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" /srv/eq3venv/bin/python -m pip install --require-hashes --only-binary :all: -r tools/requirements-ci.lock
           sudo chmod -R a+rX /srv/equal3 /srv/eq3venv
-      - name: All 13 groups as root, 462 tests, no skips allowed
+      - name: All 16 groups as root, 740 tests, no skips allowed
         run: >
           sudo env "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" "GITHUB_SHA=$GITHUB_SHA" "GITHUB_REF=$GITHUB_REF" "GITHUB_RUN_ID=$GITHUB_RUN_ID" "GITHUB_EVENT_NAME=$GITHUB_EVENT_NAME" "EQ3_PR_HEAD_SHA=$EQ3_PR_HEAD_SHA" PYTHONDONTWRITEBYTECODE=1
           /srv/eq3venv/bin/python /srv/equal3/tools/run_test_groups.py
-          --research-dir /srv/equal3/research --require-no-skips --expect-total 462 --expect-reported
+          --research-dir /srv/equal3/research --require-no-skips --expect-total 740 --expect-reported
           --json "$RUNNER_TEMP/test-groups-root.json"
       - name: ADR-003 candidate as root (separate-UID client against the candidate service), no skips
         if: ${{ !cancelled() }}
@@ -224,6 +250,17 @@ jobs:
             prototypes/writer_os_policy/test_writer_os_policy.py > "$log" 2>&1 || { cat "$log"; exit 1; }
           cat "$log"
           if grep -q "skipped" "$log"; then echo "a skip is a failure in the root lane"; exit 1; fi
+      # The whole v0.7.24 writer and four relays from the unit files of that version (not the prototype's writer).
+      - name: Research v0.7.24, the shipped units under systemd as root, no skips
+        if: ${{ !cancelled() }}
+        run: |
+          log="$RUNNER_TEMP/systemd-units-v0724.log"
+          cd /srv/equal3/research
+          sudo env "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" PYTHONDONTWRITEBYTECODE=1 EQ3_REQUIRE_SYSTEMD=1 \
+            /srv/eq3venv/bin/python -W error::ResourceWarning -m unittest -v \
+            test_systemd_units_v0724 > "$log" 2>&1 || { cat "$log"; exit 1; }
+          cat "$log"
+          if grep -q "skipped" "$log"; then echo "a skip is a failure in the root lane"; exit 1; fi
       # The runner's Yama ptrace_scope=1 already refuses ATTACH-mode access (ptrace, /proc/<pid>/mem,
       # pidfd_getfd) to non-descendants, so the run above cannot show that non-dumpable closes those
       # routes by itself. Same suite with Yama relaxed to 0 (hosts without Yama behave like this),
@@ -239,6 +276,19 @@ jobs:
           sudo env "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" PYTHONDONTWRITEBYTECODE=1 EQ3_REQUIRE_SYSTEMD=1 \
             /srv/eq3venv/bin/python -W error::ResourceWarning -m unittest -v \
             prototypes/writer_os_policy/test_writer_os_policy.py > "$log" 2>&1 || { cat "$log"; exit 1; }
+          cat "$log"
+          if grep -q "skipped" "$log"; then echo "a skip is a failure in the root lane"; exit 1; fi
+      - name: Research v0.7.24 OS policy and units as root with Yama ptrace_scope=0, no skips
+        if: ${{ !cancelled() }}
+        run: |
+          log="$RUNNER_TEMP/os-policy-v0724-yama0.log"
+          prev="$(cat /proc/sys/kernel/yama/ptrace_scope)"
+          trap 'sudo sysctl -w "kernel.yama.ptrace_scope=$prev"' EXIT
+          sudo sysctl -w kernel.yama.ptrace_scope=0
+          cd /srv/equal3/research
+          sudo env "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" PYTHONDONTWRITEBYTECODE=1 EQ3_REQUIRE_SYSTEMD=1 \
+            /srv/eq3venv/bin/python -W error::ResourceWarning -m unittest -v \
+            test_writer_os_policy_v0724 test_systemd_units_v0724 > "$log" 2>&1 || { cat "$log"; exit 1; }
           cat "$log"
           if grep -q "skipped" "$log"; then echo "a skip is a failure in the root lane"; exit 1; fi
       - name: ADR-003 item 3 OS-policy lab, evidence report (every scenario once)
@@ -267,8 +317,43 @@ jobs:
             ${{ runner.temp }}/writer-os-policy-root.log
             ${{ runner.temp }}/writer-os-policy-root-yama0.log
             ${{ runner.temp }}/writer-os-policy.json
+            ${{ runner.temp }}/systemd-units-v0724.log
+            ${{ runner.temp }}/os-policy-v0724-yama0.log
           if-no-files-found: error
           retention-days: 90
+
+  mutation-v0724:
+    # Do the v0.7.24 tests notice a fault? Every mutant changes one line of a copy; a mutant counts as
+    # killed only if a test fails, not if the run hangs. As root: the OS-policy mutants need it.
+    name: research v0.7.24 mutants (root)
+    needs: provenance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        mutants: ["M R", "W0 W1 W2 W3", "W4 W5 W6 W7", "V"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Stage world-readable tree and venv
+        run: |
+          sudo install -d -m 0755 /srv/equal3
+          sudo cp -r research /srv/equal3/
+          sudo env "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" "$(command -v python)" -m venv /srv/eq3venv
+          sudo env "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" /srv/eq3venv/bin/python -m pip install --require-hashes --only-binary :all: -r tools/requirements-ci.lock
+          sudo chmod -R a+rX /srv/equal3 /srv/eq3venv
+      - name: Every mutant is killed by a failing test
+        env:
+          MUTANTS: ${{ matrix.mutants }}
+        run: |
+          # shellcheck disable=SC2086 # the prefixes are separate arguments
+          sudo env "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" PYTHONDONTWRITEBYTECODE=1 \
+            /srv/eq3venv/bin/python /srv/equal3/research/mutate_v0724.py "$RUNNER_TEMP/mutants.json" $MUTANTS
 
   research-tests-sqlite-3541:
     # Roadmap P0-4: the full regression on an upstream-patched SQLite that the test processes
@@ -318,11 +403,11 @@ jobs:
           --expect-version 3.54.1 --expect-source-id "$SQLITE_SOURCE_ID"
           --expect-library "$SQLITE_LIB_DIR/libsqlite3.so.0" --expect-library-sha256 "$SQLITE_LIB_SHA256"
           --check-child-uid 65534 --json "$RUNNER_TEMP/sqlite-runtime-3.54.1.json"
-      - name: All 13 groups as root on SQLite 3.54.1, 462 tests, no skips allowed
+      - name: All 16 groups as root on SQLite 3.54.1, 740 tests, no skips allowed
         run: >
           sudo env "LD_LIBRARY_PATH=$SQLITE_LIB_DIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "GITHUB_SHA=$GITHUB_SHA" "GITHUB_REF=$GITHUB_REF" "GITHUB_RUN_ID=$GITHUB_RUN_ID" "GITHUB_EVENT_NAME=$GITHUB_EVENT_NAME" "EQ3_PR_HEAD_SHA=$EQ3_PR_HEAD_SHA" PYTHONDONTWRITEBYTECODE=1
           /srv/eq3venv/bin/python /srv/equal3/tools/run_test_groups.py
-          --research-dir /srv/equal3/research --require-no-skips --expect-total 462 --expect-reported
+          --research-dir /srv/equal3/research --require-no-skips --expect-total 740 --expect-reported
           --expect-sqlite 3.54.1 --json "$RUNNER_TEMP/test-groups-sqlite-3.54.1.json"
       - name: Keep the evidence JSON
         if: ${{ !cancelled() }}

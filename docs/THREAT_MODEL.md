@@ -48,6 +48,19 @@ legacy modules stay in the research tree, and without an OS policy for the write
 item 3) other code running as that UID can still use them. NR-01, NR-05 and the rest are
 unchanged (`reports/audits/AUDIT_V0723.md`).
 
+## v0.7.24 (2026-12-22, self-audit)
+
+- **NR-01** stays open, narrowed: the v0.7.24 writer holds after a joint rollback of store, anchor and
+  keys. This needs a quorum of honest, reachable witnesses in another trust domain; the lab's run on
+  the same host.
+- **NR-02** stays open, narrowed: `serve()` refuses to start without the OS policy, and a process with
+  the writer's UID and its own copy of the legacy API is refused on every tested route. It can still
+  signal the writer and set its resource limits (availability).
+- **NR-09** gains weight: the floor needs the writer's clock right to within `max_skew`. A clock set
+  back together with the state before the start lets recorded cosignatures count again.
+- **New trust in the relays:** none for integrity; one relay can withhold the answers of one witness.
+- Everything else is unchanged (`reports/audits/AUDIT_V0724.md`).
+
 ## Earlier register (2026-10-17, historical)
 
 The first overall audit (`EQUAL3_GESAMTAUDIT_2026-10-17.md`) listed EQ-P0-01 plaintext

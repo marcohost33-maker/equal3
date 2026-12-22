@@ -2,8 +2,8 @@ cff-version: 1.2.0
 title: "Equal3 — research prototype for authenticated local state with external witnesses"
 message: "If you use this material, please cite it as below and state its research NO-GO status."
 type: software
-version: "0.7.23-research"
-date-released: 2026-12-08
+version: "0.7.24-research"
+date-released: 2026-12-22
 license: Apache-2.0
 repository-code: "https://github.com/marcohost33-maker/equal3"
 authors:
@@ -23,7 +23,8 @@ abstract: >
   host could prove that its local state was not rolled back. It combines a bounded delta codec, an
   SQLite state store with version compare-and-swap and HMAC-chained receipts, and a trust domain
   of anchor service, attested writer, root-authorised key rotation, signed epoch and commit
-  witnesses with request-lineage binding. Every audit round reports that a joint rollback of all
-  local components is not detected. Version 0.7.23-research (2026-12-08) adds, next to the
-  unchanged imported v0.7.22 files, an engine without public mutators whose writer entry point
-  does not reach the legacy write API; its audit is a self-audit, and the release stays NO-GO.
+  witnesses with request-lineage binding. Every audit round up to v0.7.23 reports that a joint rollback of all
+  local components is not detected. Version 0.7.24-research (2026-12-22) adds, next to
+  the unchanged earlier files, a writer that runs under an operating-system policy and answers only
+  while a quorum of witnesses cosigns its history, so that a lab detects that rollback; the
+  witnesses are lab processes on one host, its audit is a self-audit, and the release stays NO-GO.

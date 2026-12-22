@@ -1,0 +1,396 @@
+{
+  "tool": "tools/run_test_groups.py",
+  "environment": {
+    "python": "3.13.18",
+    "sqlite": "3.45.1",
+    "sqlite_source_id": "2024-01-30 16:01:20 e876e51a0ed5c5b3126f52e532044363a014bc594cfefa87ffb5b82257ccalt1",
+    "sqlite_library": "/usr/lib/x86_64-linux-gnu/libsqlite3.so.0.8.6",
+    "cryptography": "46.0.4",
+    "euid": 65534,
+    "platform": "Linux-6.18.44-fc-v4990-x86_64-with-glibc2.39",
+    "tmpdir": "/srv/tu",
+    "executable": "/srv/eq3venv-sys/bin/python",
+    "ld_library_path": null,
+    "commit": null,
+    "ci": null
+  },
+  "timeout_s": 300.0,
+  "require_no_skips": false,
+  "allow_skips": [
+    "test_anchor_v079.GroupSocketIsolationTests.test_separate_uid_can_connect_but_cannot_read_anchor",
+    "test_engine_split_v0723.RootBoundary.test_real_separate_uid_client_against_the_candidate_service",
+    "test_engine_split_v0724.ActivatedSocket.test_root_bound_socket_in_a_root_directory_is_accepted_and_nothing_else",
+    "test_engine_split_v0724.ActivatedSocket.test_serve_closes_an_inherited_socket_it_refuses_to_start_with",
+    "test_engine_split_v0724.RootBoundary.test_real_separate_uid_client_against_the_candidate_service",
+    "test_engine_split_v0724.StartAndStop.test_public_key_needs_a_root_controlled_directory_chain",
+    "test_writer_os_policy_v0724.Ablation.test_with_no_new_privs_the_same_setuid_program_stays_unprivileged",
+    "test_writer_os_policy_v0724.Ablation.test_without_no_new_privs_code_inside_the_writer_gains_root",
+    "test_writer_os_policy_v0724.Ablation.test_without_non_dumpable_proc_routes_reopen_through_the_writers_namespace",
+    "test_writer_os_policy_v0724.Ablation.test_without_the_boundary_the_host_path_reopens",
+    "test_writer_os_policy_v0724.Hardened.test_a_writer_that_hardens_itself_only_after_execve_loses_the_race",
+    "test_writer_os_policy_v0724.Hardened.test_every_same_uid_route_is_closed_and_the_state_is_unchanged",
+    "test_writer_os_policy_v0724.Hardened.test_no_start_up_window",
+    "test_writer_os_policy_v0724.Hardened.test_the_client_path_still_reaches_the_anchored_core",
+    "test_writer_os_policy_v0724.Integrated.test_a_joint_rollback_is_held_without_a_network",
+    "test_writer_os_policy_v0724.Integrated.test_unreachable_relays_hold_and_come_back",
+    "test_writer_os_policy_v0724.Integrated.test_with_the_hosts_network_the_tcp_transports_work",
+    "test_writer_os_policy_v0724.Integrated.test_witnesses_over_tcp_are_unreachable_under_the_policy",
+    "test_writer_os_policy_v0724.Today.test_a_joint_rollback_is_served",
+    "test_writer_os_policy_v0724.Today.test_same_uid_process_commits_without_an_anchor_intent",
+    "test_writer_os_policy_v0724.Tripwire.test_writer_refuses_to_run_as_root",
+    "test_writer_os_policy_v0724.Tripwire.test_writer_refuses_to_start_from_a_readable_interpreter",
+    "test_writer_os_policy_v0724.Tripwire.test_writer_refuses_to_start_without_no_new_privs",
+    "test_writer_service_v0714.WriterBoundaryTests.test_real_linux_uid_boundary_separate_client",
+    "test_writer_service_v0714.WriterBoundaryTests.test_runtime_gate_called_at_startup_and_failclosed",
+    "test_writer_service_v0714.WriterBoundaryTests.test_untrusted_public_key_and_parent"
+  ],
+  "expect_total": 740,
+  "expect_reported": true,
+  "expect_sqlite": null,
+  "total_ran": 740,
+  "total_skipped": 26,
+  "passed": true,
+  "problems": [],
+  "groups": [
+    {
+      "name": "witness",
+      "modules": [
+        "test_commit_request_binding_v0722",
+        "test_external_commit_witness_v0720",
+        "test_commit_floor_expiry_v0721"
+      ],
+      "returncode": 0,
+      "duration_s": 1.217,
+      "status": "ok",
+      "ran": 29,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "skipped_ids": [],
+      "leftover_processes": 0,
+      "detail": null,
+      "reported": 29,
+      "reported_in": "0.7.22"
+    },
+    {
+      "name": "equal",
+      "modules": [
+        "test_equal3",
+        "test_extensions",
+        "test_fault_lab",
+        "test_guarded_store",
+        "test_release_preflight_v078",
+        "test_v0713_rollback"
+      ],
+      "returncode": 0,
+      "duration_s": 2.972,
+      "status": "ok",
+      "ran": 57,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "skipped_ids": [],
+      "leftover_processes": 0,
+      "detail": null,
+      "reported": 57,
+      "reported_in": "0.7.22"
+    },
+    {
+      "name": "store",
+      "modules": [
+        "test_store",
+        "test_v07",
+        "test_v071",
+        "test_v0710_security",
+        "test_v0712_integrity",
+        "test_v074_hardening",
+        "test_witness"
+      ],
+      "returncode": 0,
+      "duration_s": 5.679,
+      "status": "ok",
+      "ran": 96,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "skipped_ids": [],
+      "leftover_processes": 0,
+      "detail": null,
+      "reported": 96,
+      "reported_in": "0.7.22"
+    },
+    {
+      "name": "runtime",
+      "modules": [
+        "test_runtime_gate_v0711",
+        "test_sqlite_build_v0711"
+      ],
+      "returncode": 0,
+      "duration_s": 0.306,
+      "status": "ok",
+      "ran": 21,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "skipped_ids": [],
+      "leftover_processes": 0,
+      "detail": null,
+      "reported": 21,
+      "reported_in": "0.7.22"
+    },
+    {
+      "name": "writer",
+      "modules": [
+        "test_writer_service_v0714"
+      ],
+      "returncode": 0,
+      "duration_s": 0.408,
+      "status": "ok",
+      "ran": 21,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 3,
+      "skipped_ids": [
+        "test_writer_service_v0714.WriterBoundaryTests.test_real_linux_uid_boundary_separate_client",
+        "test_writer_service_v0714.WriterBoundaryTests.test_runtime_gate_called_at_startup_and_failclosed",
+        "test_writer_service_v0714.WriterBoundaryTests.test_untrusted_public_key_and_parent"
+      ],
+      "leftover_processes": 0,
+      "detail": null,
+      "reported": 21,
+      "reported_in": "0.7.22"
+    },
+    {
+      "name": "coordinator",
+      "modules": [
+        "test_anchored_writer_v0715"
+      ],
+      "returncode": 0,
+      "duration_s": 0.707,
+      "status": "ok",
+      "ran": 23,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "skipped_ids": [],
+      "leftover_processes": 0,
+      "detail": null,
+      "reported": 23,
+      "reported_in": "0.7.22"
+    },
+    {
+      "name": "attester",
+      "modules": [
+        "test_attested_commit_v0716"
+      ],
+      "returncode": 0,
+      "duration_s": 0.958,
+      "status": "ok",
+      "ran": 24,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "skipped_ids": [],
+      "leftover_processes": 0,
+      "detail": null,
+      "reported": 24,
+      "reported_in": "0.7.22"
+    },
+    {
+      "name": "policy",
+      "modules": [
+        "test_attester_policy_v0717"
+      ],
+      "returncode": 0,
+      "duration_s": 0.506,
+      "status": "ok",
+      "ran": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "skipped_ids": [],
+      "leftover_processes": 0,
+      "detail": null,
+      "reported": 14,
+      "reported_in": "0.7.22"
+    },
+    {
+      "name": "rotation",
+      "modules": [
+        "test_root_rotation_v0718"
+      ],
+      "returncode": 0,
+      "duration_s": 0.86,
+      "status": "ok",
+      "ran": 28,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "skipped_ids": [],
+      "leftover_processes": 0,
+      "detail": null,
+      "reported": 28,
+      "reported_in": "0.7.22"
+    },
+    {
+      "name": "epoch_witness",
+      "modules": [
+        "test_external_epoch_witness_v0719"
+      ],
+      "returncode": 0,
+      "duration_s": 1.26,
+      "status": "ok",
+      "ran": 26,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "skipped_ids": [],
+      "leftover_processes": 0,
+      "detail": null,
+      "reported": 26,
+      "reported_in": "0.7.22"
+    },
+    {
+      "name": "anchor_base",
+      "modules": [
+        "test_anchor_protocol",
+        "test_anchor_v077",
+        "test_anchor_v078",
+        "test_anchor_v079"
+      ],
+      "returncode": 0,
+      "duration_s": 1.108,
+      "status": "ok",
+      "ran": 63,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "skipped_ids": [
+        "test_anchor_v079.GroupSocketIsolationTests.test_separate_uid_can_connect_but_cannot_read_anchor"
+      ],
+      "leftover_processes": 0,
+      "detail": null,
+      "reported": 63,
+      "reported_in": "0.7.22"
+    },
+    {
+      "name": "anchor_wire",
+      "modules": [
+        "test_anchor_wire"
+      ],
+      "returncode": 0,
+      "duration_s": 10.241,
+      "status": "ok",
+      "ran": 28,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "skipped_ids": [],
+      "leftover_processes": 0,
+      "detail": null,
+      "reported": 28,
+      "reported_in": "0.7.22"
+    },
+    {
+      "name": "engine_split",
+      "modules": [
+        "test_engine_split_v0723"
+      ],
+      "returncode": 0,
+      "duration_s": 2.464,
+      "status": "ok",
+      "ran": 32,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "skipped_ids": [
+        "test_engine_split_v0723.RootBoundary.test_real_separate_uid_client_against_the_candidate_service"
+      ],
+      "leftover_processes": 0,
+      "detail": null,
+      "reported": 32,
+      "reported_in": "0.7.23"
+    },
+    {
+      "name": "engine_split_v0724",
+      "modules": [
+        "test_engine_split_v0724",
+        "test_wire_receipt_v0724",
+        "test_wire_budget_v0724"
+      ],
+      "returncode": 0,
+      "duration_s": 21.003,
+      "status": "ok",
+      "ran": 113,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 4,
+      "skipped_ids": [
+        "test_engine_split_v0724.ActivatedSocket.test_root_bound_socket_in_a_root_directory_is_accepted_and_nothing_else",
+        "test_engine_split_v0724.ActivatedSocket.test_serve_closes_an_inherited_socket_it_refuses_to_start_with",
+        "test_engine_split_v0724.RootBoundary.test_real_separate_uid_client_against_the_candidate_service",
+        "test_engine_split_v0724.StartAndStop.test_public_key_needs_a_root_controlled_directory_chain"
+      ],
+      "leftover_processes": 0,
+      "detail": null,
+      "reported": 113,
+      "reported_in": "0.7.24"
+    },
+    {
+      "name": "witnessed_floor",
+      "modules": [
+        "test_merkle_log_v0724",
+        "test_witness_lab_v0724",
+        "test_witnessed_floor_v0724"
+      ],
+      "returncode": 0,
+      "duration_s": 45.343,
+      "status": "ok",
+      "ran": 146,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "skipped_ids": [],
+      "leftover_processes": 0,
+      "detail": null,
+      "reported": 146,
+      "reported_in": "0.7.24"
+    },
+    {
+      "name": "writer_os_policy",
+      "modules": [
+        "test_writer_os_policy_v0724"
+      ],
+      "returncode": 0,
+      "duration_s": 0.256,
+      "status": "ok",
+      "ran": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 17,
+      "skipped_ids": [
+        "test_writer_os_policy_v0724.Ablation.test_with_no_new_privs_the_same_setuid_program_stays_unprivileged",
+        "test_writer_os_policy_v0724.Ablation.test_without_no_new_privs_code_inside_the_writer_gains_root",
+        "test_writer_os_policy_v0724.Ablation.test_without_non_dumpable_proc_routes_reopen_through_the_writers_namespace",
+        "test_writer_os_policy_v0724.Ablation.test_without_the_boundary_the_host_path_reopens",
+        "test_writer_os_policy_v0724.Hardened.test_a_writer_that_hardens_itself_only_after_execve_loses_the_race",
+        "test_writer_os_policy_v0724.Hardened.test_every_same_uid_route_is_closed_and_the_state_is_unchanged",
+        "test_writer_os_policy_v0724.Hardened.test_no_start_up_window",
+        "test_writer_os_policy_v0724.Hardened.test_the_client_path_still_reaches_the_anchored_core",
+        "test_writer_os_policy_v0724.Integrated.test_a_joint_rollback_is_held_without_a_network",
+        "test_writer_os_policy_v0724.Integrated.test_unreachable_relays_hold_and_come_back",
+        "test_writer_os_policy_v0724.Integrated.test_with_the_hosts_network_the_tcp_transports_work",
+        "test_writer_os_policy_v0724.Integrated.test_witnesses_over_tcp_are_unreachable_under_the_policy",
+        "test_writer_os_policy_v0724.Today.test_a_joint_rollback_is_served",
+        "test_writer_os_policy_v0724.Today.test_same_uid_process_commits_without_an_anchor_intent",
+        "test_writer_os_policy_v0724.Tripwire.test_writer_refuses_to_run_as_root",
+        "test_writer_os_policy_v0724.Tripwire.test_writer_refuses_to_start_from_a_readable_interpreter",
+        "test_writer_os_policy_v0724.Tripwire.test_writer_refuses_to_start_without_no_new_privs"
+      ],
+      "leftover_processes": 0,
+      "detail": null,
+      "reported": 19,
+      "reported_in": "0.7.24"
+    }
+  ]
+}

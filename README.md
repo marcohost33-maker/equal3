@@ -1,13 +1,13 @@
 # Equal3 — research prototype for authenticated local state with external witnesses
 
 ![status](https://img.shields.io/badge/status-research%20%E2%80%94%20NO--GO-red)
-![version](https://img.shields.io/badge/version-0.7.23--research-lightgrey)
+![version](https://img.shields.io/badge/version-0.7.24--research-lightgrey)
 ![license](https://img.shields.io/badge/license-Apache--2.0-blue)
 ![platform](https://img.shields.io/badge/platform-Linux%20%2F%20POSIX%20only-lightgrey)
 
 > [!CAUTION]
 > **Research only. Release decision: NO-GO. Not for production, not a security product.**
-> Every audit round from v0.7.3 to v0.7.23 ended in NO-GO; the earlier lines were retrospectively
+> Every audit round from v0.7.3 to v0.7.24 ended in NO-GO; the earlier lines were retrospectively
 > classified as research only (see [docs/AUDIT_HISTORY.md](docs/AUDIT_HISTORY.md)).
 > Open P0 items in v0.7.22 (from `reports/audits/AUDIT_V0722.md`, shortened):
 > a truly independent, monotonic multi-host trust domain; the direct import/legacy bypass;
@@ -24,16 +24,21 @@
 > ([ADR-005](docs/ADR-005_native-research-versions.md)): it adopts the engine split of ADR-003
 > (items 1, 2 and 4) into `research/`. Its audit is a self-audit; the external review is open, and
 > no P0 gate closes ([reports/readmes/README_V0723.md](reports/readmes/README_V0723.md)).
+> **v0.7.24 (2026-12-22)** adds the OS policy for the writer (item 3) and the witnessed floor
+> ([ADR-004](docs/ADR-004_witnessed-floor.md)). In the lab its writer holds after a joint rollback of
+> all local components. The witnesses are lab processes on the same host, the audit is a self-audit,
+> and **no P0 gate closes** ([reports/readmes/README_V0724.md](reports/readmes/README_V0724.md)).
 
 Equal3 (also written `===` in the sources) is a line of research code that started with
 questions about minimal information ("how many bits does a state change really need?") and
 grew into a study of **how a single host can prove that its local state was not rolled back**.
-The finding repeated in every round: the local mechanisms built so far do not detect a joint
-rollback of all local components (finding NR-01); an independent trust domain remains open.
+The finding repeated in every round: local mechanisms alone do not detect a joint rollback of all
+local components (finding NR-01). v0.7.24 detects it in the lab with the help of external witnesses;
+witnesses that someone else operates, and so an independent trust domain, remain open.
 This repository publishes the code, the tests, the per-round audits and the self-reported
 evidence so that this result, and the techniques built along the way, can be inspected.
 
-## What is in it — three layers
+## What is in it — four layers
 
 1. **Information minimisation (v0.1–v0.5).** A bounded, chunked, lossless state codec
    (`research/equal3.py`: RAW, ZLIB, XOR+ZLIB, SAME and SPARSE chunk modes, optional
@@ -52,6 +57,9 @@ evidence so that this result, and the techniques built along the way, can be ins
    epoch witness (`external_epoch_witness_v0719.py`) and a signed commit-witness floor with
    post-lock expiry check and request-lineage binding (`external_commit_witness_v0720.py`,
    changed in v0.7.21 and v0.7.22).
+4. **One hardened writer (v0.7.23–v0.7.24).** An engine without public mutators, a writer that starts
+   only under an operating-system policy (`os_hardening_v0724.py`, `eq3-writer.service`) and answers
+   only while a quorum of witnesses cosigns its history (`witness_floor_v0724.py`).
 
 ## Version lineage
 
@@ -88,12 +96,14 @@ unless stated in [Local verification](#local-verification-of-this-import)).
 | v0.7.20 | 425 (groups) | signed commit floor, post-final signature | legacy bypass, witness rollback, observer window | NO-GO |
 | v0.7.21 | 427 (groups) | expiry re-checked after the SQLite write lock | all P0 items external and open | NO-GO |
 | v0.7.22 | 29 focused | witness floor bound to the committing `request_id` | full suite incomplete (`anchor_wire` timeout) | NO-GO |
-| **v0.7.23** | **462 (13 groups)** | engine split adopted: writer entry without legacy write API or import cycle, commit bound to the anchor intent, allowlist build | OS policy for the writer UID not adopted; no independent anchor; self-audit only | **NO-GO** |
+| v0.7.23 | 462 (13 groups) | engine split adopted: writer entry without legacy write API or import cycle, commit bound to the anchor intent, allowlist build | OS policy for the writer UID not adopted; no independent anchor; self-audit only | NO-GO |
+| **v0.7.24** | **740 (16 groups)** | OS policy and witnessed floor in one writer: joint rollback held in the lab, same-UID process refused | witnesses and anchor not independent; clocks trusted; no recovery procedure; self-audit only | **NO-GO** |
 
 Sources: v0.1–v0.7.2 from `reports/audits/EQUAL3_GESAMTAUDIT_2026-10-17.md` and
 `reports/transfer/EQUAL3_LEARNING_TRANSFER_2026-10-17.md`; v0.7.3–v0.7.21 from the timeline table in
 `reports/audits/AUDIT_GESAMT_V0721_2026-10-25.md`; v0.7.22 from `reports/audits/AUDIT_V0722.md`;
-v0.7.23 from `reports/audits/AUDIT_V0723.md` (written in this repository, a self-audit).
+v0.7.23 and v0.7.24 from `reports/audits/AUDIT_V0723.md` and `AUDIT_V0724.md` (written in this
+repository, self-audits).
 "(groups)" means the count is the sum of separately run test groups, not one monolithic run.
 
 ## Quickstart
@@ -109,11 +119,11 @@ python3.13 -m venv .venv && . .venv/bin/activate
 pip install -r research/REQUIREMENTS_RESEARCH_GATE.txt   # cryptography==46.0.4
 # (CI installs the same pin hash-locked: pip install --require-hashes --only-binary :all: -r tools/requirements-ci.lock)
 
-# 1) Check the imported v0.7.22 files and the native v0.7.23 manifest (byte-identical, pinned)
+# 1) Check the imported v0.7.22 files and the native manifests (byte-identical, pinned)
 python tools/verify_provenance.py
 
-# 2) Run all 13 test groups with a per-group hang limit (JSON evidence optional)
-python tools/run_test_groups.py --expect-total 462 --json /tmp/equal3-groups.json
+# 2) Run all 16 test groups with a per-group hang limit (JSON evidence optional)
+python tools/run_test_groups.py --expect-total 740 --json /tmp/equal3-groups.json
 
 # or one group by hand (run from research/, the modules import each other flat)
 cd research
@@ -122,7 +132,8 @@ python -B -W error::ResourceWarning -m unittest -q \
 ```
 
 Test groups (module lists in [tools/run_test_groups.py](tools/run_test_groups.py), the single source
-used by CI). The first 12 are those of the v0.7.22 audit; `engine_split` is new in v0.7.23:
+used by CI). The first 12 are those of the v0.7.22 audit; `engine_split` is new in
+v0.7.23, the last three in v0.7.24:
 
 | Group | Modules | Reported count |
 |---|---|---:|
@@ -139,16 +150,20 @@ used by CI). The first 12 are those of the v0.7.22 audit; `engine_split` is new 
 | anchor base | anchor protocol, anchor v077, v078, v079 | 63 |
 | anchor_wire | anchor wire (multi-process) | 28 (v0.7.21 run; did not finish in v0.7.22) |
 | engine_split | engine split v0723 | 32 (v0.7.23) |
+| engine_split_v0724 | engine and service, wire receipts, wire budgets | 113 (v0.7.24) |
+| witnessed_floor | RFC 9162 log, witness lab, witnessed floor | 146 (v0.7.24) |
+| writer_os_policy | the whole writer under the OS policy, attacked by its own UID | 19 (v0.7.24) |
 
 The `anchor_wire` group starts helper processes and hung in the v0.7.22 audit environment. On Linux
 it passed 10 of 10 repetitions in about 11 s on 2026-10-27, so CI runs it on every push and pull
 request. Each group has a 300 s limit; a group over the limit is killed with its helper processes
 and counts as a failure.
 
-Five tests need root because they drop to a separate UID (writer v0.7.14 ×3, anchor socket v0.7.9
-×1, engine split v0.7.23 ×1); without root they are skipped. CI therefore has two jobs: a normal
-one, where only these 5 test ids may skip, and a root job that must run all 462 with no skip. Both check every group's
-count against the audit and upload their JSON evidence.
+26 tests need root because they use separate UIDs, namespaces or root-owned files (5 up to v0.7.23, 21
+in v0.7.24); without root they are skipped. CI therefore has two jobs: a normal one, where only these
+26 test ids may skip, and a root job that must run all 740 with no skip. Both check every group's count
+against the audit and upload their JSON evidence. The root job also runs the shipped systemd units
+(`test_systemd_units_v0724`), and a further job runs the 157 mutants of v0.7.24.
 
 Two environment limits, checked by the runner before any test starts: `TMPDIR` must be at most 73
 characters (longer paths break the tests' AF_UNIX sockets), and as root the interpreter, the
@@ -228,6 +243,12 @@ Recorded on 2026-10-26 when this repository was assembled (details in the commit
   462 as UID 65534 with 5 root-only skips; 25 of 25 mutants killed on the research copy. The writer
   entry point `eq3_writer_service` passes the import-closure check on the research tree without a
   baseline; `anchored_writer_v0715` stays red (5). Self-audit; the external review is open.
+- **2026-12-22, research v0.7.24** ([reports/readmes/README_V0724.md](reports/readmes/README_V0724.md),
+  evidence in `evidence/v0.7.24/`): OS policy and witnessed floor in one writer. 16 groups, 740/740 as
+  root without skips, 740 as UID 65534 with 26 root-only skips; 157 of 157 mutants killed. Two passes
+  against the first form found 15 faults, all fixed before publication
+  ([verification/2026-12-22_critical-recheck](verification/2026-12-22_critical-recheck/README.md)).
+  Self-audit; the external review is open.
 - **2026-10-27, history scaling** ([verification/2026-10-27_history-scaling](verification/2026-10-27_history-scaling/README.md)):
   at 100k entries an anchor operation takes about 0.9 s (HOLD one row above the cap) and an
   authenticated read about 1.7 s; proposal in [docs/ADR-002](docs/ADR-002_checkpointed-audit-log.md).
@@ -243,7 +264,7 @@ Recorded on 2026-10-26 when this repository was assembled (details in the commit
 
 ```text
 research/            Python modules, tests, runners and benchmarks: v0.7.22 flat as shipped, plus the
-                     eq3_*.py engine split, its test and allowlist added in v0.7.23
+                     eq3_*.py engine split (v0.7.23) and the *_v0724.py writer with its labs and units
 reports/
   audits/            per-round audit reports (German/English, as written)
   readmes/           per-version READMEs from the bundle
@@ -252,13 +273,13 @@ reports/
   transfer/          compliance and CodeFactory transfer notes
   misc/              environment, isolation design, test summary
 evidence/
-  v0.7.4-v0.7.5/ … v0.7.23/   per-version evidence folders (logs, CSV/JSON, patches)
+  v0.7.4-v0.7.5/ … v0.7.24/   per-version evidence folders (logs, CSV/JSON, patches)
   fresh-zip-reruns/  rerun logs of the delivered zips (from the 007acc2 knowledge folder)
-  manifests/         MANIFEST_V0722.sha256 (import), MANIFEST_V0723.sha256 (native, ADR-005),
+  manifests/         MANIFEST_V0722.sha256 (import), MANIFEST_V0723/V0724.sha256 (native, ADR-005),
                      historical manifests, PATH_MAPPING.tsv
 verification/        later re-runs and measurements of the imported tree (not part of the import)
 prototypes/          design prototypes outside any research version (merkle_audit_log, witness_lab,
-                     engine_split, writer_os_policy; ADR-002/003)
+                     engine_split, writer_os_policy, witnessed_floor; ADR-002 to ADR-004)
 docs/                audit history, roadmap, threat model, ADR-001 to ADR-005, path mapping
 tools/               verify_provenance.py, run_test_groups.py (+ tests), requirements-ci.lock
 ```
@@ -272,13 +293,14 @@ Summarised in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md). The most important:
 
 - **NR-01 joint rollback.** If the state store, the anchor and the commit witness are restored
   together to an older valid set, the older position is accepted again. No local mechanism here
-  prevents that.
+  prevents that. The v0.7.24 writer notices it through its witnesses, as far as those are honest,
+  reachable and outside the rollback; the lab's run on the same host.
 - **Legacy bypass.** Older research APIs (`StateStore.apply`, older writers) remain importable from
   the research tree and bypass the witness gate. Since v0.7.23 the writer entry point
   `eq3_writer_service` does not reach them, and a build from `research/DISTRIBUTION_V0723.txt`
-  cannot import them; without an OS policy for the writer UID, other code running as that UID
-  still can.
-- **No trusted time.** Expiry checks use the local wall clock.
+  cannot import them. The v0.7.24 writer starts only under an OS policy that refused every tested
+  route of a process with its own UID; without that policy such code still can use them.
+- **No trusted time.** Expiry checks and the witnessed floor use the local wall clock.
 - **Unsigned manifests.** SHA-256 manifests show internal consistency only, not authorship.
 - **No confidentiality.** Store, journals, snapshots and backups are plaintext.
 - **No hardware fault evidence.** Process-crash tests are not power-loss, torn-write or ENOSPC tests.
@@ -299,8 +321,8 @@ the model.
 The audit reports call themselves independent re-audits, but they were produced in the same
 channel; **no external third-party security review has been performed** (it is an open P0 item in
 every round). This repository was assembled from those artefacts with Claude Code; the research
-content up to v0.7.22 was not changed. v0.7.23 was produced in this repository with Claude Code,
-by Coworker Research, and its audit is a self-audit.
+content up to v0.7.22 was not changed. v0.7.23 and v0.7.24 were produced in this repository with
+Claude Code, by Coworker Research, and their audits are self-audits.
 
 ## Citation
 
@@ -327,3 +349,7 @@ unabhängige Prüfung. Seither laufen `anchor_wire` und eine root-Lane in jeder 
 v0.7.23 (2026-12-08) ist die erste Forschungsversion aus diesem Repository: Sie übernimmt den
 Engine-Split (ADR-003, Punkte 1, 2 und 4) in `research/`, 462 Tests in 13 Gruppen. Ihr Audit ist
 eine Selbstprüfung; die externe Prüfung steht aus, und kein P0-Gate ist geschlossen.
+v0.7.24 (2026-12-22) ergänzt die Betriebssystem-Regeln für den Schreiber und den Abgleich mit externen
+Zeugen: Der Schreiber antwortet nur, solange genügend Zeugen genau seinen Verlauf gegenzeichnen. Im
+Labor fällt der gemeinsame Rollback damit auf (740 Tests in 16 Gruppen). Die Zeugen laufen dort aber auf
+demselben Rechner, und die Uhr muss stimmen. Auch hier: Selbstprüfung, kein P0-Gate geschlossen, NO-GO.

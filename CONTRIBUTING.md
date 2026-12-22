@@ -19,11 +19,11 @@ python3.13 -m venv .venv && . .venv/bin/activate
 pip install -r research/REQUIREMENTS_RESEARCH_GATE.txt
 python tools/verify_provenance.py
 python -m unittest -v tools/test_verify_provenance.py
-python tools/run_test_groups.py --expect-total 462
+python tools/run_test_groups.py --expect-total 740
 ```
 
-`tools/run_test_groups.py` defines all test groups (CI uses it). Four separate-UID tests only run
-as root; see `verification/2026-10-27_linux/README.md` for staging a world-readable tree. Keep
+`tools/run_test_groups.py` defines all test groups (CI uses it). The 26 tests that need separate UIDs
+or namespaces only run as root; see `verification/2026-10-27_linux/README.md` for staging a world-readable tree. Keep
 `TMPDIR` at most 73 characters. If you change the research dependency, regenerate
 `tools/requirements-ci.lock` with hashes for every file of each release.
 
@@ -45,7 +45,7 @@ as root; see `verification/2026-10-27_linux/README.md` for staging a world-reada
 
 - [ ] `python tools/verify_provenance.py` passes
 - [ ] `python -m unittest -v tools/test_verify_provenance.py` passes
-- [ ] `python tools/run_test_groups.py --expect-total 462` passes on Linux; skips and root/non-root are stated
+- [ ] `python tools/run_test_groups.py --expect-total 740` passes on Linux; skips and root/non-root are stated
 - [ ] new behaviour has a negative-first test
 - [ ] no imported file changed; docs updated (CHANGELOG, AUDIT_HISTORY if a round is added)
 - [ ] no secrets, personal data or absolute user paths

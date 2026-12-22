@@ -1,0 +1,163 @@
+unmutated copy passes (55 tests)
+unmutated copy passes (50 tests)
+unmutated copy passes (85 tests)
+unmutated copy passes (36 tests)
+unmutated copy passes (46 tests)
+M01 no pending-intent check                                  KILLED   test_candidate_capability_refuses_without_prepared_intent
+M02 intent comparison off                                    KILLED   test_candidate_capability_refuses_a_proposal_other_than_the_prepared_one
+M23 in-transaction intent comparison off                     KILLED   test_candidate_capability_refuses_an_intent_with_any_field_that_does_not_fit
+M03 target digest not compared                               KILLED   test_candidate_capability_refuses_an_intent_with_any_field_that_does_not_fit
+M04 request id not compared                                  KILLED   test_candidate_capability_refuses_an_intent_with_any_field_that_does_not_fit
+M05 post-commit check off                                    KILLED   test_a_concurrent_commit_of_the_same_intent_is_not_a_success
+M19 no re-check inside the write transaction                 KILLED   test_abort_between_intent_check_and_write_is_honoured
+M20 intent base not checked against the anchor position      KILLED   test_capability_checks_the_intent_base_against_the_anchor_position
+M21 adjudicate drops evidence                                KILLED   test_adjudicate_passes_evidence_to_the_anchor
+M22 coordinator mints its own capability                     KILLED   test_engine_internals_are_used_only_inside_the_engine_module
+M06 public apply alias                                       KILLED   1 violation, test_allowlist_is_complete_and_excludes_lab_and_provisioning
+M07 key as public attribute                                  KILLED   test_public_surface_is_the_reviewed_read_only_set
+M08 coordinator skips anchor prepare                         KILLED   test_research_reads_what_the_candidate_wrote_and_back
+M09 coordinator writes around the capability                 KILLED   test_engine_internals_are_used_only_inside_the_engine_module
+M10 capability binding not checked                           KILLED   test_capability_is_bound_to_its_engine_and_anchor
+M11 serve without anchor                                     KILLED   test_serve_holds_without_an_anchor
+M12 handler ignores peer UID                                 KILLED   test_real_separate_uid_client_against_the_candidate_service
+M13 WAL gate boundary                                        KILLED   test_wal_gate_equals_the_research_function
+M14 runtime approval window                                  KILLED   test_runtime_gate_is_the_research_file_with_two_imports_changed
+M15 wire imports the service (cycle)                         KILLED   test_engine_split_v0724
+M16 writer imports state_store                               KILLED   4 violation, test_closure_over_the_full_tree_is_clean_without_baseline
+M18 proposal hash not compared                               KILLED   test_candidate_capability_refuses_an_intent_with_any_field_that_does_not_fit
+M24 built-in _sqlite3 not classified                         KILLED   test_candidate_inventory_reports_built_in_and_the_gate_holds_classified
+M25 coordinator ignores the anchor intent when diagnosing commit KILLED   test_same_target_committed_by_another_proposal_is_a_conflict_not_a_commit
+M26 refused activated socket stays open                      KILLED   test_root_bound_socket_in_a_root_directory_is_accepted_and_nothing_else
+M17 writer core trusts unbound capability                    KILLED   test_capability_is_bound_to_its_engine_and_anchor
+R01 success for another request id                           KILLED   test_set_success_binds_the_request_id
+R02 success for another target                               KILLED   test_set_success_binds_the_target
+R03 success without already_committed                        KILLED   test_set_success_says_committed
+R04 success at version 0                                     KILLED   test_set_success_names_a_committed_version
+R05 boolean version                                          KILLED   test_malformed_holds
+R06 version beyond SQLite                                    KILLED   test_set_success_names_a_committed_version
+R07 open SET success                                         KILLED   test_a_contradictory_success_is_refused
+R08 open STATUS success                                      KILLED   test_a_contradictory_success_is_refused
+R09 STATUS digest format                                     KILLED   test_status_success_fields
+R10 STATUS size unbounded                                    KILLED   test_status_success_fields
+R11 unbound SET HOLD returned                                KILLED   test_an_unbound_set_hold_is_outcome_unknown
+R12 HOLD of another request returned                         KILLED   test_an_unbound_set_hold_is_outcome_unknown
+R13 open HOLD reason                                         KILLED   test_malformed_holds
+R14 HOLD that says committed                                 KILLED   test_malformed_holds
+R15 HOLD metadata unchecked                                  KILLED   test_an_unbound_set_hold_is_outcome_unknown
+R16 pending review without its assessment                    KILLED   test_pending_review_needs_the_pending_assessment
+R17 JSON constants                                           KILLED   test_a_set_reply_that_is_not_strict_json_is_outcome_unknown
+R18 JSON floats                                              KILLED   test_a_set_reply_that_is_not_strict_json_is_outcome_unknown
+R19 duplicate JSON keys                                      KILLED   test_a_set_reply_that_is_not_strict_json_is_outcome_unknown
+R20 JSON encoding guessed                                    KILLED   test_a_set_reply_that_is_not_strict_json_is_outcome_unknown
+R21 recursion error escapes                                  KILLED   test_a_parser_recursion_error_is_a_classified_error
+R22 late last recv accepted                                  KILLED   test_read_exact_past_the_deadline_with_nothing_left_to_read
+R23 late check accepted                                      KILLED   test_a_check_that_ends_past_the_deadline_is_no_success
+R24 reply not checked                                        KILLED   test_an_unbound_set_hold_is_outcome_unknown
+R25 socket timeout not renewed per recv                      KILLED   test_every_recv_may_wait_only_for_the_time_left
+R26 failed SET keeps its error type                          KILLED   test_a_last_recv_past_the_deadline_is_no_success
+W01 quorum bound not strict                                  KILLED   test_bound_predicate_exhaustive
+W02 availability bound dropped                               KILLED   test_bound_predicate_exhaustive
+W03 constructor skips the bound                              KILLED   test_constructor_refuses_unsafe_and_ambiguous_configurations
+W04 duplicate witness names accepted                         KILLED   test_constructor_refuses_unsafe_and_ambiguous_configurations
+W05 log key accepted as witness key                          KILLED   test_constructor_refuses_unsafe_and_ambiguous_configurations
+W06 rollback evidence ignored                                KILLED   test_the_witnessed_core_holds_with_authenticated_evidence
+W07 fork evidence ignored                                    KILLED   test_fork_past_the_witnessed_size
+W08 cosignature not verified                                 KILLED   test_forged_misdirected_and_malformed_cosignatures_do_not_count
+W09 cosignature matched by name only                         KILLED   test_lines_of_other_keys_under_the_witness_name_are_ignored
+W10 freshness lower bound ignored                            KILLED   test_replay_right_after_the_acknowledgement_is_stale
+W11 freshness upper bound ignored                            KILLED   test_freshness_window_is_bound_to_each_request
+W12 evidence without the log signature                       KILLED   test_a_spoofed_larger_409_is_not_evidence
+W13 evidence equal size counted as larger                    KILLED   test_fork_with_the_same_request_id_and_another_value
+W14 fork root not compared                                   KILLED   test_fork_past_the_witnessed_size
+W15 409 at the local size taken as evidence                  KILLED   test_first_contact_lagging_catch_up_and_hints
+W16 catch-up without consistency proof                       KILLED   test_fork_past_the_witnessed_size
+W17 409 body parsed with int()                               KILLED   test_no_answer_of_one_witness_aborts_the_round
+W18 floor accepts a log of another origin                    KILLED   test_constructor_refuses_unsafe_and_ambiguous_configurations
+W19 any log key type accepted                                KILLED   test_constructor_refuses_unsafe_and_ambiguous_configurations
+W20 writer serves without the floor                          KILLED   test_fork_past_the_witnessed_size
+W21 ok replies not bound to the floor                        KILLED   test_a_status_reply_must_name_the_witnessed_head
+W22 STATUS bound by version only                             KILLED   test_a_status_reply_of_the_same_version_but_another_state_is_held
+W23 idempotent success not looked up                         KILLED   test_an_idempotent_success_must_be_in_the_witnessed_log
+W24 commit base not checked                                  KILLED   test_a_commit_on_a_base_ahead_of_the_witnessed_tree_is_flagged
+W25 commit base checked by size only                         KILLED   test_a_commit_on_a_same_size_fork_is_flagged
+W26 states other than MATCH sent to witnesses                KILLED   test_answers_equal_the_candidate_while_witnessed
+W27 floor not bound to the store                             KILLED   test_the_floor_must_belong_to_this_store
+W28 leaf without the target digest                           KILLED   test_every_field_changes_the_root
+W29 no genesis leaf                                          KILLED   test_derived_from_the_engine_in_one_verified_read
+W30 head digest not compared                                 KILLED   test_malformed_histories_and_origins_are_refused
+W31 origin not bound to the store                            KILLED   test_malformed_histories_and_origins_are_refused
+W32 history density not checked                              KILLED   test_malformed_histories_and_origins_are_refused
+W33 commit base may grow by more than one leaf               KILLED   test_a_commit_on_a_base_ahead_of_the_witnessed_tree_is_flagged
+W34 freshness as a maximum age (first design)                KILLED   test_replay_right_after_the_acknowledgement_is_stale
+W35 upper bound from the send time                           KILLED   test_freshness_window_is_bound_to_each_request
+W36 writer releases without the wait                         KILLED   test_replay_right_after_the_acknowledgement_is_stale
+W37 release wait of one skew                                 KILLED   test_a_wall_clock_set_back_a_little_lengthens_the_wait
+W62 release wait on the wall clock only                      KILLED   test_the_release_wait_survives_a_step_of_the_wall_clock
+W63 release wait on the monotonic clock only                 KILLED   test_a_wall_clock_set_back_a_little_lengthens_the_wait
+W64 wall clock set back: waits it out                        KILLED   test_a_wall_clock_set_back_during_the_wait_holds_instead_of_waiting_for_hours
+W65 writer lets the reply out after a clock step             KILLED   test_a_reply_during_a_clock_step_is_held_and_the_next_one_waits_in_full
+W66 evidence of earlier rounds forgotten                     KILLED   test_evidence_that_comes_after_the_round_is_kept
+W67 evidence kept only while the round runs                  KILLED   test_evidence_that_comes_after_the_round_is_kept
+W68 witnesses asked in turn                                  KILLED   test_all_witnesses_are_asked_at_the_same_time
+W69 no grace: every round waits for the slowest              KILLED   test_f_silent_witnesses_cost_the_grace_and_not_the_timeout
+W70 one thread per round                                     KILLED   test_f_silent_witnesses_cost_the_grace_and_not_the_timeout
+W71 round without a time limit                               KILLED   test_f_silent_witnesses_cost_the_grace_and_not_the_timeout
+W72 round limits unchecked                                   KILLED   test_round_limits_are_checked
+W73 inner core asked in a state without a floor round        KILLED   test_no_commit_without_a_floor_round_when_a_review_ends_in_between
+W74 log not compared with the anchor                         KILLED   test_a_commit_that_no_review_has_seen_is_not_shown_to_witnesses
+W75 queue without a limit                                    KILLED   test_a_request_waits_only_so_long_for_the_ones_before_it
+W76 lock not released after a request                        KILLED   test_a_request_waits_only_so_long_for_the_ones_before_it
+W38 release wait not remembered                              KILLED   test_release_needs_a_witnessed_result_and_waits_once_per_checkpoint
+W39 release of a held result                                 KILLED   test_release_needs_a_witnessed_result_and_waits_once_per_checkpoint
+W40 in-memory floor not consulted                            KILLED   test_the_same_process_holds_from_memory
+W41 in-memory floor never raised                             KILLED   test_the_same_process_holds_from_memory
+W42 in-memory floor ignores forks                            KILLED   test_the_same_process_holds_from_memory
+W43 co-located witnesses not counted as faults               KILLED   test_constructor_refuses_unsafe_and_ambiguous_configurations
+W44 HTTP deadline not armed                                  KILLED   test_a_cut_off_status_line_is_reported_as_the_deadline
+W45 max_skew of zero accepted                                KILLED   test_constructor_refuses_unsafe_and_ambiguous_configurations
+W46 lab witness signs after COMMIT                           KILLED   test_a_cosignature_delayed_past_a_newer_round_does_not_count
+W47 decimal converted before the length check                KILLED   test_no_answer_of_one_witness_aborts_the_round
+W48 HTTP sockets not held for the deadline                   KILLED   test_a_cut_off_status_line_is_reported_as_the_deadline
+W49 TLS socket not held                                      KILLED   test_a_dripping_body_over_tls_is_cut_off
+W50 deadline cuts only the connection socket                 KILLED   test_a_dripping_body_is_cut_off_after_the_response_took_the_socket
+W51 late reply accepted when the timer is late               KILLED   test_a_late_reply_is_dropped_when_the_timer_does_not_fire
+W52 HTTP timeout not validated                               KILLED   test_the_timeout_is_a_number_of_seconds
+W53 boolean HTTP timeout accepted                            KILLED   test_the_timeout_is_a_number_of_seconds
+W54 name lookup not bounded                                  KILLED   test_a_hanging_name_lookup_ends_at_the_budget
+W55 hanging lookups pile up                                  KILLED   test_a_hanging_name_lookup_ends_at_the_budget
+W56 full timeout for every address                           KILLED   test_a_silent_first_address_leaves_time_for_the_next
+W57 first address may use the whole budget                   KILLED   test_a_silent_first_address_leaves_time_for_the_next
+W58 errors after the deadline keep their type                KILLED   test_a_cut_off_status_line_is_reported_as_the_deadline
+W59 relay ignored                                            KILLED   test_rollback_hold_with_evidence_fetched_over_http
+W60 relay path not validated                                 KILLED   test_relay_paths
+W61 relay connect without the budget                         KILLED   test_a_relay_that_accepts_nothing_is_cut_off
+V01 serve without the OS policy check                        KILLED   test_serve_checks_the_os_policy_before_anything_else
+V02 serve without a witness floor                            KILLED   test_serve_holds_without_a_witness_floor
+V03 service answers from the unwitnessed core                KILLED   test_a_joint_rollback_is_held_without_a_network
+V04 socket directory not checked                             KILLED   test_root_bound_socket_in_a_root_directory_is_accepted_and_nothing_else
+V05 socket path not compared                                 KILLED   test_socket_must_listen_on_the_configured_path
+V06 root accepted                                            KILLED   test_every_privilege_is_refused_on_its_own
+V07 dumpable start accepted                                  KILLED   test_writer_refuses_to_start_from_a_readable_interpreter
+V08 missing no_new_privs accepted                            KILLED   test_writer_refuses_to_start_without_no_new_privs
+V10 lost witness state replaced                              KILLED   test_the_process_sets_up_state_only_on_request
+V11 witness state not required to be set up                  KILLED   test_a_witness_that_lost_its_state_does_not_start
+V12 witness commit without the directory sync                KILLED   test_commits_sync_the_directory_too
+V13 only known exceptions answered                           KILLED   test_every_exception_of_the_core_is_answered_with_a_hold
+V14 shutdown does not wait for requests                      KILLED   test_server_close_waits_for_the_request_being_served
+V15 start-up files opened without O_NONBLOCK                 KILLED   test_files_checked_at_start_cannot_block_it
+V16 policy file read without a limit                         KILLED   test_policy_files_are_read_up_to_a_limit
+V17 refused descriptor left open                             KILLED   test_descriptor_must_be_an_inherited_socket
+V18 public key directory chain not checked                   KILLED   test_public_key_needs_a_root_controlled_directory_chain
+V19 runtime policy never verified                            KILLED   test_the_result_of_the_runtime_gate_counts
+V20 result of the runtime gate ignored                       KILLED   test_the_result_of_the_runtime_gate_counts
+V21 state directory not checked                              KILLED   test_the_state_directory_must_be_private
+V22 database file not checked                                KILLED   test_the_database_must_be_a_private_file
+V23 key file owner and mode not checked                      KILLED   test_files_of_another_owner_are_refused
+V24 client may be the service UID                            KILLED   test_the_client_must_be_another_unprivileged_user
+V25 socket group not checked                                 KILLED   test_the_socket_group_must_be_given
+V26 group 0 accepted                                         KILLED   test_every_privilege_is_refused_on_its_own
+V27 capabilities accepted                                    KILLED   test_every_privilege_is_refused_on_its_own
+V28 state owner not checked                                  KILLED   test_files_of_another_owner_are_refused
+V29 state opened before the policy check                     KILLED   test_writer_refuses_to_start_from_a_readable_interpreter
+V09 hardening skips the entry check                          KILLED   test_writer_refuses_to_start_from_a_readable_interpreter
+killed by a failing test: 157 of 157; others: none

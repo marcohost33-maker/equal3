@@ -1,11 +1,12 @@
-# Roadmap and release gates (state of v0.7.23)
+# Roadmap and release gates (state of v0.7.24)
 
 Source: [`reports/roadmaps/ROADMAP_V0722.md`](../reports/roadmaps/ROADMAP_V0722.md),
 [`reports/release-gates/RELEASE_GATES_V0722.json`](../reports/release-gates/RELEASE_GATES_V0722.json)
 and the exit criteria G0–G6 of
 [`reports/audits/AUDIT_GESAMT_V0721_2026-10-25.md`](../reports/audits/AUDIT_GESAMT_V0721_2026-10-25.md)
 §9. Translated from German; the originals are authoritative. v0.7.23 (written in English in this
-repository): [`reports/roadmaps/ROADMAP_V0723.md`](../reports/roadmaps/ROADMAP_V0723.md).
+repository): [`reports/roadmaps/ROADMAP_V0723.md`](../reports/roadmaps/ROADMAP_V0723.md); current:
+[`ROADMAP_V0724.md`](../reports/roadmaps/ROADMAP_V0724.md).
 
 The v0.7.22 roadmap ends with: *"Status: NO-GO. Keine Produktion und kein GitHub-Push."*
 ("No production and no GitHub push.") The owner later decided to publish the material as a
@@ -162,11 +163,21 @@ research record; that decision does not change the NO-GO status and does not cre
     - Still open: item 3 (the OS-policy lab above is not part of v0.7.23), an independent
       anchor, and the review outside this channel (the v0.7.23 audit is a self-audit). The gate
       stays open.
+- **P0-2 and P0-3, 2026-12-22: adopted as research v0.7.24**
+  ([README_V0724](../reports/readmes/README_V0724.md), [AUDIT_V0724](../reports/audits/AUDIT_V0724.md)).
+  - One writer process now has the engine split, the OS policy and the witnessed floor. It has no
+    network and reaches its witnesses through one relay each.
+  - In the lab a joint rollback of store, anchor and keys is held; v0.7.23 serves it.
+  - 16 groups, 740/740 as root without skips; 157 of 157 mutants killed; the shipped units run under
+    systemd in CI.
+  - Still open: witnesses operated by others, an independent anchor, a recovery procedure, an operated
+    deployment, the review outside this channel. Both gates stay open.
 - P0-5 and P0-6 are unchanged and open.
 
 ## Release gates (RELEASE_GATES_V0722.json)
 
-v0.7.23 keeps every open gate below: [`RELEASE_GATES_V0723.json`](../reports/release-gates/RELEASE_GATES_V0723.json)
+v0.7.24 keeps every open gate below: [`RELEASE_GATES_V0724.json`](../reports/release-gates/RELEASE_GATES_V0724.json).
+So did v0.7.23: [`RELEASE_GATES_V0723.json`](../reports/release-gates/RELEASE_GATES_V0723.json)
 (462 tests in 13 groups, the writer entry closure clean, `legacy_bypass_elimination` open with a note).
 
 | Field | Value |

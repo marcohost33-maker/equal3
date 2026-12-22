@@ -1,0 +1,17 @@
+witness        ok           ran=29   skipped=0   failures=0   errors=0   leftover=0       1.26s
+equal          ok           ran=57   skipped=0   failures=0   errors=0   leftover=0       3.07s
+store          ok           ran=96   skipped=0   failures=0   errors=0   leftover=0       5.73s
+runtime        ok           ran=21   skipped=0   failures=0   errors=0   leftover=0       0.31s
+writer         ok           ran=21   skipped=0   failures=0   errors=0   leftover=0       0.91s
+coordinator    ok           ran=23   skipped=0   failures=0   errors=0   leftover=0       0.71s
+attester       ok           ran=24   skipped=0   failures=0   errors=0   leftover=0       1.06s
+policy         ok           ran=14   skipped=0   failures=0   errors=0   leftover=0       0.46s
+rotation       ok           ran=28   skipped=0   failures=0   errors=0   leftover=0       0.96s
+epoch_witness  ok           ran=26   skipped=0   failures=0   errors=0   leftover=0       1.36s
+anchor_base    ok           ran=63   skipped=0   failures=0   errors=0   leftover=0       1.51s
+anchor_wire    ok           ran=28   skipped=0   failures=0   errors=0   leftover=0      10.20s
+engine_split   ok           ran=32   skipped=0   failures=0   errors=0   leftover=0       2.77s
+engine_split_v0724 ok           ran=113  skipped=0   failures=0   errors=0   leftover=0      21.40s
+witnessed_floor ok           ran=146  skipped=0   failures=0   errors=0   leftover=0      45.29s
+writer_os_policy ok           ran=19   skipped=0   failures=0   errors=0   leftover=0      30.60s
+TEST GROUPS OK: 16 groups, 740 tests run, 0 skipped (euid 0)

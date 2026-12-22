@@ -266,7 +266,13 @@ class GroupDefinitionTests(unittest.TestCase):
     def test_every_research_test_module_is_in_a_group(self):
         grouped = {m for _, ms, _ in rtg.GROUPS for m in ms}
         present = {p.stem for p in (REPO / 'research').glob('test_*.py')}
-        self.assertEqual(present - grouped, set())
+        self.assertEqual(present - grouped, set(rtg.OWN_CI_STEP))
+
+    def test_a_module_outside_the_groups_has_its_own_ci_step(self):
+        ci = (Path(rtg.__file__).resolve().parents[1] / '.github' / 'workflows' / 'ci.yml').read_text(encoding='utf-8')
+        commands = '\n'.join(line for line in ci.splitlines() if not line.lstrip().startswith('#'))
+        for module in rtg.OWN_CI_STEP:
+            self.assertRegex(commands, r'(?m)^ +%s > "\$log"' % module)
 
     def test_reported_total(self):
         self.assertEqual(sum(n for _, _, n in rtg.GROUPS), rtg.REPORTED_TOTAL)

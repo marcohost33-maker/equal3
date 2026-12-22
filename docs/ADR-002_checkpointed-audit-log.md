@@ -2,6 +2,8 @@
 
 - Status: **proposed** (2026-10-27). Not implemented in any research version. Implementation belongs
   in a research round (v0.7.23 or later) with its own manifest, evidence and audit (CONTRIBUTING rule 1).
+  **2026-12-22:** v0.7.24 adopts the log format (tree, checkpoints, consistency proofs) for the witnessed
+  floor. The O(n) verification this ADR is about is **not** replaced; the ADR stays proposed.
 - Addresses: roadmap P1, finding NR-07 ("HMAC/audit chains are O(n): DoS/scaling risk at 10k/100k").
   Prepares P0-3 (signed checkpoints, inclusion/consistency proofs, independent witness).
 - Evidence: [verification/2026-10-27_history-scaling](../verification/2026-10-27_history-scaling/README.md),

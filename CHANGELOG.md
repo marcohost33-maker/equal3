@@ -3,6 +3,37 @@
 All research versions keep the release decision **NO-GO**. Version history of the research itself:
 [docs/AUDIT_HISTORY.md](docs/AUDIT_HISTORY.md) and the lineage table in the [README](README.md).
 
+## [0.7.24-research] — 2026-12-22 — OS policy and witnessed floor adopted (NO-GO)
+
+### Added
+- Research v0.7.24: the writer `writer_service_v0724` with the engine split, the OS policy (ADR-003
+  item 3) and the witnessed floor (ADR-004) in one process; systemd units for the writer and one relay
+  per witness; `DISTRIBUTION_V0724.txt` (16 files); three test groups (278 tests); 157 mutants; a lab that
+  runs the shipped units under systemd.
+- Reports `README_V0724`, `AUDIT_V0724` (self-audit), `ROADMAP_V0724`, `RELEASE_GATES_V0724.json` (NO_GO;
+  every P0 gate open); evidence in `evidence/v0.7.24/`; `MANIFEST_V0724.sha256`, pinned in
+  `tools/verify_provenance.py`.
+
+### Fixed (prototypes and v0.7.24, recheck of 2026-12-22)
+- Witnessed floor: the release wait needs the wall and the monotonic clock (`CLOCK_STEP_HOLD`); witnesses are
+  asked in parallel, with a limit for the round; evidence of a fork is kept until the restart; a log
+  whose head is not the anchor's position is held (`UNANCHORED_LOG_HOLD`); requests that wait too long get
+  `BUSY_HOLD`; a failed floor round no longer reaches the core.
+- Lab witness: a missing or foreign database is refused instead of starting empty; `--init` creates one;
+  `synchronous=EXTRA`.
+- Service: start-up files are opened without blocking, with size limits; an unexpected error is answered
+  with a HOLD; the client's default timeout is 30 s; only the same request id settles `OutcomeUnknown`.
+- Relay units: one user per instance; enabling a relay makes the writer pull it in.
+- Tests: refusals of every start-up check, the full directive list of each unit, a positive control of
+  the start-up race. Evidence: `verification/2026-12-22_critical-recheck/`.
+
+### Changed
+- CI: 16 groups, 740 tests in all three lanes, 26 root-only skip ids in the non-root lane; the writer
+  closure of v0.7.24; the shipped units under systemd, also with Yama 0; a job for the 157 mutants.
+
+### Not changed
+- No file of v0.7.22 or v0.7.23 (checked). Release gates: all open.
+
 ## [0.7.23-research] — 2026-12-08 — first native research version (NO-GO)
 
 ### Added
