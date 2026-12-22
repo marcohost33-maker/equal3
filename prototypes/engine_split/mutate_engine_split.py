@@ -80,9 +80,9 @@ def tests(directory, commands):
     code, failed = 0, set()
     for args in commands:
         try:
-            r = subprocess.run([sys.executable, '-B', '-m', 'unittest', *args], cwd=directory,
+            r = subprocess.run([sys.executable, '-B', '-m', 'unittest', '--failfast', *args], cwd=directory,
                                capture_output=True, text=True, timeout=limit)
-        except subprocess.TimeoutExpired:      # a read without a budget never returns (R25)
+        except subprocess.TimeoutExpired:      # not judged by the tests, so not killed
             return 124, sorted(failed | {'(no end within %d s)' % limit})
         code = code or r.returncode
         failed |= {l.split('(')[0].replace('FAIL: ', '').replace('ERROR: ', '').strip()
@@ -108,15 +108,17 @@ def judge(mutant):
         f = t / 'prototypes/engine_split' / fname
         src = f.read_text()
         assert src.count(old) == 1, (name, src.count(old))
-        f.write_text(src.replace(old, new))
+        mutated = src.replace(old, new)
+        compile(mutated, fname, 'exec')     # a syntax error would be 'killed' by every test
+        f.write_text(mutated)
         code, failed = tests(t, commands)
-    return {'mutant': name, 'killed': code != 0, 'failing_tests': failed}
+    return {'mutant': name, 'killed': code not in (0, 124), 'failing_tests': failed}
 
 
 with ThreadPoolExecutor(max_workers=max(1, min(8, os.cpu_count() or 1))) as pool:
     results = list(pool.map(judge, MUTANTS))
 for r in results:
-    print('%-48s %s %s' % (r['mutant'], 'KILLED ' if r['killed'] else 'SURVIVED', ', '.join(r['failing_tests'])[:150]))
+    print('%-48s %s %s' % (r['mutant'], 'KILLED  ' if r['killed'] else 'SURVIVED' if not r['failing_tests'] else 'STOPPED ', ', '.join(r['failing_tests'])[:150]))
 out = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 if out:
     out.write_text(json.dumps({'python': sys.version.split()[0], 'equivalent': sorted(EQUIVALENT),

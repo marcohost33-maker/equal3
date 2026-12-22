@@ -82,6 +82,13 @@ reaches the same state.
 `systemd-socket-proxyd`. In the CI root lane the same client also runs from the rendered
 `eq3-writer.service` itself, against the rendered relay units.
 
+## Recheck of 2026-12-22
+
+- All instances of `eq3-witness@.service` had one dynamic UID, because systemd derives it from the template
+  name. One compromised relay could attach to the others. Each instance now has `User=eq3-witness-%i`.
+- Enabling a relay socket now makes the writer unit pull it in.
+- The writer of research v0.7.24 runs from these unit files in `research/test_systemd_units_v0724.py`.
+
 ## Limits (what the lab does not show)
 
 - **Signals:** a same-UID process can still signal the writer: stop it, kill it, and so force
@@ -89,6 +96,9 @@ reaches the same state.
   tests (`signal_zero`).
 - **Setuid programs on the host:** a same-UID process has no no_new_privs of its own. The policy
   assumes that no setuid/setcap program reachable by the service UID is exploitable.
+- **Resource limits** (`prlimit(2)`) and scheduling of the writer are open to its own UID as well, because
+  the kernel checks only the UIDs there. A file size limit of 0 makes every SET fail (availability;
+  measured in research v0.7.24, probe `prlimit_set`).
 - **Root and the kernel** are outside the model; so is code that runs **inside** the writer
   process (it has the key in memory); no_new_privs only stops it from gaining more privilege.
 - One host, one kernel per run; the namespace backend reproduces the steps of systemd that matter

@@ -6,12 +6,16 @@ WitnessedWriterCore has the dispatch() of eq3_anchored_writer.AnchoredWriterCore
    (MATCH) is the commit log derived from one authenticated read and sent to the witnesses. Any
    floor result other than WITNESSED is answered with a HOLD before the inner core runs.
    States that are not MATCH (pending review, divergence, rollback against the local anchor) are
-   never sent to witnesses; the inner core answers them with its own HOLD.
+   never sent to witnesses and answered with that HOLD here. The inner core is not asked: it would
+   diagnose again, and could then commit without a floor round if a review ended in between.
+   The log is compared with the anchor once more before it is sent, so a commit of another writer
+   instance between the two reads is not shown to witnesses before its review.
 2. An ok reply leaves only if it is covered by the checkpoint witnessed in the same call: a
    STATUS reply must name the witnessed head, an idempotent SET success must name a commit that is
    in the witnessed log. Otherwise the reply becomes UNWITNESSED_REPLY_HOLD. A covered reply then
    passes WitnessFloor.release(): the first reply naming a newly witnessed checkpoint waits until
-   recorded cosignatures of older checkpoints are stale (the floor's release wait).
+   recorded cosignatures of older checkpoints are stale (the floor's release wait). If the wall
+   clock goes back meanwhile, the reply is CLOCK_STEP_HOLD.
 3. A SET that committed (EXTERNAL_REVIEW_REQUIRED) must extend exactly the witnessed tree by
    one leaf; if the store changed between the floor round and the commit, the reply says
    UNWITNESSED_BASE_HOLD. That is a flag for the reviewer only: CoordinatedStore.adjudicate() does
@@ -20,6 +24,9 @@ WitnessedWriterCore has the dispatch() of eq3_anchored_writer.AnchoredWriterCore
 So no success and no state leaves the writer unless a quorum of witnesses holds exactly the
 checkpoint that contains it. Joint local rollback of store, anchor and local witness (NR-01) is
 answered with WITNESSED_ROLLBACK_HOLD (evidence available) or UNWITNESSED_HOLD (evidence withheld).
+
+Requests are served one at a time. One that waited longer than QUEUE_BUDGET is answered with
+BUSY_HOLD and has changed nothing, so abandoned requests cannot block the others for long.
 
 Not shown: the floor check is not inside the SQLite write transaction. A swap of the database
 files during the floor round can still produce an unacknowledged commit on an unwitnessed base;
@@ -35,7 +42,9 @@ from eq3_commit_log import CommitLog
 from eq3_coordinator import CoordinatedStore
 from eq3_engine import StateEngine
 from eq3_wire import SET, STATUS, WriterError
-from eq3_witness_floor import WITNESSED, FloorResult, WitnessFloor
+from eq3_witness_floor import WITNESSED, ClockStepped, FloorResult, WitnessFloor
+
+QUEUE_BUDGET = 10       # seconds a request may wait for the requests before it
 
 
 class WitnessedWriterCore:
@@ -51,6 +60,7 @@ class WitnessedWriterCore:
         self._floor = floor
         self._lock = threading.RLock()
         self.last_floor: FloorResult | None = None
+        self._anchored = self._diagnosis.diagnose().anchored_version    # for BUSY_HOLD only
 
     @staticmethod
     def _held(code, assessment, rid, floor=None):
@@ -62,32 +72,45 @@ class WitnessedWriterCore:
         return reply
 
     def dispatch(self, op, rid, body):
-        with self._lock:
-            if op not in (STATUS, SET):
-                return self._core.dispatch(op, rid, body)
-            assessment = self._diagnosis.diagnose()
-            log = floor = None
-            if assessment.code == 'MATCH':
-                try:
-                    log = CommitLog.from_engine(self.engine, self._floor.origin)
-                except Exception:
-                    return self._held('INVALID_DB_HOLD', assessment, rid)
-                floor = self.last_floor = self._floor.witness(log)
-                if floor.code != WITNESSED:
-                    return self._held(floor.code, assessment, rid, floor)
-            reply = self._core.dispatch(op, rid, body)
-            if reply.get('ok') is True and not self._covered(log, op, rid, reply):
-                return self._held('UNWITNESSED_REPLY_HOLD', assessment, rid, floor)
-            if reply.get('error') == 'EXTERNAL_REVIEW_REQUIRED' and not self._based_on_floor(log, rid):
-                return self._held('UNWITNESSED_BASE_HOLD', assessment, rid, floor)
-            if reply.get('ok') is True:
+        if not self._lock.acquire(timeout=QUEUE_BUDGET):
+            return {'ok': False, 'error': 'HOLD', 'assessment': 'BUSY_HOLD', 'anchored_version': self._anchored,
+                    **({'request_id': rid.hex()} if op == SET and type(rid) is bytes else {})}
+        try:
+            return self._dispatch(op, rid, body)
+        finally:
+            self._lock.release()
+
+    def _dispatch(self, op, rid, body):
+        if op not in (STATUS, SET):
+            return self._core.dispatch(op, rid, body)
+        assessment = self._diagnosis.diagnose()
+        self._anchored = assessment.anchored_version
+        if assessment.code != 'MATCH':
+            return self._held(assessment.code, assessment, rid if op == SET else None)
+        try:
+            log = CommitLog.from_engine(self.engine, self._floor.origin)
+        except Exception:
+            return self._held('INVALID_DB_HOLD', assessment, rid)
+        anchored = self._diagnosis.anchor.status().committed
+        if (log.head_version, log.head_digest.hex()) != (anchored.version, anchored.digest):
+            return self._held('UNANCHORED_LOG_HOLD', assessment, rid)
+        floor = self.last_floor = self._floor.witness(log)
+        if floor.code != WITNESSED:
+            return self._held(floor.code, assessment, rid, floor)
+        reply = self._core.dispatch(op, rid, body)
+        if reply.get('ok') is True and not self._covered(log, op, rid, reply):
+            return self._held('UNWITNESSED_REPLY_HOLD', assessment, rid, floor)
+        if reply.get('error') == 'EXTERNAL_REVIEW_REQUIRED' and not self._based_on_floor(log, rid):
+            return self._held('UNWITNESSED_BASE_HOLD', assessment, rid, floor)
+        if reply.get('ok') is True:
+            try:
                 self._floor.release(floor)
-            return reply
+            except ClockStepped:
+                return self._held('CLOCK_STEP_HOLD', assessment, rid, floor)
+        return reply
 
     @staticmethod
     def _covered(log, op, rid, reply) -> bool:
-        if log is None:
-            return False
         if op == STATUS:
             return reply.get('version') == log.head_version and reply.get('digest') == log.head_digest.hex()
         committed = log.receipt(rid)
@@ -96,8 +119,6 @@ class WitnessedWriterCore:
 
     def _based_on_floor(self, log, rid) -> bool:
         """The new commit is rid's and its history extends exactly the witnessed tree."""
-        if log is None:
-            return False
         try:
             grown = CommitLog.from_engine(self.engine, self._floor.origin)
         except Exception:

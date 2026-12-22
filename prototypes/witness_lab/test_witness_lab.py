@@ -7,6 +7,7 @@ import base64
 import hashlib
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,7 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+from contextlib import closing
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -21,7 +23,7 @@ sys.path.insert(0, str(HERE))
 import note as n  # noqa: E402
 import lab_log  # noqa: E402
 from lab_log import ClientState, LabLog, RollbackDetected, accept_checkpoint  # noqa: E402
-from witness import Witness, build_request  # noqa: E402
+from witness import Witness, WitnessStateError, build_request  # noqa: E402
 
 ORIGIN = 'lab.equal3.example/anchor'
 SPEC_VKEY = 'example.com/foo+530d903a+AekyeRrm56hApGFkyQR4ZCbV54Id2LKaANYcrnKv3U2k'
@@ -53,7 +55,7 @@ class TempDirTest(unittest.TestCase):
     def witness(self, name, log, db=None):
         signer = n.Signer(name, n.TYPE_COSIGNATURE_V1)
         return Witness(db or self.dir / (name.replace('/', '_') + '.sqlite'), signer,
-                       {log.origin: [log.signer.verifier]}, clock=Clock())
+                       {log.origin: [log.signer.verifier]}, clock=Clock(), create=True)
 
 
 class NoteFormat(unittest.TestCase):
@@ -202,7 +204,7 @@ class WitnessProtocol(TempDirTest):
         for count, expected in ((n.MAX_SIGNATURES, 400), (n.MAX_SIGNATURES - 1, 200)):
             keys = [s.verifier for s in signers[:count]]
             w = Witness(self.dir / ('w%d.sqlite' % count), n.Signer('witness.example/b', n.TYPE_COSIGNATURE_V1),
-                        {ORIGIN: keys}, clock=Clock())
+                        {ORIGIN: keys}, clock=Clock(), create=True)
             note = n.sign_checkpoint(self.log.checkpoint(), signers[:count])
             status, body = w.add_checkpoint(build_request(0, [], note))
             self.assertEqual(status, expected, (count, body))
@@ -248,6 +250,31 @@ class WitnessProtocol(TempDirTest):
         again = Witness(self.w.db_path, self.w.signer, {ORIGIN: [self.log.signer.verifier]})
         self.assertEqual(again.latest(ORIGIN)[0], 6)
         self.assertEqual(again.add_checkpoint(self.log.request_for(0)), (409, '6\n'))
+
+    def test_a_witness_that_lost_its_state_does_not_start(self):
+        """Started on an empty state it would cosign size 4 after it cosigned size 6."""
+        self.log.append(*events(b'e', 0, 4))
+        old = self.log.snapshot()
+        self.log.append(*events(b'e', 4, 2))
+        self.assertEqual(self.add(0)[0], 200)
+        keys = {ORIGIN: [self.log.signer.verifier]}
+        os.unlink(self.w.db_path)
+        with self.assertRaises(sqlite3.OperationalError):             # lost while it runs
+            self.w.add_checkpoint(old.request_for(0))
+        self.assertFalse(os.path.exists(self.w.db_path))              # and nothing took its place
+        with self.assertRaises(WitnessStateError):                    # lost before a restart
+            Witness(self.w.db_path, self.w.signer, keys)
+        Path(self.w.db_path).touch()                                  # truncated to nothing
+        with self.assertRaises(WitnessStateError):
+            Witness(self.w.db_path, self.w.signer, keys)
+        # positive control: setting up a new state is possible, but only on request
+        self.assertEqual(Witness(self.w.db_path, self.w.signer, keys, create=True).add_checkpoint(
+            old.request_for(0))[0], 200)
+
+    def test_commits_sync_the_directory_too(self):
+        with closing(self.w._connect()) as db:
+            self.assertEqual(db.execute('PRAGMA synchronous').fetchone()[0], 3)       # EXTRA
+            self.assertEqual(db.execute('PRAGMA journal_mode').fetchone()[0], 'delete')
 
     def test_concurrent_requests_cannot_roll_back(self):
         # c2sp tlog-witness: checking the old size and persisting must be atomic.
@@ -296,7 +323,7 @@ class WitnessProtocol(TempDirTest):
                         paused.set()          # the slow request is between its check and its signature
                         go.wait(10)
                     return now[0]
-                w = Witness(db, self.w.signer, {ORIGIN: [self.log.signer.verifier]}, clock=clock)
+                w = Witness(db, self.w.signer, {ORIGIN: [self.log.signer.verifier]}, clock=clock, create=True)
                 if path == 'checkpoint':
                     self.assertEqual(w.add_checkpoint(small.request_for(0))[0], 200)
                     slow_call = lambda: w.cosigned_latest(ORIGIN)
@@ -587,7 +614,7 @@ class HttpWitnessProcess(TempDirTest):
         os.chmod(key, 0o600)
         proc = subprocess.Popen([sys.executable, str(HERE / 'http_witness.py'), '--db', str(self.dir / 'h.sqlite'),
                                  '--name', 'http.example/w', '--witness-key-file', str(key),
-                                 '--log-vkey', log.signer.verifier.vkey()],
+                                 '--init', '--log-vkey', log.signer.verifier.vkey()],
                                 stdout=subprocess.PIPE, text=True, cwd=str(HERE))
         try:
             first = proc.stdout.readline().split()
@@ -617,6 +644,21 @@ class HttpWitnessProcess(TempDirTest):
             proc.terminate()
             proc.wait(timeout=10)
             proc.stdout.close()
+
+    def test_the_process_sets_up_state_only_on_request(self):
+        key = self.dir / 'w.key'
+        key.write_bytes(b'\x07' * 32)
+        db = self.dir / 'h.sqlite'
+        base = [sys.executable, str(HERE / 'http_witness.py'), '--db', str(db), '--name', 'http.example/w',
+                '--witness-key-file', str(key), '--log-vkey', LabLog(ORIGIN).signer.verifier.vkey()]
+        gone = subprocess.run(base, capture_output=True, text=True, cwd=str(HERE), timeout=30)
+        self.assertNotEqual(gone.returncode, 0)
+        self.assertIn('WitnessStateError', gone.stderr)
+        self.assertFalse(db.exists())
+        db.write_bytes(b'')
+        again = subprocess.run([*base, '--init'], capture_output=True, text=True, cwd=str(HERE), timeout=30)
+        self.assertEqual(again.returncode, 2, again.stderr)
+        self.assertEqual(db.read_bytes(), b'')
 
 
 class RecordingWitness:

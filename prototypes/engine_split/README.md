@@ -48,11 +48,11 @@ Measured on 2026-11-26 (Linux, Python 3.13.18, SQLite 3.53.1; as root and as UID
 ## Tests
 
 ```sh
-python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_engine_split.py   # 38 tests (3 root-only)
+python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_engine_split.py   # 43 tests (4 root-only)
 python prototypes/engine_split/mutate_engine_split.py                                             # 52 hand mutants (26 of the wire client)
 python prototypes/engine_split/bench_engine_split.py                                              # cost per SET, exploratory
 python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_wire_budget.py    # 31 tests (1 Linux-only), RPC budgets
-python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_wire_receipt.py   # 24 tests, reply validation
+python -B -W error::ResourceWarning -m unittest -v prototypes/engine_split/test_wire_receipt.py   # 27 tests, reply validation
 ```
 
 - **Wire budgets** (`test_wire_budget.py`, EQ3-RPC-01; imports only `eq3_wire`, so it also runs

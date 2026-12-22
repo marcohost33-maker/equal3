@@ -1,0 +1,8 @@
+$ before
+size 6: 200
+size 4 after the restart: 200
+rc=1
+$ after the fix
+size 6: 200
+restart without the state refused: WitnessStateError
+rc=0

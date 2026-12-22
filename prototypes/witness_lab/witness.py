@@ -35,13 +35,24 @@ EMPTY_ROOT = merkle_log.mth([])
 Response = Tuple[int, str]
 
 
+class WitnessStateError(RuntimeError):
+    """The witness has no state to remember; starting anyway would make it confirm rolled-back logs."""
+
+
 class Witness:
     def __init__(self, db_path, signer: n.Signer, trusted_logs: Dict[str, Iterable[n.Verifier]],
-                 clock: Callable[[], int] = lambda: int(time.time())):
+                 clock: Callable[[], int] = lambda: int(time.time()), *, create: bool = False):
+        """The state must exist unless create=True. A witness that starts with an empty state has
+        forgotten every size it cosigned and confirms a rolled-back log: it counts as faulty."""
         if signer.sig_type != n.TYPE_COSIGNATURE_V1:
             raise ValueError('a witness signs with Ed25519 checkpoint cosignatures (type 0x04)')
-        self.db_path, self.signer, self.clock = str(db_path), signer, clock
+        self.db_path, self.signer, self.clock = str(Path(db_path).absolute()), signer, clock
         self.trusted = {origin: list(keys) for origin, keys in trusted_logs.items()}
+        if not create:
+            self._require_state()
+            return
+        with closing(sqlite3.connect(self.db_path, timeout=10)):
+            pass                                    # creates the file; _connect() never does
         with closing(self._connect()) as db:
             db.execute('CREATE TABLE IF NOT EXISTS latest (origin TEXT PRIMARY KEY, size INTEGER NOT NULL, '
                        'root BLOB NOT NULL, note BLOB NOT NULL)')
@@ -49,10 +60,26 @@ class Witness:
                        'status INTEGER NOT NULL, reason TEXT NOT NULL, request BLOB NOT NULL)')
             db.commit()
 
+    def _require_state(self):
+        try:
+            with closing(self._connect()) as db:
+                names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        except sqlite3.Error as exc:
+            raise WitnessStateError('witness state %s cannot be read (%s)' % (self.db_path, exc)) from exc
+        if not {'latest', 'evidence'} <= names:
+            raise WitnessStateError('witness state %s is empty; it was never set up or it was lost' % self.db_path)
+
     def _connect(self):
-        db = sqlite3.connect(self.db_path, timeout=10, isolation_level=None)
-        db.execute('PRAGMA journal_mode=DELETE')
-        db.execute('PRAGMA synchronous=FULL')
+        # mode=rw: a state file that vanished is an error, never a new empty state
+        db = sqlite3.connect(Path(self.db_path).as_uri() + '?mode=rw', uri=True, timeout=10, isolation_level=None)
+        try:
+            db.execute('PRAGMA journal_mode=DELETE')
+            # EXTRA also syncs the directory after the journal is deleted. With FULL a power loss can
+            # bring the journal back and undo the commit of a size this witness already cosigned.
+            db.execute('PRAGMA synchronous=EXTRA')
+        except BaseException:
+            db.close()
+            raise
         return db
 
     def latest(self, origin: str):

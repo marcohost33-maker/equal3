@@ -21,6 +21,7 @@ The first four classes need only eq3_wire. Keys are synthetic. Release: NO-GO.
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import os
 from pathlib import Path
@@ -230,12 +231,14 @@ class Clock:
 class TimedSocket:
     """Serves one frame; the clock advances by delays[i] during the i-th recv."""
 
+    armed, seen = None, ()       # the socket timeout now, and at each recv
+
     def __init__(self, clock, payload, delays):
         body = encode(payload)
         self.clock, self.data, self.delays = clock, struct.pack('>I', len(body)) + body, list(delays)
 
     def settimeout(self, value):
-        pass
+        self.armed = value
 
     def connect(self, address):
         pass
@@ -247,6 +250,7 @@ class TimedSocket:
         pass
 
     def recv(self, count):
+        self.seen = (*self.seen, self.armed)
         self.clock.now += self.delays.pop(0) if self.delays else 0.0
         part, self.data = self.data[:count], self.data[count:]
         return part
@@ -275,6 +279,22 @@ class Budget(unittest.TestCase):
     def test_a_last_recv_within_the_deadline_is_returned(self):
         clock = Clock()
         self.assertEqual(self.ask(clock, TimedSocket(clock, SET_OK, [0.5, 0.25]), wire.SET), SET_OK)
+
+    def test_every_recv_may_wait_only_for_the_time_left(self):
+        # one recv for the length, one for the body; the send already used nothing on this clock
+        clock = Clock()
+        sock = TimedSocket(clock, STATUS_OK, [0.75, 0.125])
+        self.assertEqual(self.ask(clock, sock, wire.STATUS), STATUS_OK)
+        self.assertEqual(sock.seen, (1.0, 0.25))
+
+    def test_the_default_timeout_outlasts_a_witnessed_writer(self):
+        # queue, floor round and release wait with max_skew = 2 come before the reply; 5 s did not
+        default = inspect.signature(wire.client_request).parameters['timeout'].default
+        self.assertGreaterEqual(default, 10 + 3 + 5)
+
+    def test_an_unknown_outcome_does_not_send_the_caller_to_status(self):
+        # the SET may still wait in the writer: an old version in STATUS is no proof that it is lost
+        self.assertNotIn('STATUS', str(wire.OutcomeUnknown(RID)))
 
     def test_a_check_that_ends_past_the_deadline_is_no_success(self):
         clock, real = Clock(), json.loads

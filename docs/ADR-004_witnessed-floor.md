@@ -4,6 +4,10 @@
   [`prototypes/witnessed_floor`](../prototypes/witnessed_floor/README.md), on top of the ADR-003
   candidate. It is not part of any research version; adopting it needs a research round with its own
   manifest, evidence and audit (CONTRIBUTING rule 1). Release decision: **NO-GO**.
+  **2026-12-22:** **adopted as research v0.7.24** ([AUDIT_V0724](../reports/audits/AUDIT_V0724.md),
+  self-audit), with lab witnesses. The recheck of that day changed the floor: the release wait needs both
+  the wall and the monotonic clock, witnesses are asked in parallel, signed evidence of a fork is kept
+  until the restart, and a log whose head is not the anchor's position is never sent out.
 - Addresses: roadmap **P0-3**, the integration step of ADR-002 item 4, finding **NR-01**, and release
   gate `independent_monotone_witness` (not closed: the gate needs operated, independent witnesses).
 

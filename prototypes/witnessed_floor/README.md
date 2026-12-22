@@ -89,8 +89,8 @@ one lagging witness would reach q.
 | `eq3_witness_floor.py` | `WitnessFloor` (client of tlog-witness), `quorum_is_safe`, `HttpTransport` |
 | `eq3_witnessed_writer.py` | `WitnessedWriterCore`: floor gate, reply and base binding |
 | `floor_lab.py` | test doubles: in-process transport with the routes of `http_witness.py`, an adversarial network (block, record and replay, hooks), a settable clock whose `sleep()` advances it; never in the writer path |
-| `test_witnessed_floor.py` | 72 tests, below |
-| `mutate_witnessed_floor.py` | 61 hand mutants (five of them in the lab witness and note parser the tests use); the unmutated copy must pass first |
+| `test_witnessed_floor.py` | 86 tests, below |
+| `mutate_witnessed_floor.py` | 76 hand mutants (five of them in the lab witness and note parser the tests use); the unmutated copy must pass first |
 | `bench_witnessed_floor.py` | exploratory cost per STATUS and per SET cycle |
 
 `prototypes/engine_split/eq3_engine.py` gained one read-only method, `verified_history()`; the
@@ -99,8 +99,8 @@ candidate's tests pin it in the reviewed public surface (33 tests, 25 of 25 muta
 ## Tests
 
 ```sh
-python -B -W error::ResourceWarning -m unittest -v prototypes/witnessed_floor/test_witnessed_floor.py   # 72 tests
-python prototypes/witnessed_floor/mutate_witnessed_floor.py                                             # 61 hand mutants
+python -B -W error::ResourceWarning -m unittest -v prototypes/witnessed_floor/test_witnessed_floor.py   # 86 tests
+python prototypes/witnessed_floor/mutate_witnessed_floor.py                                             # 76 hand mutants
 python prototypes/witnessed_floor/bench_witnessed_floor.py                                              # exploratory
 ```
 
@@ -199,7 +199,7 @@ python prototypes/witnessed_floor/bench_witnessed_floor.py                      
 The lab checks every reply of every core with the client's own `check_reply`, so the floor cannot
 send a form that the client refuses.
 
-**Mutation run: 61 of 61 killed**:
+**Mutation run: 76 of 76 killed** (61 up to 2026-12-22, W62 to W76 from the recheck of that day):
 - quorum bound, duplicates, co-located witnesses;
 - evidence rules, cosignature verification and key-ID matching;
 - the request-bound freshness window, including the first design's maximum age (W34);
@@ -236,6 +236,20 @@ requests per witness when it lags or disagrees).
 checkpoint waits for the witness round plus the release wait, 2 · `max_skew` + 1 s = 5 s with the
 default skew. With the default timeout such a SET ends as `OutcomeUnknown`, although it committed.
 The client's timeout must exceed the release wait plus the worst witness round.
+
+## Recheck of 2026-12-22
+
+Two read-only passes of the same channel against the merged state of this prototype; details, scripts and
+logs in [verification/2026-12-22_critical-recheck](../../verification/2026-12-22_critical-recheck/README.md).
+
+- The release wait counted wall-clock time only. A clock stepping forward ended it early. Now the wall and
+  the monotonic clock must both show it; a step back is `CLOCK_STEP_HOLD`.
+- Witnesses are asked in parallel, one worker each. The round ends `grace` seconds after the quorum, at
+  the latest after `round_timeout`. A silent witness no longer delays every client.
+- Signed evidence of a larger log or a fork is kept until the restart, with a note in the reply.
+- A log whose head is not the anchor's position is held and not sent to the witnesses
+  (`UNANCHORED_LOG_HOLD`). A failed round is answered without asking the core. A request that waits
+  longer than `QUEUE_BUDGET` gets `BUSY_HOLD`.
 
 ## Not shown (scope)
 

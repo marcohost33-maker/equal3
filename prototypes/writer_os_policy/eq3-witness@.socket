@@ -13,6 +13,7 @@
 
 [Unit]
 Description=Equal3 witness relay socket %i (research prototype, release NO-GO)
+Before=eq3-writer.service
 
 [Socket]
 ListenStream=/run/eq3-witness-%i.sock
@@ -22,5 +23,6 @@ SocketMode=0666
 RemoveOnStop=yes
 Accept=no
 
+# Enabling an instance makes the writer pull it in, so the writer never starts without its witnesses.
 [Install]
-WantedBy=sockets.target
+WantedBy=sockets.target eq3-writer.service

@@ -50,6 +50,7 @@ MAX_REQUEST = MAX_STORED_STATE
 ZERO_REQUEST = bytes(16)
 REQUEST_BUDGET = 4          # seconds for header + body of one request, in total (was: per recv)
 REPLY_BUDGET = 4            # seconds for writing the reply (unchanged value)
+DEFAULT_CLIENT_TIMEOUT = 30  # seconds
 MAX_CLIENT_TIMEOUT = 86400  # seconds; a larger, infinite or NaN client timeout is refused
 MAX_VERSION = (1 << 63) - 1  # versions are SQLite integers
 HEX_DIGEST = re.compile(r'[0-9a-f]{64}')
@@ -64,14 +65,15 @@ class WriterError(ValueError):
 class OutcomeUnknown(TimeoutError):
     """A SET frame may have reached the writer, but no complete valid reply came back.
 
-    The write may or may not be committed; this is never a refusal. Recover by asking STATUS
-    or by sending the same target again under the SAME request_id (the writer answers a repeat
-    from the receipt and does not commit twice), never under a new request id. client_request
+    The write may or may not be committed, or may still be waiting in the writer and commit later;
+    this is never a refusal. Recover by sending the same target again under the SAME request_id (the
+    writer answers a repeat from the receipt and does not commit twice), never under a new request
+    id. STATUS does not settle it: an old version may only mean "not yet". client_request
     does not retry by itself. A TimeoutError, so callers that caught the old per-recv timeout
     still catch it; deliberately not a WriterError, which callers may read as a refusal."""
 
     def __init__(self, request_id: bytes):
-        super().__init__('SET outcome unknown: ask STATUS or repeat with the same request_id')
+        super().__init__('SET outcome unknown: repeat with the same request_id')
         self.request_id = request_id
 
 
@@ -210,14 +212,18 @@ def check_reply(data, op, request_id, target):
     return data
 
 
-def client_request(socket_path, *, op, request_id=ZERO_REQUEST, target=b'', timeout=5):
+def client_request(socket_path, *, op, request_id=ZERO_REQUEST, target=b'', timeout=DEFAULT_CLIENT_TIMEOUT):
     """One call; connect, send and the whole reply end within `timeout` seconds (monotonic).
 
     For SET, every failure from the moment the frame is handed to the socket raises
     OutcomeUnknown (the writer may have committed). Any other exception means the frame was
     not completely sent, so the writer cannot have read it. A returned dict has passed
     check_reply(). OutcomeUnknown can repeat: a request id already bound to another target is
-    answered with an unbound HOLD every time, so retry a bounded number of times, then ask STATUS."""
+    answered with an unbound HOLD every time, so retry a bounded number of times, then stop and have
+    it reviewed.
+
+    The default timeout leaves room for a witnessed writer: queue, floor round and release wait
+    (2 * max_skew + 1 seconds) all happen before the reply. Pass more for a larger max_skew."""
     if type(request_id) is not bytes or len(request_id) != 16:
         raise WriterError('bad request_id')
     if op not in (SET, STATUS) or type(target) is not bytes or len(target) > MAX_REQUEST:

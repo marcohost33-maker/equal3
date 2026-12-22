@@ -387,12 +387,13 @@ class UnitFile(unittest.TestCase):
         d = unit_directives(RELAY_TEXT)
         service = {(k, v) for s, k, v in d if s == 'Service'}
         for required in (('ExecStart', SOCKET_PROXYD + ' ${WITNESS}'), ('DynamicUser', 'yes'),
+                         ('User', 'eq3-witness-%i'),      # one UID per relay, not one for all
                          ('NoNewPrivileges', 'yes'), ('CapabilityBoundingSet', ''),
                          ('RestrictAddressFamilies', 'AF_UNIX AF_INET AF_INET6')):
             self.assertIn(required, service)
         keys = [k for _, k, _ in d]
         # it must have the network, and it must not share the writer's state or identity
-        for forbidden in ('PrivateNetwork', 'IPAddressDeny', 'StateDirectory', 'User', 'Group'):
+        for forbidden in ('PrivateNetwork', 'IPAddressDeny', 'StateDirectory', 'Group'):
             self.assertNotIn(forbidden, keys)
 
 
@@ -534,7 +535,7 @@ class WitnessRelay(unittest.TestCase):
         units = {
             f'{name}-w1.socket': lablib.render_unit(RELAY_SOCKET_TEXT, {'ListenStream': path, 'Description': 'relay lab'}),
             f'{name}-w1.service': lablib.render_unit(RELAY_TEXT, {
-                'EnvironmentFile': str(conf), 'Requires': f'{name}-w1.socket', 'After': f'{name}-w1.socket',
+                'EnvironmentFile': str(conf), 'User': f'{name}-w1', 'Requires': f'{name}-w1.socket', 'After': f'{name}-w1.socket',
                 'Description': 'relay lab'}),
             # the writer's own unit, running the client instead of the writer
             f'{name}.service': lablib.render_unit(UNIT_TEXT, {

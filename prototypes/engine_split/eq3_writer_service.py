@@ -22,7 +22,6 @@ import struct
 import sys
 import threading
 
-from eq3_anchor_types import AnchorHold
 from eq3_anchored_writer import AnchoredWriterCore
 from eq3_engine import bind_writer
 from eq3_runtime_gate import verify_signed_runtime_policy
@@ -37,11 +36,32 @@ def peer_uid(sock):
     return uid
 
 
+# O_NONBLOCK: a FIFO in place of a file is refused by the type check instead of blocking the open
+_OPEN = os.O_RDONLY | getattr(os, 'O_CLOEXEC', 0) | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
+
+
+def bounded_file(path, limit, *, name):
+    """The content of a regular file of at most `limit` bytes. For files whose content is verified
+    by a signature afterwards, so owner and mode do not matter here."""
+    fd = os.open(path, _OPEN)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise WriterError(f'{name} is not a regular file')
+        data = b''
+        while len(data) <= limit and (part := os.read(fd, limit + 1 - len(data))):
+            data += part
+        if len(data) > limit:
+            raise WriterError(f'{name} is too large')
+        return data
+    finally:
+        os.close(fd)
+
+
 def private_file(path, *, name):
     path = Path(path).absolute()
     if not hasattr(os, 'O_NOFOLLOW'):
         raise WriterError('O_NOFOLLOW required')
-    fd = os.open(path, os.O_RDONLY | getattr(os, 'O_CLOEXEC', 0) | os.O_NOFOLLOW)
+    fd = os.open(path, _OPEN)
     try:
         s = os.fstat(fd); l = os.lstat(path)
         if (not stat.S_ISREG(s.st_mode) or s.st_uid != os.geteuid() or
@@ -64,7 +84,8 @@ def root_provisioned_public_key(path):
     parent = os.lstat(p.parent)
     if not stat.S_ISDIR(parent.st_mode) or parent.st_uid != 0 or stat.S_IMODE(parent.st_mode) & 0o022:
         raise WriterError('public key parent not root managed')
-    fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, 'O_CLOEXEC', 0))
+    _root_controlled_directory(p.parent)
+    fd = os.open(p, _OPEN)
     try:
         st = os.fstat(fd); ls = os.lstat(p)
         if (not stat.S_ISREG(st.st_mode) or st.st_uid != 0 or stat.S_IMODE(st.st_mode) & 0o022 or
@@ -96,9 +117,9 @@ def _root_controlled_directory(p):
     for d in (p, *p.parents):
         s = os.lstat(d)
         if not stat.S_ISDIR(s.st_mode) or s.st_uid != 0:
-            raise WriterError('socket directory chain must be root-owned')
+            raise WriterError('directory chain must be root-owned')
         if stat.S_IMODE(s.st_mode) & 0o022 and not s.st_mode & stat.S_ISVTX:
-            raise WriterError('socket directory chain must not be group/world-writable')
+            raise WriterError('directory chain must not be group/world-writable')
 
 
 def root_provisioned_socket(listen_fd, sock, socket_gid):
@@ -112,6 +133,10 @@ def root_provisioned_socket(listen_fd, sock, socket_gid):
     try:
         inherited = socket.socket(fileno=listen_fd)
     except OSError as exc:
+        try:
+            os.close(listen_fd)
+        except OSError:
+            pass        # it was not open
         raise WriterError('inherited descriptor is not a socket') from exc
     try:
         if (inherited.family != socket.AF_UNIX or inherited.type != socket.SOCK_STREAM or
@@ -139,7 +164,7 @@ class Handler(socketserver.BaseRequestHandler):
             op, rid, body = read_request(self.request)
             try:
                 ans = server.core.dispatch(op, rid, body)
-            except (ValueError, OSError, AnchorHold):
+            except Exception:   # anchors and SQLite raise their own types; none may cost the reply
                 ans = {'ok': False, 'error': 'HOLD'}
             json_reply(self.request, ans)
         except (OSError, ValueError, TimeoutError):
@@ -149,7 +174,9 @@ class Handler(socketserver.BaseRequestHandler):
 class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     allow_reuse_address = False
     request_queue_size = 8
-    daemon_threads = True
+    # With daemon threads block_on_close would have no effect: server_close() must not return while
+    # a request is still being served. Every step of a request has its own time limit.
+    daemon_threads = False
     block_on_close = True
 
     def server_activate(self):
@@ -203,8 +230,8 @@ def serve(socket_path, *, database_path, key_file, writer_uid, socket_gid,
     else:
         inherited = root_provisioned_socket(listen_fd, sock, socket_gid)
     try:
-        policy = Path(policy_file).read_bytes()
-        signature = Path(signature_file).read_bytes()
+        policy = bounded_file(policy_file, 16384, name='runtime policy')
+        signature = bounded_file(signature_file, 64, name='policy signature')
         trusted_public = root_provisioned_public_key(public_key_file)
         approved = verify_signed_runtime_policy(policy, signature, trusted_public, deployment_id=deployment_id)
         if approved.get('runtime_gate') != 'SIGNED_POLICY_AND_RUNTIME_MATCH':

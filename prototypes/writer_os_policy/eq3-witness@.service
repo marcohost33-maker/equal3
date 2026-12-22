@@ -17,7 +17,10 @@ After=eq3-witness@%i.socket
 Type=notify
 EnvironmentFile=/etc/eq3/witness-%i.conf
 ExecStart=/usr/lib/systemd/systemd-socket-proxyd ${WITNESS}
+# Without a name of its own every instance gets the same dynamic UID (it is derived from the template),
+# and one compromised relay could attach to the others and silence the whole quorum.
 DynamicUser=yes
+User=eq3-witness-%i
 UMask=0077
 NoNewPrivileges=yes
 CapabilityBoundingSet=

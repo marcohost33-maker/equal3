@@ -1,0 +1,202 @@
+F.......................................----------------------------------------
+Exception occurred during processing of request from 
+Traceback (most recent call last):
+  File "/usr/lib/python3.13/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "<old tree>/research/writer_service_v0724.py", line 155, in handle
+    ans = server.core.dispatch(op, rid, body)
+  File "<old tree>/research/test_engine_split_v0724.py", line 967, in dispatch
+    raise error
+sqlite3.OperationalError: database is locked
+----------------------------------------
+E----------------------------------------
+Exception occurred during processing of request from 
+Traceback (most recent call last):
+  File "/usr/lib/python3.13/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "<old tree>/research/writer_service_v0724.py", line 155, in handle
+    ans = server.core.dispatch(op, rid, body)
+  File "<old tree>/research/test_engine_split_v0724.py", line 967, in dispatch
+    raise error
+RuntimeError: any
+----------------------------------------
+E----------------------------------------
+Exception occurred during processing of request from 
+Traceback (most recent call last):
+  File "/usr/lib/python3.13/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "<old tree>/research/writer_service_v0724.py", line 155, in handle
+    ans = server.core.dispatch(op, rid, body)
+  File "<old tree>/research/test_engine_split_v0724.py", line 967, in dispatch
+    raise error
+KeyError: 'k'
+----------------------------------------
+EEEFEFF
+======================================================================
+ERROR: test_every_exception_of_the_core_is_answered_with_a_hold (test_engine_split_v0724.StartAndStop.test_every_exception_of_the_core_is_answered_with_a_hold) [OperationalError]
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_engine_split_v0724.py", line 971, in test_every_exception_of_the_core_is_answered_with_a_hold
+    self.assertEqual(wire.client_request(path, op=wire.STATUS), {'ok': False, 'error': 'HOLD'})
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "<old tree>/research/writer_wire_v0724.py", line 242, in client_request
+    reply = check_reply(_read_reply(s, deadline), op, request_id, target)
+                        ~~~~~~~~~~~^^^^^^^^^^^^^
+  File "<old tree>/research/writer_wire_v0724.py", line 152, in _read_reply
+    size = struct.unpack('>I', read_exact(s, 4, deadline=deadline))[0]
+                               ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<old tree>/research/writer_wire_v0724.py", line 106, in read_exact
+    raise WriterError('incomplete frame')
+writer_wire_v0724.WriterError: incomplete frame
+
+======================================================================
+ERROR: test_every_exception_of_the_core_is_answered_with_a_hold (test_engine_split_v0724.StartAndStop.test_every_exception_of_the_core_is_answered_with_a_hold) [RuntimeError]
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_engine_split_v0724.py", line 971, in test_every_exception_of_the_core_is_answered_with_a_hold
+    self.assertEqual(wire.client_request(path, op=wire.STATUS), {'ok': False, 'error': 'HOLD'})
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "<old tree>/research/writer_wire_v0724.py", line 242, in client_request
+    reply = check_reply(_read_reply(s, deadline), op, request_id, target)
+                        ~~~~~~~~~~~^^^^^^^^^^^^^
+  File "<old tree>/research/writer_wire_v0724.py", line 152, in _read_reply
+    size = struct.unpack('>I', read_exact(s, 4, deadline=deadline))[0]
+                               ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<old tree>/research/writer_wire_v0724.py", line 106, in read_exact
+    raise WriterError('incomplete frame')
+writer_wire_v0724.WriterError: incomplete frame
+
+======================================================================
+ERROR: test_every_exception_of_the_core_is_answered_with_a_hold (test_engine_split_v0724.StartAndStop.test_every_exception_of_the_core_is_answered_with_a_hold) [KeyError]
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_engine_split_v0724.py", line 971, in test_every_exception_of_the_core_is_answered_with_a_hold
+    self.assertEqual(wire.client_request(path, op=wire.STATUS), {'ok': False, 'error': 'HOLD'})
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "<old tree>/research/writer_wire_v0724.py", line 242, in client_request
+    reply = check_reply(_read_reply(s, deadline), op, request_id, target)
+                        ~~~~~~~~~~~^^^^^^^^^^^^^
+  File "<old tree>/research/writer_wire_v0724.py", line 152, in _read_reply
+    size = struct.unpack('>I', read_exact(s, 4, deadline=deadline))[0]
+                               ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<old tree>/research/writer_wire_v0724.py", line 106, in read_exact
+    raise WriterError('incomplete frame')
+writer_wire_v0724.WriterError: incomplete frame
+
+======================================================================
+ERROR: test_files_checked_at_start_cannot_block_it (test_engine_split_v0724.StartAndStop.test_files_checked_at_start_cannot_block_it) [key]
+A FIFO in place of a file is refused at once; open() without O_NONBLOCK would wait for a writer.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_engine_split_v0724.py", line 926, in test_files_checked_at_start_cannot_block_it
+    r = subprocess.run([sys.executable, '-c', code, str(self.dir), name], capture_output=True, text=True,
+                       timeout=20)
+  File "/usr/lib/python3.13/subprocess.py", line 557, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 1223, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 2156, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 1270, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['/srv/eq3venv-sys/bin/python', '-c', 'import sys; sys.path[:0] = [\'<old tree>/research\']\nimport writer_service_v0724 as s\nfrom pathlib import Path\nd = Path(sys.argv[1])\nif sys.argv[2] == "pub": s.os.lstat = lambda p, real=s.os.lstat: real(p) if str(p).endswith("pub") else real("/")\n{"key": lambda: s.private_file(d / "key", name="key"),\n "pub": lambda: s.root_provisioned_public_key(d / "pub"),\n "policy": lambda: s.bounded_file(d / "policy", 64, name="policy")}[sys.argv[2]]()\n', '/srv/t/eq3split-9f_vo6yr', 'key']' timed out after 20 seconds
+
+======================================================================
+ERROR: test_files_checked_at_start_cannot_block_it (test_engine_split_v0724.StartAndStop.test_files_checked_at_start_cannot_block_it) [pub]
+A FIFO in place of a file is refused at once; open() without O_NONBLOCK would wait for a writer.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_engine_split_v0724.py", line 926, in test_files_checked_at_start_cannot_block_it
+    r = subprocess.run([sys.executable, '-c', code, str(self.dir), name], capture_output=True, text=True,
+                       timeout=20)
+  File "/usr/lib/python3.13/subprocess.py", line 557, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 1223, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 2156, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 1270, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['/srv/eq3venv-sys/bin/python', '-c', 'import sys; sys.path[:0] = [\'<old tree>/research\']\nimport writer_service_v0724 as s\nfrom pathlib import Path\nd = Path(sys.argv[1])\nif sys.argv[2] == "pub": s.os.lstat = lambda p, real=s.os.lstat: real(p) if str(p).endswith("pub") else real("/")\n{"key": lambda: s.private_file(d / "key", name="key"),\n "pub": lambda: s.root_provisioned_public_key(d / "pub"),\n "policy": lambda: s.bounded_file(d / "policy", 64, name="policy")}[sys.argv[2]]()\n', '/srv/t/eq3split-9f_vo6yr', 'pub']' timed out after 20 seconds
+
+======================================================================
+ERROR: test_policy_files_are_read_up_to_a_limit (test_engine_split_v0724.StartAndStop.test_policy_files_are_read_up_to_a_limit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_engine_split_v0724.py", line 933, in test_policy_files_are_read_up_to_a_limit
+    self.assertEqual(service.bounded_file(path, 64, name='policy'), b'p' * 64)
+                     ^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'writer_service_v0724' has no attribute 'bounded_file'
+
+======================================================================
+FAIL: test_descriptor_must_be_an_inherited_socket (test_engine_split_v0724.ActivatedSocket.test_descriptor_must_be_an_inherited_socket)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_engine_split_v0724.py", line 1031, in test_descriptor_must_be_an_inherited_socket
+    with self.assertRaises(OSError):            # closed, as for every other refusal
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^
+AssertionError: OSError not raised
+
+======================================================================
+FAIL: test_files_checked_at_start_cannot_block_it (test_engine_split_v0724.StartAndStop.test_files_checked_at_start_cannot_block_it) [policy]
+A FIFO in place of a file is refused at once; open() without O_NONBLOCK would wait for a writer.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_engine_split_v0724.py", line 928, in test_files_checked_at_start_cannot_block_it
+    self.assertRegex(r.stderr.strip().splitlines()[-1], 'WriterError: .*(regular file|root provisioned)')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Regex didn't match: 'WriterError: .*(regular file|root provisioned)' not found in "AttributeError: module 'writer_service_v0724' has no attribute 'bounded_file'"
+
+======================================================================
+FAIL: test_public_key_needs_a_root_controlled_directory_chain (test_engine_split_v0724.StartAndStop.test_public_key_needs_a_root_controlled_directory_chain)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_engine_split_v0724.py", line 948, in test_public_key_needs_a_root_controlled_directory_chain
+    with self.assertRaisesRegex(wire.WriterError, 'root-owned'):
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: WriterError not raised
+
+======================================================================
+FAIL: test_server_close_waits_for_the_request_being_served (test_engine_split_v0724.StartAndStop.test_server_close_waits_for_the_request_being_served)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_engine_split_v0724.py", line 991, in test_server_close_waits_for_the_request_being_served
+    self.assertTrue(done.is_set())
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+----------------------------------------------------------------------
+Ran 45 tests in 43.499s
+
+FAILED (failures=4, errors=6)

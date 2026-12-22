@@ -1,0 +1,221 @@
+...................................EEE..F.....EEEEEEEE...E.....................F.E....E.F...
+======================================================================
+ERROR: test_all_witnesses_are_asked_at_the_same_time (test_witnessed_floor_v0724.Protocol.test_all_witnesses_are_asked_at_the_same_time)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 834, in test_all_witnesses_are_asked_at_the_same_time
+    self.assertEqual(self.floor(round_timeout=20).witness(synthetic_log(1)).code, wf.WITNESSED)
+                     ~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 548, in floor
+    return wf.WitnessFloor(self.signer, eps, quorum=3, faults=1, clock=self.clock, **kw)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: WitnessFloor.__init__() got an unexpected keyword argument 'round_timeout'
+
+======================================================================
+ERROR: test_evidence_that_comes_after_the_round_is_kept (test_witnessed_floor_v0724.Protocol.test_evidence_that_comes_after_the_round_is_kept)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 823, in test_evidence_that_comes_after_the_round_is_kept
+    floor = self.floor(round_timeout=20, grace=0.01)
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 548, in floor
+    return wf.WitnessFloor(self.signer, eps, quorum=3, faults=1, clock=self.clock, **kw)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: WitnessFloor.__init__() got an unexpected keyword argument 'round_timeout'
+
+======================================================================
+ERROR: test_f_silent_witnesses_cost_the_grace_and_not_the_timeout (test_witnessed_floor_v0724.Protocol.test_f_silent_witnesses_cost_the_grace_and_not_the_timeout)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 799, in test_f_silent_witnesses_cost_the_grace_and_not_the_timeout
+    floor = self.floor(round_timeout=20, grace=0.05)
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 548, in floor
+    return wf.WitnessFloor(self.signer, eps, quorum=3, faults=1, clock=self.clock, **kw)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: WitnessFloor.__init__() got an unexpected keyword argument 'round_timeout'
+
+======================================================================
+ERROR: test_round_limits_are_checked (test_witnessed_floor_v0724.Protocol.test_round_limits_are_checked) (round_timeout=0)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 840, in test_round_limits_are_checked
+    self.floor(**kw)
+    ~~~~~~~~~~^^^^^^
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 548, in floor
+    return wf.WitnessFloor(self.signer, eps, quorum=3, faults=1, clock=self.clock, **kw)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: WitnessFloor.__init__() got an unexpected keyword argument 'round_timeout'
+
+======================================================================
+ERROR: test_round_limits_are_checked (test_witnessed_floor_v0724.Protocol.test_round_limits_are_checked) (round_timeout=nan)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 840, in test_round_limits_are_checked
+    self.floor(**kw)
+    ~~~~~~~~~~^^^^^^
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 548, in floor
+    return wf.WitnessFloor(self.signer, eps, quorum=3, faults=1, clock=self.clock, **kw)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: WitnessFloor.__init__() got an unexpected keyword argument 'round_timeout'
+
+======================================================================
+ERROR: test_round_limits_are_checked (test_witnessed_floor_v0724.Protocol.test_round_limits_are_checked) (round_timeout=inf)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 840, in test_round_limits_are_checked
+    self.floor(**kw)
+    ~~~~~~~~~~^^^^^^
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 548, in floor
+    return wf.WitnessFloor(self.signer, eps, quorum=3, faults=1, clock=self.clock, **kw)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: WitnessFloor.__init__() got an unexpected keyword argument 'round_timeout'
+
+======================================================================
+ERROR: test_round_limits_are_checked (test_witnessed_floor_v0724.Protocol.test_round_limits_are_checked) (round_timeout='3')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 840, in test_round_limits_are_checked
+    self.floor(**kw)
+    ~~~~~~~~~~^^^^^^
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 548, in floor
+    return wf.WitnessFloor(self.signer, eps, quorum=3, faults=1, clock=self.clock, **kw)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: WitnessFloor.__init__() got an unexpected keyword argument 'round_timeout'
+
+======================================================================
+ERROR: test_round_limits_are_checked (test_witnessed_floor_v0724.Protocol.test_round_limits_are_checked) (round_timeout=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 840, in test_round_limits_are_checked
+    self.floor(**kw)
+    ~~~~~~~~~~^^^^^^
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 548, in floor
+    return wf.WitnessFloor(self.signer, eps, quorum=3, faults=1, clock=self.clock, **kw)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: WitnessFloor.__init__() got an unexpected keyword argument 'round_timeout'
+
+======================================================================
+ERROR: test_round_limits_are_checked (test_witnessed_floor_v0724.Protocol.test_round_limits_are_checked) (grace=-1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 840, in test_round_limits_are_checked
+    self.floor(**kw)
+    ~~~~~~~~~~^^^^^^
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 548, in floor
+    return wf.WitnessFloor(self.signer, eps, quorum=3, faults=1, clock=self.clock, **kw)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: WitnessFloor.__init__() got an unexpected keyword argument 'grace'
+
+======================================================================
+ERROR: test_round_limits_are_checked (test_witnessed_floor_v0724.Protocol.test_round_limits_are_checked) (grace=nan)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 840, in test_round_limits_are_checked
+    self.floor(**kw)
+    ~~~~~~~~~~^^^^^^
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 548, in floor
+    return wf.WitnessFloor(self.signer, eps, quorum=3, faults=1, clock=self.clock, **kw)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: WitnessFloor.__init__() got an unexpected keyword argument 'grace'
+
+======================================================================
+ERROR: test_round_limits_are_checked (test_witnessed_floor_v0724.Protocol.test_round_limits_are_checked) (grace=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 840, in test_round_limits_are_checked
+    self.floor(**kw)
+    ~~~~~~~~~~^^^^^^
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 548, in floor
+    return wf.WitnessFloor(self.signer, eps, quorum=3, faults=1, clock=self.clock, **kw)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: WitnessFloor.__init__() got an unexpected keyword argument 'grace'
+
+======================================================================
+ERROR: test_without_a_quorum_the_round_ends_at_its_timeout (test_witnessed_floor_v0724.Protocol.test_without_a_quorum_the_round_ends_at_its_timeout)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 816, in test_without_a_quorum_the_round_ends_at_its_timeout
+    result = self.floor(round_timeout=0.3, grace=0).witness(synthetic_log(1))
+             ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 548, in floor
+    return wf.WitnessFloor(self.signer, eps, quorum=3, faults=1, clock=self.clock, **kw)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: WitnessFloor.__init__() got an unexpected keyword argument 'round_timeout'
+
+======================================================================
+ERROR: test_a_request_waits_only_so_long_for_the_ones_before_it (test_witnessed_floor_v0724.WitnessedWriter.test_a_request_waits_only_so_long_for_the_ones_before_it)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 1071, in test_a_request_waits_only_so_long_for_the_ones_before_it
+    with patch.object(ww, 'QUEUE_BUDGET', 0.05):
+         ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/unittest/mock.py", line 1503, in __enter__
+    original, local = self.get_original()
+                      ~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.13/unittest/mock.py", line 1473, in get_original
+    raise AttributeError(
+        "%s does not have the attribute %r" % (target, name)
+    )
+AttributeError: <module 'witnessed_writer_v0724' from '<old tree>/research/witnessed_writer_v0724.py'> does not have the attribute 'QUEUE_BUDGET'
+
+======================================================================
+ERROR: test_evidence_shown_once_outlives_its_witness_going_silent (test_witnessed_floor_v0724.WitnessedWriter.test_evidence_shown_once_outlives_its_witness_going_silent)
+v2 is finalized but only w1 and the local witness see it. After the rollback w1 shows the
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 1016, in test_evidence_shown_once_outlives_its_witness_going_silent
+    self.assertEqual((reply['ok'], reply['assessment']), (False, wf.ROLLBACK_HOLD), reply)
+                                   ~~~~~^^^^^^^^^^^^^^
+KeyError: 'assessment'
+
+======================================================================
+FAIL: test_fork_evidence_shown_once_is_remembered (test_witnessed_floor_v0724.Protocol.test_fork_evidence_shown_once_is_remembered)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 776, in test_fork_evidence_shown_once_is_remembered
+    self.assertEqual((again.code, again.outcomes[0].name), (wf.FORK_HOLD, wf.PROCESS))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('WITNESSED', 'witness.example/w1') != ('WITNESSED_FORK_HOLD', '(this process)')
+
+First differing element 0:
+'WITNESSED'
+'WITNESSED_FORK_HOLD'
+
+- ('WITNESSED', 'witness.example/w1')
++ ('WITNESSED_FORK_HOLD', '(this process)')
+
+======================================================================
+FAIL: test_a_commit_that_no_review_has_seen_is_not_shown_to_witnesses (test_witnessed_floor_v0724.WitnessedWriter.test_a_commit_that_no_review_has_seen_is_not_shown_to_witnesses)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 1054, in test_a_commit_that_no_review_has_seen_is_not_shown_to_witnesses
+    self.assertEqual(reply['assessment'], 'UNANCHORED_LOG_HOLD', reply)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'COMMITTED_PENDING_HOLD' != 'UNANCHORED_LOG_HOLD'
+- COMMITTED_PENDING_HOLD
++ UNANCHORED_LOG_HOLD
+ : {'ok': False, 'error': 'HOLD', 'assessment': 'COMMITTED_PENDING_HOLD', 'anchored_version': 1}
+
+======================================================================
+FAIL: test_no_commit_without_a_floor_round_when_a_review_ends_in_between (test_witnessed_floor_v0724.WitnessedWriter.test_no_commit_without_a_floor_round_when_a_review_ends_in_between)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<old tree>/research/test_witnessed_floor_v0724.py", line 1037, in test_no_commit_without_a_floor_round_when_a_review_ends_in_between
+    self.assertEqual((reply['assessment'], reply['request_id']), ('COMMITTED_PENDING_HOLD', rid(3).hex()))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: ('UNWITNESSED_BASE_HOLD', '03030303030303030303030303030303') != ('COMMITTED_PENDING_HOLD', '03030303030303030303030303030303')
+
+First differing element 0:
+'UNWITNESSED_BASE_HOLD'
+'COMMITTED_PENDING_HOLD'
+
+- ('UNWITNESSED_BASE_HOLD', '03030303030303030303030303030303')
+?   ^^^  ^^^^   ^^^
+
++ ('COMMITTED_PENDING_HOLD', '03030303030303030303030303030303')
+?   ^^^^  ^   ^ +++++
+
+
+----------------------------------------------------------------------
+Ran 85 tests in 31.168s
+
+FAILED (failures=3, errors=14)
