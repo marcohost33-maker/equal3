@@ -20,7 +20,7 @@ R19 predecessor not checked                             test_format_position_and
 R20 other spellings of a statement                      test_only_the_canonical_form_is_a_statement
 R21 size of a statement                                 test_the_size_of_a_statement_is_bounded
 R22 successor starts from any state                     test_a_store_that_starts_from_another_state_is_not_the_successor
-R23 loss not reported                                   test_lost_state_continues_under_a_new_origin, test_one_silent_witness_does_not_block_recovery, test_two_successions_in_a_row
+R23 loss not reported                                   test_lost_state_continues_under_a_new_origin, test_one_faulty_witness_does_not_block_backup_or_recovery, test_one_silent_witness_does_not_block_recovery, test_two_successions_in_a_row
 R24 retained version off by one                         test_a_store_without_commits_can_be_continued, test_lost_key_loses_no_commit, test_lost_state_continues_under_a_new_origin
 R25 succession although nothing is lost                 test_lost_key_loses_no_commit
 R26 restored fork continues                             test_a_restored_store_with_another_history_is_a_fork
@@ -30,7 +30,7 @@ R29 sealed checkpoint of another log                    test_the_sealed_checkpoi
 R30 backup sealed below a quorum                        test_a_backup_below_a_quorum_cannot_be_sealed
 R31 old answers are proposed                            test_old_answers_are_not_proposed
 R32 answers from the future are proposed                test_old_answers_are_not_proposed
-R33 recovery log cosigned by too few                    test_faulty_witnesses_alone_do_not_carry_a_second_statement
+R33 recovery log cosigned by too few                    test_an_interrupted_statement_is_completed_with_the_same_bytes, test_faulty_witnesses_alone_do_not_carry_a_second_statement, test_one_witness_does_not_make_a_quorum_by_being_listed_twice
 R34 any key signs the chain                             test_only_the_recovery_key_signs_the_chain
 R35 recovery log with other statements                  test_a_second_statement_at_the_same_position_finds_no_quorum
 R36 no quorum behind the chain                          test_a_chain_that_no_quorum_cosigned
@@ -40,7 +40,7 @@ R39 length of the chain                                 test_the_length_of_a_cha
 R40 empty chain                                         test_an_empty_chain_replaces_nothing
 R41 client has seen more                                test_a_client_that_saw_more_refuses, test_a_later_commit_of_a_running_old_writer_is_noticed
 R42 client has seen another history                     test_a_client_that_saw_another_history_refuses
-R43 client of an unknown store                          test_a_client_of_an_unknown_store_refuses
+R43 client of an unknown store                          test_a_checkpoint_the_store_never_signed_is_not_evidence, test_a_client_of_an_unknown_store_refuses
 R44 quorum bound of the policy                          test_configurations_outside_the_argument
 R45 recovery key equal to another key                   test_configurations_outside_the_argument
 R46 two witnesses of one name                           test_configurations_outside_the_argument
@@ -50,4 +50,18 @@ R49 first log key of another origin                     test_configurations_outs
 R50 window not bounded                                  test_configurations_outside_the_argument
 R51 skew not bounded                                    test_configurations_outside_the_argument
 R52 checkpoint of another log                           test_a_checkpoint_of_another_log, test_a_checkpoint_the_old_log_key_signed_for_another_origin
-52 of 52 mutants killed
+R53 answers carry the lines of others                   test_one_faulty_witness_does_not_block_backup_or_recovery, test_only_the_newest_cosignature_of_a_witness_travels_on
+R54 the recovery note carries the lines of others       test_one_faulty_witness_does_not_block_backup_or_recovery
+R55 oldest instead of newest cosignature                test_only_the_newest_cosignature_of_a_witness_travels_on
+R56 assessed without a quorum                           test_current_needs_a_fresh_quorum
+R57 a client is not told since when nothing is counted  test_a_client_sees_up_to_when_the_loss_was_counted
+R58 a witness listed twice counts twice                 test_one_witness_does_not_make_a_quorum_by_being_listed_twice
+R59 a checkpoint without evidence is accepted           test_a_checkpoint_the_statement_does_not_name_needs_evidence
+R60 any cosignatures are evidence                       test_a_checkpoint_the_statement_does_not_name_needs_evidence
+R61 a witnessed checkpoint is not evidence              test_a_checkpoint_the_statement_does_not_name_needs_evidence
+R62 a proof is not evidence                             test_a_checkpoint_the_statement_does_not_name_needs_evidence
+R63 a lone surrogate                                    test_the_log_key_names_the_origin
+R64 a checkpoint of any type                            test_an_empty_chain_replaces_nothing
+R66 size of a statement in the recovery log             test_an_empty_chain_replaces_nothing
+R65 a statement of any type in the recovery log         test_an_empty_chain_replaces_nothing
+66 of 66 mutants killed

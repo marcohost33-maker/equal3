@@ -13,7 +13,8 @@ Three roles:
 - **Recovery key holder** (a key that is never on the host). propose() builds a statement,
   witness_chain() appends it to the recovery log and has the witnesses cosign it.
 - **Client.** follow() verifies the chain of statements against a pinned policy and names the
-  origin and log key that are valid now, and how many acknowledged commits may be gone.
+  origin and log key that are valid now, and how many commits acknowledged before which moment may
+  be gone.
 
 Why the evidence is sufficient. Two quorums share more than f witnesses, because 2q > N + f; so
 they share an honest one.
@@ -28,6 +29,7 @@ they share an honest one.
   position is a fork that honest witnesses refuse.
 
 Trusted: the holder of the recovery key (see ADR-006, Consequences), and at most f faulty witnesses.
+A *stolen* log key is out of scope: whoever has it can keep the old origin from being continued.
 Not part of any research version. Release decision: NO-GO.
 """
 from __future__ import annotations
@@ -133,6 +135,7 @@ class Seen:
 
 
 def _read_checkpoint(data: bytes, log: n.Verifier, witnesses: Sequence[n.Verifier]) -> Seen:
+    _need(type(data) is bytes, 'checkpoint is not bytes')
     try:
         parsed = n.parse_note(data)
         checkpoint = n.parse_checkpoint_text(parsed.text)
@@ -148,6 +151,23 @@ def _read_checkpoint(data: bytes, log: n.Verifier, witnesses: Sequence[n.Verifie
     return Seen(checkpoint, times)
 
 
+def _line(sig: n.SignatureLine) -> str:
+    return '%s %s %s\n' % (n.EM_DASH, sig.name, n.b64encode(sig.key_id + sig.payload))
+
+
+def _own_lines(data: bytes, log: n.Verifier, witness: n.Verifier) -> bytes:
+    """The note with one signature of the log and the newest cosignature of this witness. A faulty
+    witness can add lines in the name of others, or thousands of its own; neither may travel on."""
+    parsed, best = n.parse_note(data), {}
+    known = [sig for sig in parsed.signatures if (sig.name, sig.key_id) in
+             {(v.name, v.key_id) for v in (log, witness)}]
+    for sig, (verifier, facts) in zip(known, n.verify_note_signatures(parsed, [log, witness])):
+        stamp = facts.get('timestamp', 0)
+        if verifier not in best or stamp > best[verifier][0]:
+            best[verifier] = stamp, sig
+    return parsed.text + b'\n' + ''.join(_line(sig) for _, sig in best.values()).encode('utf-8')
+
+
 def merge_notes(notes: Sequence[bytes]) -> bytes:
     """One note with the signature lines of several notes on the same text."""
     _need(notes, 'nothing to merge')
@@ -156,7 +176,7 @@ def merge_notes(notes: Sequence[bytes]) -> bytes:
         parsed = n.parse_note(data)
         texts.add(parsed.text)
         for sig in parsed.signatures:
-            line = '%s %s %s\n' % (n.EM_DASH, sig.name, n.b64encode(sig.key_id + sig.payload))
+            line = _line(sig)
             if line not in lines:
                 lines.append(line)
     _need(len(texts) == 1, 'the notes cover different checkpoints')
@@ -173,7 +193,7 @@ def ask_latest(endpoints: Sequence[WitnessEndpoint], log: n.Verifier) -> Tuple[b
             if status != 200 or type(data) is not bytes or len(data) > MAX_RESPONSE:
                 continue
             if endpoint.verifier.name in _read_checkpoint(data, log, [endpoint.verifier]).times:
-                found.append(data)
+                found.append(_own_lines(data, log, endpoint.verifier))
         except Exception:   # unreachable, malformed, wrong signature: no statement
             continue
     return tuple(found)
@@ -192,6 +212,15 @@ def _largest(notes, log, policy) -> n.Checkpoint:
     return largest
 
 
+def _need_quorum_since(notes, log, asked_at: int, policy) -> None:
+    """At least a quorum of witnesses cosigned one of these checkpoints in the window after `asked_at`."""
+    said = set()
+    for data in notes:
+        said |= {name for name, stamps in _read_checkpoint(data, log, policy.witnesses).times.items()
+                 if any(asked_at <= t <= asked_at + policy.window for t in stamps)}
+    _need(len(said) >= policy.quorum, 'fewer than a quorum of witnesses stated their latest checkpoint in time')
+
+
 def seal_backup(log: CommitLog, endpoints: Sequence[WitnessEndpoint], policy: RecoveryPolicy,
                 verifier: n.Verifier) -> bytes:
     """The quorum-cosigned checkpoint that has to be stored with a backup of `log`. Raises if fewer
@@ -205,9 +234,12 @@ def seal_backup(log: CommitLog, endpoints: Sequence[WitnessEndpoint], policy: Re
     return sealed
 
 
-def assess(log: CommitLog, latest: Sequence[bytes], verifier: n.Verifier, policy: RecoveryPolicy) -> str:
-    """Compare a restored log with the witnesses' latest checkpoints. Try every backup, and the disk
-    itself, before a succession: CURRENT continues the old origin and loses nothing."""
+def assess(log: CommitLog, latest: Sequence[bytes], verifier: n.Verifier, policy: RecoveryPolicy, *,
+           asked_at: int) -> str:
+    """Compare a restored log with what a quorum of witnesses stated since `asked_at`. Try every backup,
+    and the disk itself, before a succession: CURRENT continues the old origin and loses nothing.
+    Raises without that quorum: too few or older answers do not show that nothing is lost."""
+    _need_quorum_since(latest, verifier, asked_at, policy)
     size = _largest(latest, verifier, policy).size
     for data in latest:
         checkpoint = _read_checkpoint(data, verifier, policy.witnesses).checkpoint
@@ -224,7 +256,8 @@ class Successor:
     origin: str
     log: n.Verifier
     retained_version: int | None    # version of the predecessor that became version 0; None: no succession
-    lost_at_most: int               # acknowledged commits of the predecessor that may be gone
+    lost_at_most: int               # commits of the predecessor, acknowledged before asked_at, that may be gone
+    asked_at: int | None            # commits acknowledged later are not counted; a quorum answered since then
     genesis_root: bytes | None      # root of the new commit log at size 1
 
     def starts_here(self, checkpoint: n.Checkpoint, proof: Sequence[bytes] = ()) -> bool:
@@ -276,13 +309,8 @@ def _verify(data: bytes, index: int, old: n.Verifier, used: set, policy: Recover
     _need(f['v'] == FORMAT and f['index'] == index, 'statement of another format or position')
     _need(f['old'] == old.name, 'statement continues another store')
 
-    said = set()
     latest = [_unb64(v) for v in f['latest']]
-    for note in latest:
-        times = _read_checkpoint(note, old, policy.witnesses).times
-        said |= {name for name, stamps in times.items()
-                 if any(f['asked_at'] <= t <= f['asked_at'] + policy.window for t in stamps)}
-    _need(len(said) >= policy.quorum, 'fewer than a quorum of witnesses stated their latest checkpoint in time')
+    _need_quorum_since(latest, old, f['asked_at'], policy)
     largest = _largest(latest, old, policy)
 
     retained = _read_checkpoint(_unb64(f['retained']), old, policy.witnesses)
@@ -299,14 +327,14 @@ def _verify(data: bytes, index: int, old: n.Verifier, used: set, policy: Recover
 
     try:
         new = n.Verifier.from_vkey(f['new_log'])
-    except n.NoteError as exc:
+    except (n.NoteError, UnicodeError) as exc:      # JSON can spell a lone surrogate
         raise SuccessionError('invalid log key of the successor') from exc
     _need(new.sig_type == n.TYPE_ED25519 and new.name == f['new_origin'], 'the log key is named after its origin')
     _need(new.name not in used and new.public_key not in used, 'the successor reuses a name or key')
     new_id = _store_id(new.name)
     _need(new_id not in used, 'the successor reuses a store id')
     used |= {new.name, new.public_key, new_id}
-    return Successor(new.name, new, kept.size - 1, largest.size - kept.size,
+    return Successor(new.name, new, kept.size - 1, largest.size - kept.size, f['asked_at'],
                      merkle_log.leaf_hash(genesis_leaf(new_id, digest)))
 
 
@@ -317,7 +345,7 @@ def _used(policy: RecoveryPolicy) -> set:
 
 def _walk(statements: Sequence[bytes], policy: RecoveryPolicy) -> Tuple[Successor, ...]:
     _need(len(statements) <= MAX_CHAIN, 'too many statements')
-    used, chain = _used(policy), [Successor(policy.first_origin, policy.first_log, None, 0, None)]
+    used, chain = _used(policy), [Successor(policy.first_origin, policy.first_log, None, 0, None, None)]
     for index, data in enumerate(statements):
         chain.append(_verify(data, index, chain[-1].log, used, policy))
     return tuple(chain)
@@ -330,12 +358,15 @@ def propose(statements: Sequence[bytes], restored: Restored, retained: bytes, la
     restored         the restored store (Restored.from_engine)
     retained         the checkpoint sealed with that backup (seal_backup)
     latest           ask_latest(), called at or after `asked_at` with the old writer stopped
-    key_lost         the log key is gone or no longer trusted; else a log that is CURRENT is refused,
-                     because the old origin can simply continue
+    key_lost         the log key is gone (not: stolen); else a log that is CURRENT is refused, because
+                     the old origin can simply continue
+
+    Keep the statement before witness_chain() sees it. Once one witness has cosigned it, only the same
+    bytes can still reach a quorum at this position.
     """
     old, log = _walk(statements, policy)[-1].log, restored.log
     _need(asked_at <= now <= asked_at + policy.window, 'ask the witnesses again: the answers are too old')
-    state = assess(log, latest, old, policy)
+    state = assess(log, latest, old, policy, asked_at=asked_at)
     _need(state != FORK, 'the restored log contradicts a witnessed checkpoint')
     _need(state == STATE_LOST or key_lost, 'nothing is lost: continue the old origin with this backup')
     checkpoint = _read_checkpoint(retained, old, policy.witnesses).checkpoint
@@ -354,6 +385,7 @@ def propose(statements: Sequence[bytes], restored: Restored, retained: bytes, la
 def _tree(statements: Sequence[bytes]) -> merkle_log.MerkleLog:
     tree = merkle_log.MerkleLog()
     for data in statements:
+        _need(type(data) is bytes and len(data) <= MAX_STATEMENT, 'statement is not bytes or too large')
         tree.append(STATEMENT_DOMAIN + data)
     return tree
 
@@ -361,13 +393,14 @@ def _tree(statements: Sequence[bytes]) -> merkle_log.MerkleLog:
 def witness_chain(statements: Sequence[bytes], signer: n.Signer, endpoints: Sequence[WitnessEndpoint],
                   policy: RecoveryPolicy) -> bytes:
     """Have the witnesses cosign the recovery log with exactly these statements; returns its checkpoint
-    note. Also used to refresh the cosignatures of an unchanged chain. Raises without a quorum."""
+    note. Also used to refresh the cosignatures of an unchanged chain. Raises without a quorum; then
+    try again with the same statements, because some witnesses may already hold them."""
     _need(statements and signer.verifier == policy.recovery, 'only the recovery key signs a non-empty chain')
     _walk(statements, policy)
     tree = _tree(statements)
     text = n.Checkpoint(policy.recovery.name, *tree.checkpoint()).text()
     signed = text + b'\n' + signer.signature_line(text).encode('utf-8')
-    notes, agreed = [signed], 0
+    notes, agreed = [signed], set()
     for endpoint in endpoints:
         old = len(tree)
         for _ in range(2):          # the second try uses the size the witness named
@@ -377,43 +410,67 @@ def witness_chain(statements: Sequence[bytes], signer: n.Signer, endpoints: Sequ
                 if status == 200:
                     candidate = signed + body
                     if endpoint.verifier.name in _read_checkpoint(candidate, policy.recovery, [endpoint.verifier]).times:
-                        notes.append(candidate)
-                        agreed += 1
+                        notes.append(_own_lines(candidate, policy.recovery, endpoint.verifier))
+                        agreed.add(endpoint.verifier.name)
             except Exception:       # unreachable or malformed: no cosignature from this witness
                 break
             named = parse_size_body(body) if status == 409 else None
             if named is None or named >= len(tree):
                 break
             old = named
-    _need(agreed >= policy.quorum, 'only %d of %d witnesses cosigned the recovery log' % (agreed, policy.quorum))
+    _need(len(agreed) >= policy.quorum, 'only %d of %d witnesses cosigned the recovery log; try again with '
+          'the same statements, never with others' % (len(agreed), policy.quorum))
     return merge_notes(notes)
 
 
 def follow(statements: Sequence[bytes], checkpoint: bytes, policy: RecoveryPolicy, *, now: int,
-           seen: n.Checkpoint | None = None) -> Tuple[Successor, ...]:
+           seen: bytes | None = None, seen_proof: Sequence[bytes] = ()) -> Tuple[Successor, ...]:
     """Client side: the successions in order; the last one is the store that is valid now. Raises
     SuccessionError on anything unproven.
 
-    seen: the largest checkpoint this client knows, of whichever store it used last. A statement
-    that admits less than the client has seen, or another history, is refused.
+    seen: the largest checkpoint this client knows, of whichever store it used last, as the signed
+    note. If that store was replaced, a statement that admits less than the client has seen, or
+    another history, is refused. The note has to be comparable with the statement: it has a quorum of
+    cosignatures (then the overlap argument covers it), or a size the statement names, or `seen_proof`
+    shows that the retained log grew from it. The store that is valid now is not judged here: compare
+    it with the last checkpoint of the same origin, the first one with starts_here().
     """
     _need(type(now) is int, 'now is an integer')
     _need(statements, 'an empty chain replaces nothing')
-    chain = _walk(statements, policy)
     head = _read_checkpoint(checkpoint, policy.recovery, policy.witnesses)
     _need((head.checkpoint.size, head.checkpoint.root) == _tree(statements).checkpoint(),
           'the recovery log holds other statements')
+    chain = _walk(statements, policy)       # costly, so only for statements the recovery key signed
     fresh = [name for name, stamps in head.times.items()
              if any(now - policy.window <= t <= now + policy.max_skew for t in stamps)]
     _need(len(fresh) >= policy.quorum, 'the recovery log has no fresh quorum: a later statement may be withheld')
-    if seen is not None and seen.origin != chain[-1].origin:
-        at = next((i for i, store in enumerate(chain[:-1]) if store.origin == seen.origin), None)
-        _need(at is not None, 'this client knows a store that is not in the chain')
-        f = _decode(statements[at])
-        notes = [_unb64(v) for v in (*f['latest'], f['retained'])]
-        _need(seen.size <= _largest(notes, chain[at].log, policy).size,
-              'this client has seen more than the statement admits')
-        for data in notes:
-            known = _read_checkpoint(data, chain[at].log, policy.witnesses).checkpoint
-            _need(known.size != seen.size or known.root == seen.root, 'this client has seen another history')
+    if seen is not None:
+        _compare(seen, seen_proof, statements, chain, policy)
     return chain[1:]
+
+
+def _compare(seen: bytes, proof: Sequence[bytes], statements, chain, policy) -> None:
+    """follow(): the client's own checkpoint against the statement that replaced its store."""
+    signers = [name for name in (store.origin for store in chain) if _signed_by(seen, name)]
+    _need(len(signers) == 1, 'this client knows a store that is not in the chain')
+    at = [store.origin for store in chain].index(signers[0])
+    known = _read_checkpoint(seen, chain[at].log, policy.witnesses)
+    if at == len(chain) - 1:
+        return
+    mine, f = known.checkpoint, _decode(statements[at])
+    retained = _unb64(f['retained'])
+    notes = [*(_unb64(v) for v in f['latest']), retained]
+    _need(mine.size <= _largest(notes, chain[at].log, policy).size, 'this client has seen more than the statement admits')
+    named = [_read_checkpoint(data, chain[at].log, policy.witnesses).checkpoint for data in notes]
+    _need(all(c.root == mine.root for c in named if c.size == mine.size), 'this client has seen another history')
+    kept = named[-1]
+    _need(len(known.times) >= policy.quorum or any(c.size == mine.size for c in named)
+          or merkle_log.verify_consistency(mine.size, kept.size, mine.root, kept.root, proof),
+          'the checkpoint of this client cannot be compared with the statement')
+
+
+def _signed_by(data: bytes, origin: str) -> bool:
+    try:
+        return type(data) is bytes and n.parse_checkpoint_text(n.parse_note(data).text).origin == origin
+    except (n.NoteError, UnicodeDecodeError):
+        return False

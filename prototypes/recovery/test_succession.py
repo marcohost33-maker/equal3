@@ -101,8 +101,17 @@ class Case(unittest.TestCase):
             result = call(*args, **kwargs)
         except s.SuccessionError as exc:
             self.assertIn(message, str(exc))
+        except Exception as exc:
+            self.fail('%s instead of a refusal: %s' % (type(exc).__name__, exc))
         else:
             self.fail('accepted: %r' % (result,))
+
+    def accepted(self, call, *args, **kwargs):
+        """The result. A refusal here is a failed assertion and not an error of the test."""
+        try:
+            return call(*args, **kwargs)
+        except s.SuccessionError as exc:
+            self.fail('refused: %s' % exc)
 
     # --- the procedure ---
 
@@ -133,6 +142,7 @@ class Case(unittest.TestCase):
             self.store.commit(k, b'state %d' % k)
             self.witness(self.store)
         self.seen = self.store.restored().log.checkpoint()
+        self.seen_note = s.merge_notes(s.ask_latest(self.endpoints, self.store.signer.verifier))
         self.clock.advance(3600)
         shutil.copy2(path, self.store.path)
         return sealed
@@ -161,6 +171,26 @@ class Case(unittest.TestCase):
     def altered(self, statement: bytes, **changes) -> bytes:
         return s._encode({**json.loads(statement), **changes})
 
+    def signed_by_log(self, checkpoint, witnesses=0) -> bytes:
+        """A checkpoint signed by the first log and the first `witnesses` witnesses."""
+        return n.sign_checkpoint(checkpoint, [self.store.signer]) + ''.join(
+            w.signer.signature_line(checkpoint.text(), self.clock.now) for w in self.witnesses[:witnesses]).encode()
+
+    def answer_with(self, i, extra) -> None:
+        """Witness i is faulty: every note and cosignature it sends ends with extra(text, answer)."""
+        transport, recovery = self.endpoints[i].transport, self.recovery
+
+        class Faulty:
+            def checkpoint(self, origin):
+                status, data = transport.checkpoint(origin)
+                return status, data + extra(n.parse_note(data).text, data) if status == 200 else data
+
+            def add_checkpoint(self, request):
+                status, body = transport.add_checkpoint(request)
+                text = request.split(b'\n\n', 1)[1].split(b'\n\n')[0] + b'\n'
+                return status, body + extra(text, body) if status == 200 else body
+        self.endpoints[i] = wf.WitnessEndpoint(self.endpoints[i].verifier, Faulty())
+
     def signed_chain(self, chain) -> bytes:
         """Any bytes, signed by the recovery key and cosigned by every witness: the first statement a
         holder of the recovery key can get cosigned. Made without the witnesses' state, so that one
@@ -177,7 +207,7 @@ class Procedure(Case):
         self.assertEqual(held.code, wf.ROLLBACK_HOLD)
         new = self.successor(self.store)
         chain = [self.propose(sealed, new)]
-        (found,) = self.follow(chain, seen=self.seen)
+        (found,) = self.follow(chain, seen=self.seen_note)
         self.assertEqual((found.origin, found.log, found.retained_version, found.lost_at_most),
                          (new.origin, new.signer.verifier, 3, 2))
         self.assertTrue(found.starts_here(new.restored().log.checkpoint()))
@@ -215,7 +245,7 @@ class Procedure(Case):
         _, sealed = self.backup(first, 'a-backup.db')
         second = self.successor(first, 'b.db', 'log b')
         chain.append(self.propose(sealed, second, chain, first, key_lost=True))
-        one, two = self.follow(chain, seen=self.seen)
+        one, two = self.follow(chain, seen=self.seen_note)
         self.assertEqual((one.origin, two.origin), (first.origin, second.origin))
         self.assertEqual((one.lost_at_most, two.lost_at_most), (2, 0))
 
@@ -232,8 +262,66 @@ class Procedure(Case):
         (found,) = self.follow([self.propose(sealed, self.successor(self.store))])
         self.assertEqual(found.lost_at_most, 2)
 
+    def test_one_faulty_witness_does_not_block_backup_or_recovery(self):
+        """It adds broken lines in the name of another witness, or repeats its own cosignature."""
+        other = self.endpoints[1].verifier
+
+        def broken_line(text, answer):
+            return ('%s %s %s\n' % (n.EM_DASH, other.name, n.b64encode(other.key_id + b'\0' * 72))).encode()
+
+        def many_lines(text, answer):
+            signer = self.witnesses[0].signer
+            return b''.join(signer.signature_line(text, self.clock.now - 1 - i).encode() for i in range(150))
+
+        def procedure():
+            sealed = self.lose()
+            statement = self.propose(sealed, self.successor(self.store))
+            return self.follow([statement]), statement
+
+        for extra, name in ((broken_line, 'broken'), (many_lines, 'many')):
+            with self.subTest(name):
+                self.setUp()
+                self.answer_with(0, extra)
+                (found,), statement = self.accepted(procedure)
+                self.assertEqual(found.lost_at_most, 2)
+                self.assertLess(len(statement), 6000)
+
+    def test_only_the_newest_cosignature_of_a_witness_travels_on(self):
+        self.store.commit(1, b'state 1')
+        self.witness(self.store)
+        signer, log = self.witnesses[0].signer, self.store.signer.verifier
+
+        def other_times(text, answer):
+            return b''.join(signer.signature_line(text, self.clock.now + d).encode() for d in (-2, -1, 1, -3))
+
+        self.answer_with(0, other_times)
+        (note,) = s.ask_latest(self.endpoints[:1], log)
+        self.assertEqual(s._read_checkpoint(note, log, [signer.verifier]).times, {signer.name: [self.clock.now + 1]})
+
+    def test_a_client_sees_up_to_when_the_loss_was_counted(self):
+        """The holder of the recovery key uses answers from before the last commits: the statement is
+        valid, and `asked_at` says since when commits are not counted."""
+        for k in range(1, 4):
+            self.store.commit(k, b'state %d' % k)
+            self.witness(self.store)
+        path, sealed = self.backup(self.store)
+        old, asked = s.ask_latest(self.endpoints, self.store.signer.verifier), self.clock.now
+        self.clock.advance(300 * DAY)
+        self.store.commit(4, b'later')
+        self.witness(self.store)
+        shutil.copy2(path, self.store.path)
+        new = self.successor(self.store)
+        (found,) = self.follow([self.propose(sealed, new, latest=old, asked_at=asked, now=asked, key_lost=True)])
+        self.assertEqual((found.lost_at_most, found.asked_at), (0, asked))
+        self.assertGreaterEqual(self.clock.now - found.asked_at, 300 * DAY)
+
 
 class Backups(Case):
+    def assess(self, latest=None):
+        latest = s.ask_latest(self.endpoints, self.store.signer.verifier) if latest is None else latest
+        return s.assess(self.store.restored().log, latest, self.store.signer.verifier, self.policy,
+                        asked_at=self.clock.now)
+
     def test_a_backup_that_was_never_witnessed_cannot_be_sealed(self):
         self.witness(self.store)
         self.store.commit(1, b'not witnessed')
@@ -248,16 +336,32 @@ class Backups(Case):
         self.store.commit(1, b'one')
         self.witness(self.store)
         _, sealed = self.backup(self.store)
-        latest = s.ask_latest(self.endpoints, self.store.signer.verifier)
-        self.assertEqual(s.assess(self.store.restored().log, latest, self.store.signer.verifier, self.policy), s.CURRENT)
+        self.assertEqual(self.assess(), s.CURRENT)
         self.store.commit(2, b'committed, not yet witnessed')
-        self.assertEqual(s.assess(self.store.restored().log, latest, self.store.signer.verifier, self.policy), s.CURRENT)
+        self.assertEqual(self.assess(), s.CURRENT)
+
+    def test_current_needs_a_fresh_quorum(self):
+        """One late witness, or answers from before the last commits, do not show that nothing is lost."""
+        self.store.commit(1, b'one')
+        self.witness(self.store)
+        old = s.ask_latest(self.endpoints, self.store.signer.verifier)
+        path, _ = self.backup(self.store)
+        self.clock.advance(60)
+        self.net.mode['witness-3.example'] = 'block'
+        self.store.commit(2, b'two')
+        self.witness(self.store)
+        self.net.mode.clear()
+        shutil.copy2(path, self.store.path)
+        late = s.ask_latest(self.endpoints[3:], self.store.signer.verifier)
+        self.assertEqual(len(late), 1)
+        self.refused('fewer than a quorum', self.assess, late)
+        self.refused('fewer than a quorum', self.assess, old)
+        self.assertEqual(self.assess(), s.STATE_LOST)
 
     def test_a_restored_store_with_another_history_is_a_fork(self):
         sealed = self.lose(commits=1)
         self.store.commit(4, b'another state 4')
-        latest = s.ask_latest(self.endpoints, self.store.signer.verifier)
-        self.assertEqual(s.assess(self.store.restored().log, latest, self.store.signer.verifier, self.policy), s.FORK)
+        self.assertEqual(self.assess(), s.FORK)
         self.refused('contradicts', self.propose, sealed, self.successor(self.store), key_lost=True)
 
     def test_the_sealed_checkpoint_belongs_to_the_restored_log(self):
@@ -377,6 +481,8 @@ class Evidence(Case):
         self.rejects('named after its origin', new_origin=clog.origin_for(PREFIX, 'cd' * 16))
         cosigner = n.Signer(self.new.origin, n.TYPE_COSIGNATURE_V1, ed25519('x')).verifier
         self.rejects('named after its origin', new_log=cosigner.vkey())
+        for key in ('\ud800', '\ud800++'):      # the second one has the three parts of a key
+            self.rejects('invalid log key', new_log=key)
 
     def test_format_position_and_predecessor(self):
         self.rejects('another format', v=2)
@@ -405,7 +511,8 @@ class Chain(Case):
     def setUp(self):
         super().setUp()
         self.sealed = self.lose()
-        self.chain = [self.propose(self.sealed, self.successor(self.store))]
+        self.new = self.successor(self.store)
+        self.chain = [self.propose(self.sealed, self.new)]
         self.note = self.chain_note(self.chain)
 
     def test_a_second_statement_at_the_same_position_finds_no_quorum(self):
@@ -413,6 +520,34 @@ class Chain(Case):
         self.assertNotEqual(rival, self.chain)
         self.refused('cosigned the recovery log', self.chain_note, rival)
         self.refused('holds other statements', self.follow, rival, self.note)
+
+    def test_an_interrupted_statement_is_completed_with_the_same_bytes(self):
+        """It reached 2 of 4 witnesses. The same one still gets its quorum; presenting another one gives
+        the other two witnesses to that, and then neither ever has a quorum (ADR-006, Consequences)."""
+        first = self.successor(self.store, 'second.db', 'log second')
+        chain = self.chain + [self.propose(self.sealed_successor(self.new), first, self.chain, self.new, key_lost=True)]
+        self.net.mode.update({'witness-0.example': 'block', 'witness-1.example': 'block'})
+        self.refused('try again with the same statements', self.chain_note, chain)
+        self.net.mode.clear()
+        self.clock.advance(60)
+        self.assertEqual(self.follow(chain)[-1].origin, first.origin)
+
+        def after(extra):
+            other = self.successor(self.store, extra + '.db', 'log ' + extra)
+            return chain + [self.propose(self.sealed_successor(first), other, chain, first, key_lost=True)]
+        one, two = after('third'), after('fourth')
+        self.net.mode.update({'witness-0.example': 'block', 'witness-1.example': 'block'})
+        self.refused('only 2 of 3', self.chain_note, one)
+        self.net.mode.clear()
+        self.refused('only 2 of 3', self.chain_note, two)
+        self.refused('only 2 of 3', self.chain_note, one)
+
+    def sealed_successor(self, store):
+        self.witness(store)
+        return s.seal_backup(store.restored().log, self.endpoints, self.policy, store.signer.verifier)
+
+    def test_one_witness_does_not_make_a_quorum_by_being_listed_twice(self):
+        self.refused('only 1 of 3', s.witness_chain, self.chain, self.recovery, self.endpoints[:1] * 3, self.policy)
 
     def test_faulty_witnesses_alone_do_not_carry_a_second_statement(self):
         """f = 1 witness forgets its state; the rival still misses the quorum."""
@@ -447,6 +582,9 @@ class Chain(Case):
 
     def test_an_empty_chain_replaces_nothing(self):
         self.refused('empty chain', self.follow, [], self.note)
+        self.refused('not bytes', self.follow, [None], self.note)
+        self.refused('too large', self.follow, [b' ' * (s.MAX_STATEMENT + 1)], self.note)
+        self.refused('not bytes', s.follow, self.chain, None, self.policy, now=self.clock.now)
 
     def test_the_length_of_a_chain_is_bounded(self):
         self.refused('too many', s._walk, self.chain * (s.MAX_CHAIN + 1), self.policy)
@@ -467,12 +605,40 @@ class Client(Case):
         self.chain = [self.propose(self.sealed, self.new)]
         self.note = self.chain_note(self.chain)
 
-    def known(self, size, root):
-        return n.Checkpoint(self.store.origin, size, root)
+    def known(self, size, root, witnesses=0):
+        return self.signed_by_log(n.Checkpoint(self.store.origin, size, root), witnesses)
 
     def test_a_client_that_saw_the_latest_reply_follows(self):
-        self.follow(self.chain, self.note, seen=self.seen)
-        self.follow(self.chain, self.note, seen=self.new.restored().log.checkpoint())
+        self.follow(self.chain, self.note, seen=self.seen_note)
+        self.follow(self.chain, self.note, seen=self.known(self.seen.size, self.seen.root))
+        self.witness(self.new)
+        now = s.ask_latest(self.endpoints[:1], self.new.signer.verifier)[0]
+        self.follow(self.chain, self.note, seen=now)
+
+    def test_a_checkpoint_the_statement_does_not_name_needs_evidence(self):
+        """Retained size 4, latest 6. Sizes 1 to 3 and 5 are not in the statement."""
+        log = self.store.restored().log
+        for size in (1, 2, 3):
+            with self.subTest(size=size):
+                proof = log.consistency_proof(size)
+                self.accepted(self.follow, self.chain, self.note, seen=self.known(size, log.root_at(size)), seen_proof=proof)
+                self.accepted(self.follow, self.chain, self.note, seen=self.known(size, log.root_at(size), 3))
+                self.refused('cannot be compared', self.follow, self.chain, self.note,
+                             seen=self.known(size, log.root_at(size)))
+                self.refused('cannot be compared', self.follow, self.chain, self.note,
+                             seen=self.known(size, b'z' * 32), seen_proof=proof)
+        self.accepted(self.follow, self.chain, self.note, seen=self.known(5, b'5' * 32, 3))   # a lost, witnessed commit
+        for witnesses in (0, 2):
+            self.refused('cannot be compared', self.follow, self.chain, self.note, seen=self.known(5, b'5' * 32, witnesses))
+        self.refused('cannot be compared', self.follow, self.chain, self.note, seen=self.known(0, b'z' * 32))
+
+    def test_a_checkpoint_the_store_never_signed_is_not_evidence(self):
+        text = self.seen.text()
+        only = text + b'\n' + self.witnesses[0].signer.signature_line(text, self.clock.now).encode()
+        self.refused('not signed by its log', self.follow, self.chain, self.note, seen=only)
+        for seen in (b'', b'x', (), self.seen):
+            with self.subTest(str(seen)[:20]):
+                self.refused('not in the chain', self.follow, self.chain, self.note, seen=seen)
 
     def test_a_client_that_saw_more_refuses(self):
         self.refused('seen more', self.follow, self.chain, self.note, seen=self.known(self.seen.size + 1, b'z' * 32))
@@ -483,7 +649,7 @@ class Client(Case):
                 self.refused('another history', self.follow, self.chain, self.note, seen=self.known(size, b'z' * 32))
 
     def test_a_client_of_an_unknown_store_refuses(self):
-        other = n.Checkpoint(clog.origin_for(PREFIX, 'ef' * 16), 1, b'z' * 32)
+        other = self.signed_by_log(n.Checkpoint(clog.origin_for(PREFIX, 'ef' * 16), 1, b'z' * 32), 3)
         self.refused('not in the chain', self.follow, self.chain, self.note, seen=other)
 
     def test_a_later_commit_of_a_running_old_writer_is_noticed(self):
