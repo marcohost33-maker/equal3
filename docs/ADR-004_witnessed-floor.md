@@ -163,7 +163,7 @@ connected to the writer. Three questions were open:
   - operated witnesses in other administrative domains (at least N − f);
   - gossip and monitors (NR-11);
   - ML-DSA-44 cosignatures;
-  - a recovery procedure;
+  - a recovery procedure (2026-12-24: proposed in [ADR-006](ADR-006_recovery.md), as a prototype);
   - a review check for flagged commits, and a fence inside the write transaction (P0-5);
   - parallel witness requests and the checkpointed log of ADR-002;
   - an audit outside this model family (the Codex review below covers one pass over `4bfcfa8`;

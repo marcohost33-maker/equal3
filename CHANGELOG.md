@@ -3,6 +3,14 @@
 All research versions keep the release decision **NO-GO**. Version history of the research itself:
 [docs/AUDIT_HISTORY.md](docs/AUDIT_HISTORY.md) and the lineage table in the [README](README.md).
 
+## [Unreleased]
+
+### Added
+- Prototype `prototypes/recovery` and [ADR-006](docs/ADR-006_recovery.md) (proposed): after a real loss of state or
+  of the log key, the retained state continues under a new origin; a statement cosigned by the same witnesses links
+  the two and names how many witnessed commits are gone. 47 tests, 52 of 52 mutants
+  (`verification/2026-12-24_witnessed-succession/`). Not part of a research version; no gate is closed.
+
 ## [0.7.24-research] — 2026-12-22 — OS policy and witnessed floor adopted (NO-GO)
 
 ### Added
