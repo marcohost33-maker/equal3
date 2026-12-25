@@ -8,8 +8,9 @@ All research versions keep the release decision **NO-GO**. Version history of th
 ### Added
 - Prototype `prototypes/recovery` and [ADR-006](docs/ADR-006_recovery.md) (proposed): after a real loss of state or
   of the log key, the retained state continues under a new origin; a statement cosigned by the same witnesses links
-  the two and names how many witnessed commits are gone. 55 tests, 66 of 66 mutants
-  (`verification/2026-12-24_witnessed-succession/`). Not part of a research version; no gate is closed.
+  the two and names how many witnessed commits are gone. Each later statement proves that the store it continues
+  started from the promised state. 62 tests, 77 of 77 mutants (`verification/2026-12-24_witnessed-succession/`,
+  `verification/2026-12-25_succession-start/`). Not part of a research version; no gate is closed.
 
 ## [0.7.24-research] — 2026-12-22 — OS policy and witnessed floor adopted (NO-GO)
 

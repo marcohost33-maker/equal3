@@ -33,7 +33,9 @@ Three cases have to be told apart:
    for later: a consistency proof from the backup to the witnesses' checkpoint needs the lost leaves.
 3. **A succession statement names the loss.** It holds the witnesses' latest checkpoints of the old log, the
    sealed checkpoint of the backup, the last retained leaf with its inclusion proof, and the new origin and
-   log key. The size difference is the largest number of commits acknowledged before `asked_at` that may be
+   log key. From the second statement on it also holds a consistency proof (`start`) from the first tree that the
+   statement before promised to the sealed checkpoint; the first statement has none, because nothing was
+   promised. The size difference is the largest number of commits acknowledged before `asked_at` that may be
    gone. A client reads both, `lost_at_most` and `asked_at`. The witnesses' signatures prove the pair; what was
    acknowledged after `asked_at` is not counted (see Consequences).
 4. **Statements form their own witnessed log.** A recovery key, which is never on the host, signs an
@@ -57,6 +59,11 @@ least one of them is honest.
   than its cosignatures say, and the argument fails.
 - **Retained.** The sealed checkpoint has a quorum. Every later witnessed checkpoint shares an honest witness
   with it, and that witness checked consistency. So the retained log is a true beginning of the old one.
+- **Start.** A statement fixes the first leaf of the new log: the new store id and the digest of the retained
+  state. The next statement proves that the log it continues grew from exactly this leaf. That is a hash
+  computation over the statements and needs no honest witness. Cosignatures do not show it: they prove that
+  one origin only grew, not from which state. For the store that is valid now there is no next statement yet;
+  there a client checks it with `starts_here()`.
 - **Order.** Two different recovery logs of one size cannot both have a quorum.
 
 ## Alternatives considered
@@ -86,6 +93,13 @@ least one of them is honest.
   stored before it is presented, and one recovery key serves exactly one store.
 - **A stolen log key is out of scope.** The procedure covers a key that is gone. A thief can show honest witnesses
   different checkpoints of the old origin, so that no quorum agrees on its latest state, also after a succession.
+- **A successor provisioned with another state cannot be continued.** The statement does not show the mistake, and
+  once witnesses hold a checkpoint of that store, no later statement can repair it. So the operator checks
+  `starts_here()` before the first checkpoint of the new store goes to the witnesses.
+- **The start of the first store is not promised by anyone.** The policy pins its origin and log key, not its
+  first state.
+- **Statements of format 1 are refused.** They have no `start`. The prototype was never operated, so there is no
+  recovery log to migrate; an existing one could not be continued.
 - **The old writer has to be stopped first.** Commits it makes after the witnesses were asked are not counted.
   The client that got such a reply notices (`seen`), others do not.
 - **"Lost" means witnessed and lost.** Commits that never reached a quorum were never acknowledged under
@@ -114,3 +128,7 @@ witness could block sealing and recovery with one broken line, that `assess()` a
 that a client accepted a checkpoint of another history if the statement did not name its size, and that this
 document promised a limit on `asked_at` that the code did not have. The first three are fixed and have tests and
 mutants. The fourth is stated above as what it is.
+
+2026-12-25, external review of `16c86bf` (Codex). A chain of two successions was accepted although the store
+between them had been provisioned with another state than the first statement promised: only its log key was passed
+on, not its promised first root. Reproduced, then closed with the field `start` (format 2), tests and mutants.

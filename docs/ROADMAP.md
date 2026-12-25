@@ -176,8 +176,8 @@ research record; that decision does not change the NO-GO status and does not cre
   ([ADR-006](ADR-006_recovery.md), [`prototypes/recovery`](../prototypes/recovery/README.md)).
   - After a real loss of state or log key, the retained state continues under a new origin. A statement
     cosigned by the same witnesses names how many witnessed commits are gone.
-  - 55 tests, 66 of 66 mutants
-    ([evidence](../verification/2026-12-24_witnessed-succession/README.md)).
+  - 62 tests, 77 of 77 mutants
+    ([evidence](../verification/2026-12-25_succession-start/README.md)).
   - Still open: the replacement of a lost witness, adoption in a research version, independent witnesses.
 - P0-5 and P0-6 are unchanged and open.
 

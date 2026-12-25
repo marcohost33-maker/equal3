@@ -1,0 +1,78 @@
+R01 witnesses that stated their latest: one fewer       test_one_witness_counts_once, test_too_few_witnesses
+R02 statements before asked_at count                    test_statements_older_than_asked_at
+R03 statements after the window count                   test_statements_after_the_window
+R04 window without its first second                     test_a_retained_checkpoint_beyond_the_latest, test_statements_at_both_ends_of_the_window
+R05 window without its last second                      test_statements_at_both_ends_of_the_window
+R06 retained checkpoint without a quorum                test_a_retained_checkpoint_without_a_quorum
+R07 retained checkpoint beyond the latest               test_a_retained_checkpoint_beyond_the_latest
+R08 two histories of one size                           test_two_histories_of_one_size
+R09 smallest instead of largest checkpoint              test_the_largest_of_different_latest_checkpoints_counts
+R10 checkpoint without the signature of its log         test_a_latest_checkpoint_the_log_never_signed
+R11 leaf not proven                                     test_a_leaf_that_is_not_in_the_retained_log, test_an_earlier_leaf_is_not_the_head
+R12 successor may reuse a name or key                   test_successor_names_and_keys_are_new
+R13 successor may reuse a key                           test_successor_names_and_keys_are_new
+R14 successor may reuse a store id                      test_successor_names_and_keys_are_new
+R15 successor key of another name                       test_the_log_key_names_the_origin
+R16 successor key of another type                       test_the_log_key_names_the_origin
+R17 format not checked                                  test_format_position_and_predecessor
+R18 position not checked                                test_format_position_and_predecessor
+R19 predecessor not checked                             test_format_position_and_predecessor
+R20 other spellings of a statement                      test_only_the_canonical_form_is_a_statement
+R21 size of a statement                                 test_the_size_of_a_statement_is_bounded
+R22 successor starts from any state                     test_a_store_that_starts_from_another_state_is_not_the_successor
+R23 loss not reported                                   test_lost_state_continues_under_a_new_origin, test_one_faulty_witness_does_not_block_backup_or_recovery, test_one_silent_witness_does_not_block_recovery, test_two_successions_in_a_row
+R24 retained version off by one                         test_a_store_without_commits_can_be_continued, test_lost_key_loses_no_commit, test_lost_state_continues_under_a_new_origin
+R25 succession although nothing is lost                 test_lost_key_loses_no_commit
+R26 restored fork continues                             test_a_restored_store_with_another_history_is_a_fork
+R27 fork not recognised                                 test_a_restored_store_with_another_history_is_a_fork
+R28 an unwitnessed commit counts as a loss              test_a_backup_with_every_commit_needs_no_succession
+R29 sealed checkpoint of another log                    test_the_sealed_checkpoint_belongs_to_the_restored_log
+R30 backup sealed below a quorum                        test_a_backup_below_a_quorum_cannot_be_sealed
+R31 old answers are proposed                            test_old_answers_are_not_proposed
+R32 answers from the future are proposed                test_old_answers_are_not_proposed
+R33 recovery log cosigned by too few                    test_an_interrupted_statement_is_completed_with_the_same_bytes, test_faulty_witnesses_alone_do_not_carry_a_second_statement, test_one_witness_does_not_make_a_quorum_by_being_listed_twice
+R34 any key signs the chain                             test_only_the_recovery_key_signs_the_chain
+R35 recovery log with other statements                  test_a_second_statement_at_the_same_position_finds_no_quorum
+R36 no quorum behind the chain                          test_a_chain_that_no_quorum_cosigned
+R37 stale chain                                         test_the_chain_stays_usable_with_refreshed_cosignatures
+R38 chain from the future                               test_cosignatures_from_the_future_are_not_fresh
+R39 length of the chain                                 test_the_length_of_a_chain_is_bounded
+R40 empty chain                                         test_an_empty_chain_replaces_nothing
+R41 client has seen more                                test_a_client_that_saw_more_refuses, test_a_later_commit_of_a_running_old_writer_is_noticed
+R42 client has seen another history                     test_a_client_that_saw_another_history_refuses
+R43 client of an unknown store                          test_a_checkpoint_the_store_never_signed_is_not_evidence, test_a_client_of_an_unknown_store_refuses
+R44 quorum bound of the policy                          test_configurations_outside_the_argument
+R45 recovery key equal to another key                   test_configurations_outside_the_argument
+R46 two witnesses of one name                           test_configurations_outside_the_argument
+R47 witness key type                                    test_configurations_outside_the_argument
+R48 log and recovery key type                           test_configurations_outside_the_argument
+R49 first log key of another origin                     test_configurations_outside_the_argument
+R50 window not bounded                                  test_configurations_outside_the_argument
+R51 skew not bounded                                    test_configurations_outside_the_argument
+R52 checkpoint of another log                           test_a_checkpoint_of_another_log, test_a_checkpoint_the_old_log_key_signed_for_another_origin
+R53 answers carry the lines of others                   test_one_faulty_witness_does_not_block_backup_or_recovery, test_only_the_newest_cosignature_of_a_witness_travels_on
+R54 the recovery note carries the lines of others       test_one_faulty_witness_does_not_block_backup_or_recovery
+R55 oldest instead of newest cosignature                test_only_the_newest_cosignature_of_a_witness_travels_on
+R56 assessed without a quorum                           test_current_needs_a_fresh_quorum
+R57 a client is not told since when nothing is counted  test_a_client_sees_up_to_when_the_loss_was_counted
+R58 a witness listed twice counts twice                 test_one_witness_does_not_make_a_quorum_by_being_listed_twice
+R59 a checkpoint without evidence is accepted           test_a_checkpoint_the_statement_does_not_name_needs_evidence
+R60 any cosignatures are evidence                       test_a_checkpoint_the_statement_does_not_name_needs_evidence
+R61 a witnessed checkpoint is not evidence              test_a_checkpoint_the_statement_does_not_name_needs_evidence
+R62 a proof is not evidence                             test_a_checkpoint_the_statement_does_not_name_needs_evidence
+R63 a lone surrogate                                    test_the_log_key_names_the_origin
+R64 a checkpoint of any type                            test_an_empty_chain_replaces_nothing
+R66 size of a statement in the recovery log             test_an_empty_chain_replaces_nothing
+R65 a statement of any type in the recovery log         test_an_empty_chain_replaces_nothing
+R67 start of a store between not checked                test_a_store_that_started_from_another_state_cannot_be_continued, test_a_store_without_commits_needs_no_proof_and_takes_none, test_the_start_is_proven_in_the_statement
+R68 a start without a proof is accepted                 test_a_store_that_started_from_another_state_cannot_be_continued, test_the_start_is_proven_in_the_statement
+R69 start not checked for a store without commits       test_a_store_that_started_from_another_state_cannot_be_continued, test_a_store_without_commits_needs_no_proof_and_takes_none
+R70 start checked only where a proof is given           test_a_store_that_started_from_another_state_cannot_be_continued, test_the_first_statement_has_no_start_to_prove, test_the_start_is_proven_in_the_statement
+R71 start proven for the latest and not the retained log test_a_store_between_that_lost_commits_itself
+R72 unproven start of the first store                   test_the_first_statement_has_no_start_to_prove
+R73 proposed without the proof                          test_a_store_between_that_lost_commits_itself, test_one_two_and_three_successions_are_accepted
+R74 proposed with a proof for the first store           test_one_two_and_three_successions_are_accepted
+R75 proposed with a proof for a store without commits   test_a_store_that_started_from_another_state_cannot_be_continued
+R76 start of any type                                   test_only_the_canonical_form_is_a_statement
+R77 the format without a start is accepted              test_format_position_and_predecessor
+77 of 77 mutants killed
