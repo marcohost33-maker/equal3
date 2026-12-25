@@ -131,6 +131,14 @@ jobs:
       - name: Witnessed floor, mutation run (every mutant must be killed)
         if: ${{ !cancelled() }}
         run: python prototypes/witnessed_floor/mutate_witnessed_floor.py "$RUNNER_TEMP/witnessed-floor-mutants.json"
+      # P0-3 recovery (ADR-006, prototype): after a loss the retained state continues under a new origin,
+      # linked by a statement that the same witnesses cosign. Closes no gate.
+      - name: Witnessed succession (recovery after loss of state or key)
+        if: ${{ !cancelled() }}
+        run: python -B -W error::ResourceWarning -m unittest -v prototypes/recovery/test_succession.py
+      - name: Witnessed succession, mutation run (every mutant must be killed)
+        if: ${{ !cancelled() }}
+        run: python prototypes/recovery/mutate_succession.py "$RUNNER_TEMP/succession-mutants.json"
       # ADR-003 implementation candidate (P0-2): engine without public mutators, commit capability
       # bound to the anchor intent, cycle-free writer closure that passes without a baseline.
       # A prototype next to the research tree; it closes no release gate.

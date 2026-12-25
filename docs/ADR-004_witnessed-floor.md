@@ -41,7 +41,8 @@ connected to the writer. Three questions were open:
    - The tree at version v has v + 1 leaves.
    - The origin, which is also the log key name, is `<prefix>/<store id>`, so one key never speaks
      for two stores.
-   - Leaves never leave the host. Only `(origin, size, root)` and consistency proofs do.
+   - Leaves never leave the host. Only `(origin, size, root)` and consistency proofs do. (The proposed recovery
+     procedure, [ADR-006](ADR-006_recovery.md), would make one exception: the last retained leaf.)
 2. **Every reply is behind the floor.**
    - Before STATUS or SET, the writer sends the current checkpoint to all N witnesses.
    - It serves only with at least q valid, fresh cosignatures on exactly that checkpoint.
@@ -163,7 +164,7 @@ connected to the writer. Three questions were open:
   - operated witnesses in other administrative domains (at least N − f);
   - gossip and monitors (NR-11);
   - ML-DSA-44 cosignatures;
-  - a recovery procedure;
+  - a recovery procedure (2026-12-24: proposed in [ADR-006](ADR-006_recovery.md), as a prototype);
   - a review check for flagged commits, and a fence inside the write transaction (P0-5);
   - parallel witness requests and the checkpointed log of ADR-002;
   - an audit outside this model family (the Codex review below covers one pass over `4bfcfa8`;

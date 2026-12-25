@@ -279,8 +279,8 @@ evidence/
                      historical manifests, PATH_MAPPING.tsv
 verification/        later re-runs and measurements of the imported tree (not part of the import)
 prototypes/          design prototypes outside any research version (merkle_audit_log, witness_lab,
-                     engine_split, writer_os_policy, witnessed_floor; ADR-002 to ADR-004)
-docs/                audit history, roadmap, threat model, ADR-001 to ADR-005, path mapping
+                     engine_split, writer_os_policy, witnessed_floor, recovery; ADR-002 to ADR-004, ADR-006)
+docs/                audit history, roadmap, threat model, ADR-001 to ADR-006, path mapping
 tools/               verify_provenance.py, run_test_groups.py (+ tests), requirements-ci.lock
 ```
 

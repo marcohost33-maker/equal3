@@ -172,6 +172,13 @@ research record; that decision does not change the NO-GO status and does not cre
     systemd in CI.
   - Still open: witnesses operated by others, an independent anchor, a recovery procedure, an operated
     deployment, the review outside this channel. Both gates stay open.
+- **P0-3, 2026-12-24: recovery procedure prototyped, not adopted**
+  ([ADR-006](ADR-006_recovery.md), [`prototypes/recovery`](../prototypes/recovery/README.md)).
+  - After a real loss of state or log key, the retained state continues under a new origin. A statement
+    cosigned by the same witnesses names how many witnessed commits are gone.
+  - 62 tests, 77 of 77 mutants
+    ([evidence](../verification/2026-12-25_succession-start/README.md)).
+  - Still open: the replacement of a lost witness, adoption in a research version, independent witnesses.
 - P0-5 and P0-6 are unchanged and open.
 
 ## Release gates (RELEASE_GATES_V0722.json)
