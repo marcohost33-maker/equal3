@@ -25,6 +25,10 @@ they share an honest one.
 - `retained`: a checkpoint cosigned by a quorum. It shares an honest witness with the quorum of
   every later one, and that witness checked consistency. So the retained log is a true beginning of
   what was witnessed. A consistency proof cannot show this: it needs the lost leaves.
+- `start`: from the second statement on, a consistency proof from the start that the statement before
+  promised (Successor.genesis_root) to `retained`. So the store between the two did continue the state
+  kept for it. This needs no trust in witnesses or operators, and cosignatures do not show it: they
+  prove that one origin only grew, not from which state.
 - The recovery log is append-only and cosigned by the same quorum. A second statement at the same
   position is a fork that honest witnesses refuse.
 
@@ -44,7 +48,7 @@ from eq3_commit_log import COMMIT_TAG, GENESIS_TAG, LEAF_DOMAIN, CommitLog, comm
 from eq3_witness_floor import MAX_RESPONSE, WitnessEndpoint, build_request, parse_size_body, quorum_is_safe
 
 STATEMENT_DOMAIN = b'EQ3-SUCCESSION-V1\x00'
-FORMAT = 1
+FORMAT = 2                   # 1 had no `start`; it is refused, because a client could not check such a chain
 MAX_STATEMENT = 256 * 1024
 MAX_CHAIN = 64
 MAX_WINDOW = 7 * 86400
@@ -268,7 +272,7 @@ class Successor:
 
 
 _FIELDS = {'v': int, 'index': int, 'asked_at': int, 'old': str, 'latest': list, 'retained': str,
-           'leaf': str, 'path': list, 'new_origin': str, 'new_log': str}
+           'start': list, 'leaf': str, 'path': list, 'new_origin': str, 'new_log': str}
 
 
 def _encode(fields: dict) -> bytes:
@@ -283,7 +287,7 @@ def _decode(data: bytes) -> dict:
         raise SuccessionError('statement is not JSON') from exc
     _need(type(fields) is dict and set(fields) == set(_FIELDS)
           and all(type(fields[k]) is t for k, t in _FIELDS.items())
-          and all(type(v) is str for k in ('latest', 'path') for v in fields[k]), 'statement has other fields')
+          and all(type(v) is str for k in ('latest', 'start', 'path') for v in fields[k]), 'statement has other fields')
     _need(_encode(fields) == data, 'statement is not in canonical form')
     return fields
 
@@ -304,8 +308,8 @@ def _head_digest(leaf: bytes, store_id: bytes, version: int) -> bytes:
     return leaf[-32:]
 
 
-def _verify(data: bytes, index: int, old: n.Verifier, used: set, policy: RecoveryPolicy) -> Successor:
-    f = _decode(data)
+def _verify(data: bytes, index: int, before: Successor, used: set, policy: RecoveryPolicy) -> Successor:
+    f, old = _decode(data), before.log
     _need(f['v'] == FORMAT and f['index'] == index, 'statement of another format or position')
     _need(f['old'] == old.name, 'statement continues another store')
 
@@ -318,6 +322,11 @@ def _verify(data: bytes, index: int, old: n.Verifier, used: set, policy: Recover
     _need(len(retained.times) >= policy.quorum, 'the retained checkpoint has no quorum of cosignatures')
     _need(1 <= kept.size <= largest.size, 'the retained checkpoint is larger than the latest one')
     _largest([*latest, _unb64(f['retained'])], old, policy)      # same size, same root
+    start = [_unb64(p) for p in f['start']]
+    if index:
+        _need(before.starts_here(kept, start), 'the store did not start from the state the statement before promised')
+    else:
+        _need(not start, 'no statement promised how the first store starts')
 
     leaf = _unb64(f['leaf'])
     _need(merkle_log.verify_inclusion(kept.size - 1, kept.size, merkle_log.leaf_hash(leaf),
@@ -347,7 +356,7 @@ def _walk(statements: Sequence[bytes], policy: RecoveryPolicy) -> Tuple[Successo
     _need(len(statements) <= MAX_CHAIN, 'too many statements')
     used, chain = _used(policy), [Successor(policy.first_origin, policy.first_log, None, 0, None, None)]
     for index, data in enumerate(statements):
-        chain.append(_verify(data, index, chain[-1].log, used, policy))
+        chain.append(_verify(data, index, chain[-1], used, policy))
     return tuple(chain)
 
 
@@ -371,9 +380,11 @@ def propose(statements: Sequence[bytes], restored: Restored, retained: bytes, la
     _need(state == STATE_LOST or key_lost, 'nothing is lost: continue the old origin with this backup')
     checkpoint = _read_checkpoint(retained, old, policy.witnesses).checkpoint
     _need((checkpoint.size, checkpoint.root) == (log.size, log.root), 'the sealed checkpoint is not the one of this log')
+    start = log.consistency_proof(1) if statements and log.size > 1 else []     # size 1 is the start itself
     data = _encode({
         'v': FORMAT, 'index': len(statements), 'asked_at': asked_at, 'old': old.name,
         'latest': [n.b64encode(v) for v in latest], 'retained': n.b64encode(retained),
+        'start': [n.b64encode(p) for p in start],
         'leaf': n.b64encode(restored.leaf), 'path': [n.b64encode(p) for p in restored.path],
         'new_origin': new_log.name, 'new_log': new_log.vkey()})
     _walk([*statements, data], policy)

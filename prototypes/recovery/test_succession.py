@@ -8,6 +8,7 @@ Procedure   lost state, lost key, two successions in a row; the old origin stays
 Backups     a backup without a quorum checkpoint cannot be continued; CURRENT needs no succession
 Evidence    every part of a statement that a client must not take on trust
 Chain       a second statement at the same position, withheld and stale chains
+Between     a store between two successions started from the state promised for it
 Client      what a client has seen itself outweighs a statement
 Policy      configurations that the argument does not cover are refused
 """
@@ -20,6 +21,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -485,14 +487,19 @@ class Evidence(Case):
             self.rejects('invalid log key', new_log=key)
 
     def test_format_position_and_predecessor(self):
-        self.rejects('another format', v=2)
+        for v in (0, 1, 3):
+            self.rejects('another format', v=v)
         self.rejects('another format', index=1)
         self.rejects('another store', old=self.new.origin)
 
     def test_only_the_canonical_form_is_a_statement(self):
-        for data in (self.good + b' ', self.good.replace(b'"v":1', b'"v":1,"v":1'), b'{', b'[]', b'[' * 100_000,
-                     self.good.replace(b'"v":1', b'"v":true'), self.good.replace(b'"v":1', b'"v":' + b'1' * 5000),
-                     self.good[:-1] + b',"x":1}', b' ' * (s.MAX_STATEMENT + 1), 'text'):
+        self.assertEqual(self.good.count(b'"v":2'), 1)
+        first_format = json.loads(self.good.replace(b'"v":2', b'"v":1'))
+        del first_format['start']
+        for data in (self.good + b' ', self.good.replace(b'"v":2', b'"v":2,"v":2'), b'{', b'[]', b'[' * 100_000,
+                     self.good.replace(b'"v":2', b'"v":true'), self.good.replace(b'"v":2', b'"v":' + b'1' * 5000),
+                     self.good[:-1] + b',"x":1}', b' ' * (s.MAX_STATEMENT + 1), 'text', s._encode(first_format),
+                     self.altered(self.good, start=[1]), self.altered(self.good, start='')):
             with self.subTest(data[:20]):
                 self.refused('statement', s._decode, data)
 
@@ -595,6 +602,118 @@ class Chain(Case):
         self.propose(self.sealed, new, latest=latest, asked_at=asked, now=asked + DAY)
         for now in (asked + DAY + 1, asked - 1):
             self.refused('ask the witnesses again', self.propose, self.sealed, new, latest=latest, asked_at=asked, now=now)
+
+
+class Between(Case):
+    """A store between two successions has to continue the state that the statement before promised."""
+
+    def after(self, chain, store, name, *, initial=None, commits=0, build=None):
+        """One more succession of `store`: (the longer chain, the new store after `commits` commits).
+        `initial`: the new store is provisioned with this value and not with the retained one."""
+        if chain:
+            self.witness(store)
+            sealed = self.backup(store, name + '-backup.db')[1]
+        else:
+            sealed = self.lose()
+        new = self.successor(store, name + '.db', 'log ' + name) if initial is None else \
+            Store(self.dir / (name + '.db'), initial, 'log ' + name)
+        for witness in self.witnesses:
+            witness.trusted[new.origin] = [new.signer.verifier]
+        longer = [*chain, (build or self.propose)(sealed, new, chain, store, key_lost=True)]
+        for k in range(1, commits + 1):
+            new.commit(k, b'%s %d' % (name.encode(), k))
+        return longer, new
+
+    def unchecked(self, sealed, new, chain, store, **changes) -> bytes:
+        """What propose() builds, without its last step: the check of the finished statement."""
+        with mock.patch.object(s, '_walk', side_effect=[s._walk(chain, self.policy), ()]):
+            return self.propose(sealed, new, chain, store, **changes)
+
+    def test_a_store_that_started_from_another_state_cannot_be_continued(self):
+        """Provisioned with the wrong value, then witnessed and sealed like any other store."""
+        for commits in (0, 1, 3):
+            with self.subTest(commits=commits):
+                self.setUp()
+                chain, wrong = self.after([], self.store, 'a', initial=b'not the retained state', commits=commits)
+                (found,) = self.accepted(self.follow, chain)       # the statement itself is in order
+                log = wrong.restored().log
+                self.assertFalse(found.starts_here(log.checkpoint(), log.consistency_proof(1) if commits else ()))
+                self.refused('did not start', self.after, chain, wrong, 'b')
+                forged, last = self.after(chain, wrong, 'c', build=self.unchecked)
+                self.refused('did not start', s.follow, forged, self.signed_chain(forged), self.policy,
+                             now=self.clock.now)
+                self.refused('did not start', self.chain_note, forged)
+
+    def test_one_two_and_three_successions_are_accepted(self):
+        """Control: stores with 0 to 4 commits of their own, so proofs from size 1 to sizes 1 to 5."""
+        for sizes in ((0, 1, 4), (2, 0, 3), (3, 4, 0)):
+            with self.subTest(sizes=sizes):
+                self.setUp()
+                chain, store, origins = [], self.store, []
+                for name, commits in zip('abc', sizes):
+                    chain, store = self.accepted(self.after, chain, store, name, commits=commits)
+                    origins.append(store.origin)
+                    found = self.accepted(self.follow, chain, seen=self.seen_note)
+                    self.assertEqual([x.origin for x in found], origins)
+                    log = store.restored().log
+                    self.assertTrue(found[-1].starts_here(log.checkpoint(), log.consistency_proof(1) if commits else ()))
+                self.assertEqual([x.retained_version for x in found], [3, *sizes[:2]])
+
+    def test_a_store_between_that_lost_commits_itself(self):
+        """The start is proven for the retained log, which is smaller than the latest one here."""
+        chain, store = self.after([], self.store, 'a', commits=1)
+        self.witness(store)
+        path, sealed = self.backup(store, 'a-backup.db')
+        for k in (2, 3):
+            store.commit(k, b'lost %d' % k)
+        self.witness(store)
+        self.clock.advance(60)
+        shutil.copy2(path, store.path)
+        chain.append(self.accepted(self.propose, sealed, self.successor(store, 'b.db', 'log b'), chain, store))
+        found = self.accepted(self.follow, chain, seen=self.seen_note)
+        self.assertEqual([(x.retained_version, x.lost_at_most) for x in found], [(3, 2), (1, 2)])
+
+    def test_the_start_is_proven_in_the_statement(self):
+        chain, store = self.after([], self.store, 'a', commits=3)
+        chain, last = self.after(chain, store, 'b')
+        good = json.loads(chain[1])['start']
+        self.assertEqual(len(good), 2)              # size 1 to size 4
+        foreign = [n.b64encode(p) for p in self.store.restored().log.consistency_proof(1)]
+        shorter = [n.b64encode(p) for p in s.merkle_log.consistency_proof(1, store.restored().log._tree.leaves[:3])]
+        self.assertEqual((len(foreign), len(shorter)), (2, 2))
+        self.assertEqual(self.altered(chain[1], start=good), chain[1])
+        for message, start in (('did not start', []), ('did not start', good[:1]), ('did not start', good[1:]),
+                               ('did not start', good[::-1]), ('did not start', good + good[:1]),
+                               ('did not start', good * 500), ('did not start', foreign), ('did not start', shorter),
+                               ('did not start', [good[0], n.b64encode(b'x' * 31)]), ('did not start', [good[0], '']),
+                               ('invalid base64', [good[0], '*'])):
+            with self.subTest(message, start=str(start)[:60], length=len(start)):
+                forged = [chain[0], self.altered(chain[1], start=start)]
+                self.refused(message, s.follow, forged, self.signed_chain(forged), self.policy, now=self.clock.now)
+
+    def test_a_store_without_commits_needs_no_proof_and_takes_none(self):
+        chain, store = self.after([], self.store, 'a')
+        chain, _ = self.after(chain, store, 'b')
+        self.assertEqual(json.loads(chain[1])['start'], [])
+        genesis = json.loads(chain[1])['leaf']
+        for start in ([n.b64encode(b'x' * 32)], [genesis]):
+            self.refused('did not start', s._walk, [chain[0], self.altered(chain[1], start=start)], self.policy)
+
+    def test_the_first_statement_has_no_start_to_prove(self):
+        """No statement promised one. A valid proof is refused too, so nobody reads more into it."""
+        chain, _ = self.after([], self.store, 'a')
+        proof = self.store.restored().log.consistency_proof(1)
+        self.assertEqual(json.loads(chain[0])['start'], [])
+        forged = [self.altered(chain[0], start=[n.b64encode(p) for p in proof])]
+        self.refused('no statement promised', s.follow, forged, self.signed_chain(forged), self.policy, now=self.clock.now)
+
+    def test_statements_in_another_order(self):
+        chain, store = self.after([], self.store, 'a', commits=1)
+        chain, _ = self.after(chain, store, 'b')
+        renumbered = [self.altered(chain[1], index=0, start=[]), self.altered(chain[0], index=1)]
+        for message, other in (('another format or position', chain[::-1]), ('another format or position', chain[1:]),
+                               ('another store', renumbered)):
+            self.refused(message, s.follow, other, self.signed_chain(other), self.policy, now=self.clock.now)
 
 
 class Client(Case):

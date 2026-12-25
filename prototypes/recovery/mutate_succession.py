@@ -82,6 +82,18 @@ M = [
  ('R64 a checkpoint of any type', 'Chain', "    _need(type(data) is bytes, 'checkpoint is not bytes')\n", ""),
  ('R66 size of a statement in the recovery log', 'Chain', "    for data in statements:\n        _need(type(data) is bytes and len(data) <= MAX_STATEMENT,", "    for data in statements:\n        _need(type(data) is bytes,"),
  ('R65 a statement of any type in the recovery log', 'Chain', "        _need(type(data) is bytes and len(data) <= MAX_STATEMENT, 'statement is not bytes or too large')\n    ", "    "),
+ # third round (review of 16c86bf): the store between two successions
+ ('R67 start of a store between not checked', 'Between', "_need(before.starts_here(kept, start),", "_need(True,"),
+ ('R68 a start without a proof is accepted', 'Between', "_need(before.starts_here(kept, start),", "_need(not start or before.starts_here(kept, start),"),
+ ('R69 start not checked for a store without commits', 'Between', "_need(before.starts_here(kept, start),", "_need(kept.size == 1 or before.starts_here(kept, start),"),
+ ('R70 start checked only where a proof is given', 'Between', "    if index:\n        _need(before", "    if start:\n        _need(before"),
+ ('R71 start proven for the latest and not the retained log', 'Between', "before.starts_here(kept, start)", "before.starts_here(largest, start)"),
+ ('R72 unproven start of the first store', 'Between', "_need(not start, 'no statement", "_need(True, 'no statement"),
+ ('R73 proposed without the proof', 'Between', "start = log.consistency_proof(1) if statements and log.size > 1 else []", "start = []"),
+ ('R74 proposed with a proof for the first store', 'Between', "if statements and log.size > 1 else []", "if log.size > 1 else []"),
+ ('R75 proposed with a proof for a store without commits', 'Between', "if statements and log.size > 1 else []", "if statements else []"),
+ ('R76 start of any type', 'Evidence', "for k in ('latest', 'start', 'path')", "for k in ('latest', 'path')"),
+ ('R77 the format without a start is accepted', 'Evidence', "f['v'] == FORMAT and f['index'] == index", "1 <= f['v'] <= FORMAT and f['index'] == index"),
 ]
 
 
